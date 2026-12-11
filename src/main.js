@@ -150,10 +150,10 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 2, gv: w.gv, wp: game.wp || [], ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
-    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
+  const data = { v: 2, gv: w.gv, wp: game.wp || [], ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave().concat(game.layerPend ? game.layerPend.drops || [] : []), layer: w.layer, layers: layersOut(w), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, spawnL: P.spawnL || 0, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
-    pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
+    pets: petList(() => true).concat(game.layerPend ? game.layerPend.pets || [] : []) };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
@@ -164,10 +164,60 @@ function saveGame(quiet) {
 }
 function deleteWorld(id) { LS.del('umv_w_' + id); setIndex(worldIndex().filter(x => x.id !== id)); }
 
+// ---------- deep layers ----------
+// The world has no floor. Digging out the bottom row drops you into the next layer down, built fresh as you
+// arrive; climbing up the top of a deep layer brings you back. Each layer keeps its own changes, chests, drops and pets.
+const petRow = e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null];
+function petList(f) { return mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type] && f(e)).map(petRow); }
+function layerOut(e) {
+  const o = { edits: {}, micro: {}, chests: {}, charges: [...(e.charges || [])], machines: [...(e.machines || [])], crops: e.crops ? [...e.crops.values()] : [], drops: e.drops || [], pets: e.pets || [] };
+  for (const [k, m] of e.edits || []) { const a = []; for (const [i, id] of m) a.push(i, id); o.edits[k] = a; }
+  for (const [k, u] of e.micro || []) o.micro[k] = b64(octEncode(u));
+  for (const [k, c] of e.chests || []) o.chests[k] = c;
+  return o;
+}
+function layerIn(o) {
+  const e = { edits: new Map(), micro: new Map(), chests: new Map(), charges: new Map(o.charges || []), machines: new Map(o.machines || []), crops: new Map(), drops: o.drops || [], pets: o.pets || [] };
+  for (const k in o.edits || {}) { const a = o.edits[k], m = new Map(); for (let i = 0; i < a.length; i += 2) m.set(a[i], a[i + 1]); e.edits.set(k, m); }
+  for (const k in o.micro || {}) e.micro.set(k, octDecode(unb64(o.micro[k])));
+  for (const k in o.chests || {}) e.chests.set(k, o.chests[k]);
+  for (const c of o.crops || []) e.crops.set(pk(c.x, c.y, c.z), c);
+  return e;
+}
+function layersOut(w) { const o = {}; for (const [L, e] of w.stash) o[L] = layerOut(e); return o; }
+function switchLayer(L, how, ax = P.pos.x, az = P.pos.z) {
+  const w = game.w, follows = e => !e.stay && e.pos.distanceTo(P.pos) < 16, come = mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type] && follows(e));
+  const nx = w.setLayer(L, { drops: dropSave().concat(game.layerPend ? game.layerPend.drops || [] : []), pets: petList(e => !follows(e)).concat(game.layerPend ? game.layerPend.pets || [] : []) });
+  clearMobs(); clearDrops(); clearFlames(); clearMeshes(); if (typeof MAPV !== 'undefined') MAPV.cache.clear();
+  // build the ground around where you arrive straight away, then open a safe pocket to stand in
+  const cx = Math.floor(ax / CS), cz = Math.floor(az / CS); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!w.chunks.has(ck(cx + a, cz + b))) w.generate(cx + a, cz + b);
+  const x = Math.floor(ax), z = Math.floor(az);
+  if (how) {
+    const lo = how === 'down' ? WH - 5 : 1, hi = how === 'down' ? WH - 1 : 3;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let y = lo - 1; y <= hi; y++) if (isLiquid(w.get(x + dx, y, z + dz))) w.set(x + dx, y, z + dz, B.deepstone);
+    for (let y = lo; y <= hi; y++) w.set(x, y, z, B.air);
+    if (!isOpq(w.get(x, lo - 1, z))) w.set(x, lo - 1, z, B.deepstone);
+    P.pos.set(x + .5, lo + .01, z + .5);
+  }
+  P.vel.set(0, 0, 0); P.peakY = P.pos.y;
+  for (const e of come) spawnMob(e.type, P.pos.x, P.pos.y + .1, P.pos.z, { persist: true, tame: true }).hp = e.hp;
+  game.layerPend = nx ? { drops: nx.drops, pets: nx.pets } : null;
+  if (how) toast(L === 0 ? 'Back in the top layer' : how === 'down' && !nx ? `Deep layer ${L}: richer ore below. Stack two blocks up the shaft to climb back` : `Deep layer ${L}`);
+  sfx('break', 'pick');
+}
+// called every frame while playing: crossing a layer edge, and bringing back a layer's drops and pets once its ground is built
+function depthCheck() {
+  const w = game.w; if (!w || P.dead) return;
+  if (game.layerPend && streamDone(P.pos.x, P.pos.z) >= 1) { const p = game.layerPend; game.layerPend = null; if (p.drops && p.drops.length) dropLoad(p.drops);
+    for (const r of p.pets || []) if (MOBDEF[r[0]]) { const e = spawnMob(r[0], r[1], r[2] + .1, r[3], { persist: true, tame: true }); e.hp = Math.min(r[4] || MOBDEF[r[0]].hp, MOBDEF[r[0]].hp); e.stay = !!r[5]; e.home = r[6]; e.flee = e.aggro = 0; } }
+  if (P.pos.y < .5) switchLayer(w.layer + 1, 'down');
+  else if (w.layer > 0 && P.pos.y > WH - 3.3) switchLayer(w.layer - 1, 'up');
+}
+
 // ---------- starting a world ----------
 function resetPlayer() {
   P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; P.fx = {}; P.sel = 0; P.cursor = null; P.known = new Set(); P.skills = newSkills(); game.jr = newJournal(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
-  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.water = 20; P.temp = 37; P.thirstT = P.tempT = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
+  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.spawnL = 0; game.layerPend = null; P.cold = 0; P.water = 20; P.temp = 37; P.thirstT = P.tempT = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
 }
 function remapSave(save) {
   let keys = save.ikeys;
@@ -181,6 +231,7 @@ function remapSave(save) {
   for (const k in save.chests || {}) save.chests[k] = save.chests[k].map(slot);
   save.drops = (save.drops || []).filter(d => id(d[0]) !== undefined).map(d => (d[0] = id(d[0]), d));
   for (const [, m] of save.machines || []) m.s = m.s.map(slot);
+  for (const k in save.layers || {}) { const l = save.layers[k]; for (const c in l.chests || {}) l.chests[c] = l.chests[c].map(slot); l.drops = (l.drops || []).filter(d => id(d[0]) !== undefined).map(d => (d[0] = id(d[0]), d)); for (const [, m] of l.machines || []) m.s = m.s.map(slot); }
 }
 function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
@@ -206,7 +257,10 @@ function startWorld(cfg, save) {
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
     w.crops = new Map(); for (const c of save.crops || []) w.crops.set(pk(c.x, c.y, c.z), c);
-    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator; P.skills = Object.assign(newSkills(), p.skills || {}); game.jr = Object.assign(newJournal(), save.jr || {});
+    // deep layers: the layer you were in comes back live, the others wait until you dig to them
+    const L0 = save.layer || 0; if (L0) { const base = { struct: w.struct, protect: w.protect }; w.struct = new Map(); w.protect = []; w._dg = NO_SITES; w.layer = L0; w.stash.set(0, Object.assign(layerIn((save.layers || {})[0] || {}), base)); }
+    for (const k in save.layers || {}) if (+k !== L0 && +k !== 0) w.stash.set(+k, layerIn(save.layers[k]));
+    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.spawnL = p.spawnL || 0; P.fly = p.fly; P.spectator = p.spectator; P.skills = Object.assign(newSkills(), p.skills || {}); game.jr = Object.assign(newJournal(), save.jr || {});
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
     game.pendingDrops = save.drops;
@@ -270,8 +324,9 @@ function onDeath(src) {
   showEnd('You died', msg + (P.spawn ? ' You will wake at your bed or campfire.' : ''), false, [['Respawn', respawn]]);
 }
 function respawn() {
+  if (P.spawn && (P.spawnL || 0) !== game.w.layer) switchLayer(P.spawnL || 0, null, P.spawn[0], P.spawn[2]);
   const w = game.w; let sp = P.spawn && [B.campfire, B.bed].includes(w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2])) ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
-  if (!sp) { P.spawn = null; sp = P.spawnPt; }
+  if (!sp) { P.spawn = null; sp = P.spawnPt; if (w.layer) switchLayer(0, null, sp[0], sp[2]); }
   P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0; P.water = Math.max(P.water, 14); P.temp = 37;
   for (const e of [...mobs]) if (!e.persist && Math.hypot(e.pos.x - sp[0], e.pos.z - sp[2]) < 14 && MOBDEF[e.type].kind !== 'passive') removeMob(e);
   hideEnd(); invDirty();
@@ -394,6 +449,7 @@ function updateHUD(dt) {
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
   const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
+  if (w.layer) pills.push(`Deep layer ${w.layer} · ${w.layer * WH + SEA - Math.floor(P.pos.y)} blocks down`);
   if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));

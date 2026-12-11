@@ -71,6 +71,7 @@ function updatePlayer(dt) {
   if (P.fly && P.onGround && !jump && cr.fly && down) P.fly = false;
   // fall damage
   if (!P.onGround && !P.inWater && !P.fly) P.peakY = Math.max(P.peakY, P.pos.y); else { if (P.onGround && !wasGround && cr.damage) { const fall = P.peakY - P.pos.y; if (fall > 3.6) damage(Math.floor(fall - 3), 'fall'); } P.peakY = P.pos.y; }
+  depthCheck();
   if (P.pos.y < -20) { P.pos.y = WH + 5; P.vel.set(0, 0, 0); if (cr.damage) damage(99, 'void'); }
   // stats
   const moving = Math.hypot(P.vel.x, P.vel.z) > .5;
@@ -299,7 +300,7 @@ function place(h) {
     if (!canEdit(x, y, z, true) || !freeForPlace(x, y, z, bd.solid && bd.shape !== 'cross')) continue;
     if (bd.shape === 'cross' && bid !== B.torch) { const below = w.get(x, y - 1, z); if (![B.grass, B.dirt, B.sand, B.snow, B.roots].includes(below)) continue; }
     w.set(x, y, z, bid); placed++; useHeld();
-    if (bid === B.campfire) { P.spawn = [x, y + 1, z]; toast('Campfire lit. You will return here if you fall'); }
+    if (bid === B.campfire) { P.spawn = [x, y + 1, z]; P.spawnL = game.w.layer; toast('Campfire lit. You will return here if you fall'); }
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);
     objEvent('place', it.id);
   }
@@ -585,7 +586,7 @@ function trySleep(h) {
   const night = game.dayF < .32, storm = game.rain > .6;
   if (!night && !storm) return toast('You can only sleep at night or in a storm');
   for (const e of mobs) if (MOBDEF[e.type].kind === 'hostile' && e.pos.distanceTo(P.pos) < 10) return toast('You can\'t rest now, creatures are nearby');
-  if (h.id === B.bed) P.spawn = [h.x, h.y + 1, h.z];
+  if (h.id === B.bed) P.spawn = [h.x, h.y + 1, h.z]; P.spawnL = game.w.layer;
   game.state = 'sleep'; mouse.l = mouse.r = false; touch.mine = false;
   const f = $('sleepFade'); f.classList.remove('hide'); requestAnimationFrame(() => f.classList.add('on'));
   setTimeout(() => {

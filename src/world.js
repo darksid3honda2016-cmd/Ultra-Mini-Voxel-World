@@ -19,12 +19,14 @@ const pk = (x, y, z) => x + ',' + y + ',' + z;
 const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
 class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return super.set(k, v); } delete(k) { this.ver = (this.ver || 0) + 1; return super.delete(k); } clear() { this.ver = (this.ver || 0) + 1; super.clear(); } }
+// deep layers keep no crypt sites: this stands in for the crypt list there
+const NO_SITES = { has: () => true, get: () => null, set() {}, values: () => [] };
 class World {
   constructor(seed) {
     this.seed = seed; this.gv = 3; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
     this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new LightMap();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
-    this.onDirty = null;
+    this.onDirty = null; this.layer = 0; this.stash = new Map();
   }
   // ---------- terrain shape ----------
   column(x, z) {
@@ -53,13 +55,13 @@ class World {
   // ---------- access ----------
   chunkAt(x, z) { return this.chunks.get(ck(Math.floor(x / CS), Math.floor(z / CS))); }
   get(x, y, z) {
-    if (y < 0) return B.bedrock; if (y >= WH) return B.air;
+    if (y < 0) return B.deepstone; if (y >= WH) return this.layer ? B.deepstone : B.air;
     const c = this.chunks.get(ck(Math.floor(x / CS), Math.floor(z / CS)));
     if (!c) return B.stone;
     return c.d[cidx(x - c.cx * CS, y, z - c.cz * CS)];
   }
   loaded(x, z) { return this.chunks.has(ck(Math.floor(x / CS), Math.floor(z / CS))); }
-  topAt(x, z) { const c = this.chunkAt(x, z); if (!c) return -1; return c.hm[(x - c.cx * CS) + (z - c.cz * CS) * CS]; }
+  topAt(x, z) { const c = this.chunkAt(x, z); if (!c) return -1; return this.layer ? WH - 1 : c.hm[(x - c.cx * CS) + (z - c.cz * CS) * CS]; }
   skyAt(x, y, z) { const t = this.topAt(x, z); if (y > t) return 1; return Math.max(0, 1 - (t - y + 1) * .17); }
   lightGrid() { const L = this.lights; if (this._lgv === L.ver && this._lg) return this._lg; const g = new Map(); for (const e of L.values()) { const k = (Math.floor(e.x / 16) & 0xffff) * 65536 + (Math.floor(e.z / 16) & 0xffff); let a = g.get(k); if (!a) g.set(k, a = []); a.push(e); } this._lgv = L.ver; return this._lg = g; }
   blockLightAt(x, y, z) { let m = 0; const g = this.lightGrid(), bx = Math.floor(x / 16), bz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = g.get(((bx + i) & 0xffff) * 65536 + ((bz + j) & 0xffff)); if (a) for (const e of a) { if (Math.abs(e.x - x) > e.s || Math.abs(e.z - z) > e.s || Math.abs(e.y - y) > e.s) continue; const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } } return m; }
@@ -110,6 +112,7 @@ class World {
   // Terrain, caves, plants, trees and hidden rooms for one chunk. Pure (seed in, blocks out), so it also runs inside
   // the background world builder (a Web Worker); generate() then adds edits, structures, heights and lights.
   genCore(cx, cz) {
+    if (this.layer > 0) return this.genDeep(cx, cz);
     const d = new Uint8Array(CS * CS * WH), cols = [], chests = [];
     const ox = cx * CS, oz = cz * CS, n = this.nc, o = this.no, S = this.seed;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
@@ -117,7 +120,7 @@ class World {
       const deepOK = h > SEA + 3;
       for (let y = 0; y < WH; y++) {
         let id = B.air;
-        if (y === 0 || (y === 1 && hash3(wx, y, wz, S) < .5)) id = B.bedrock;
+        if (y <= 1) id = B.deepstone; // no unbreakable floor: digging through it opens the next layer down
         else if (y <= h) {
           const dp = h - y;
           if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
@@ -225,6 +228,85 @@ class World {
       }
     }
     return { d, chests };
+  }
+  // ---------- deep layers ----------
+  // Below the first world sit endless layers of the same height. Each is all rock: caves and caverns carry on
+  // through them, ore gets richer the deeper you go, lava pools sit on the lowest floors, and old vaults and
+  // ruined halls turn up in the dark. The top and bottom rows stay solid so layers never leak into each other.
+  genDeep(cx, cz) {
+    const d = new Uint8Array(CS * CS * WH), chests = [], ox = cx * CS, oz = cz * CS, n = this.nc, o = this.no, S = this.seed, L = this.layer;
+    const GATE = .2, VS = .8, VR = .1, GL = .79, GR = .03, IR = .6, IRR = .04, CU = .68, TN = .72, CO = .62;
+    const Y0 = -L * WH, rich = Math.min(1, L / 12), big = .55 - Math.min(.06, L * .006), lavaBias = .25 - Math.min(.45, L * .05);
+    // smooth fields (caves, caverns, rock type, mineral seams) are sampled every 4 blocks and blended between,
+    // which makes a deep chunk about as quick to build as a surface one
+    const G = 4, NX = CS / G + 1, NY = WH / G + 1, F = [0, 1, 2, 3, 4].map(() => new Float32Array(NX * NX * NY));
+    for (let gz = 0; gz < NX; gz++) for (let gx = 0; gx < NX; gx++) for (let gy = 0; gy < NY; gy++) {
+      const wx = ox + gx * G, wz = oz + gz * G, yy = Y0 + gy * G, i = (gy * NX + gz) * NX + gx;
+      F[0][i] = n.n3(wx / 28, yy / 17, wz / 28); F[1][i] = n.n3(wx / 28 + 50, yy / 17, wz / 28 + 50); F[2][i] = n.n3(wx / 46 + 90, yy / 26, wz / 46);
+      F[3][i] = o.n3(wx / 24 + 700, yy / 16, wz / 24); F[4][i] = o.n3(wx / 9 - 40, yy / 7, wz / 9 + 40);
+    }
+    const v = new Float32Array(5), lerpF = (lx, y, lz) => {
+      const fx = lx / G, fy = y / G, fz = lz / G, x0 = Math.min(NX - 2, fx | 0), y0 = Math.min(NY - 2, fy | 0), z0 = Math.min(NX - 2, fz | 0), tx = fx - x0, ty = fy - y0, tz = fz - z0;
+      const i00 = (y0 * NX + z0) * NX + x0, i01 = i00 + NX, i10 = i00 + NX * NX, i11 = i10 + NX;
+      for (let k = 0; k < 5; k++) { const f = F[k], a = f[i00] + (f[i00 + 1] - f[i00]) * tx, b = f[i01] + (f[i01 + 1] - f[i01]) * tx, c = f[i10] + (f[i10 + 1] - f[i10]) * tx, e = f[i11] + (f[i11 + 1] - f[i11]) * tx;
+        const p = a + (b - a) * tz, q = c + (e - c) * tz; v[k] = p + (q - p) * ty; }
+    };
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+      const wx = ox + lx, wz = oz + lz, pool = o.n2(wx / 60 + L * 7.3, wz / 60 - L * 3.1) > lavaBias;
+      for (let y = 0; y < WH; y++) {
+        const yy = Y0 + y; let id = B.deepstone; lerpF(lx, y, lz);
+        if (y >= 2 && y <= WH - 4 && (v[0] * v[0] + v[1] * v[1] < .013 || v[2] > big)) { d[cidx(lx, y, lz)] = y <= 4 ? (pool ? B.lava : B.water) : B.air; continue; }
+        const rk = v[3];
+        if (rk > .66) id = B.obsidian; else if (rk > .4) id = B.basalt; else if (rk < -.52) id = B.stone;
+        // ore only forms inside mineral seams, which keeps the deep layers quick to build
+        if (v[4] > GATE) {
+          if (o.n3(wx / 2.5 - 333, yy / 2.5, wz / 2.5 + 91) > VS - rich * VR) id = B.voidsteel_ore;
+          else if (o.n3(wx / 3 + 520, yy / 3, wz / 3 - 80) > GL - rich * GR) id = B.glow_ore;
+          else if (o.n3(wx / 4 + 200, yy / 4, wz / 4) > IR - rich * IRR) id = B.iron_ore;
+          else if (o.n3(wx / 4 + 100, yy / 4, wz / 4) > CU) id = B.copper_ore;
+          else if (o.n3(wx / 4 - 170, yy / 4 + 40, wz / 4 + 60) > TN) id = B.tin_ore;
+          else if (o.n3(wx / 5, yy / 5, wz / 5) > CO) id = B.coal_ore;
+        } else if (rk < -.3 && o.n3(wx / 11 + 300, yy / 9, wz / 11) > .7) id = B.gravel;
+        d[cidx(lx, y, lz)] = id;
+      }
+    }
+    const st = (lx, y, lz, id, onlyAir) => { if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || y < 2 || y > WH - 4) return; const i = cidx(lx, y, lz); if (onlyAir && d[i] !== B.air) return; d[i] = id; };
+    const at = (lx, y, lz) => d[cidx(lx, y, lz)], solid = id => id !== B.air && !BLOCKS[id].liquid && !BLOCKS[id].cutout;
+    // crystal clusters on cave floors: void and ember crystal grow best this deep
+    const CK = ['void', 'void', 'ember', 'ember', 'frost', 'verdant', 'storm'];
+    for (let lz = 1; lz < CS - 1; lz++) for (let lx = 1; lx < CS - 1; lx++) for (let y = 3; y < WH - 4; y++) {
+      if (at(lx, y, lz) !== B.air || !solid(at(lx, y - 1, lz))) continue;
+      const r = hash3(ox + lx, Y0 + y, oz + lz, S + 93); if (r < .014) st(lx, y, lz, B['crystal_' + CK[(r / .014 * CK.length) | 0]]); 
+    }
+    // a ruined hall: broken brick pillars standing in a cavern
+    if (hash3(cx, L, cz, S + 71) < .09) {
+      for (let k = 0; k < 7; k++) { const lx = 2 + ((hash3(cx, k, cz, S + 72 + L) * 12) | 0), lz = 2 + ((hash3(cz, k, cx, S + 73 + L) * 12) | 0);
+        for (let y = 3; y < WH - 6; y++) if (at(lx, y, lz) === B.air && solid(at(lx, y - 1, lz))) { const hgt = 2 + ((hash3(lx, y, lz, S + k) * 4) | 0);
+          for (let t = 0; t < hgt; t++) st(lx, y + t, lz, t === hgt - 1 ? B.cracked_bricks : hash3(lx, y + t, lz, S + 5) < .3 ? B.mossy_bricks : B.stone_bricks, true); break; } }
+    }
+    // a sealed vault with a chest, lit by crystal lamps
+    if (hash3(cx, L, cz, S + 33) < .07) {
+      const cyb = 6 + ((hash3(cx, L + 1, cz, S) * (WH - 22)) | 0), lamp = B['lamp_' + (L % 2 ? 'void' : 'ember')];
+      for (let x = 4; x <= 11; x++) for (let z = 4; z <= 11; z++) for (let y = cyb; y <= cyb + 5; y++) {
+        const wall = x === 4 || x === 11 || z === 4 || z === 11 || y === cyb || y === cyb + 5;
+        st(x, y, z, wall ? (hash3(x, y + Y0, z, S) < .35 ? B.mossy_bricks : hash3(x, y + Y0, z, S + 1) < .2 ? B.cracked_bricks : B.stone_bricks) : B.air);
+      }
+      for (let x = 5; x <= 10; x++) for (let z = 5; z <= 10; z++) st(x, cyb + 1, z, (x + z) % 2 ? B.obsidian : B.stone_bricks);
+      if (lamp !== undefined) { st(5, cyb + 2, 5, lamp); st(10, cyb + 2, 10, lamp); }
+      st(7, cyb + 2, 7, B.chest); chests.push(pk(ox + 7, cyb + 2, oz + 7));
+    }
+    return { d, chests };
+  }
+  // switch which layer is live: the current layer's changes are put aside and the other layer's come back
+  setLayer(L, extra) {
+    const keys = ['edits', 'micro', 'machines', 'chests', 'genChests', 'struct', 'fluidQ', 'regrow', 'charges', 'crops', 'protect', '_dg', '_dgBoss'];
+    const cur = Object.assign({}, extra); for (const k of keys) cur[k] = this[k]; this.stash.set(this.layer, cur);
+    const nx = this.stash.get(L) || null; this.stash.delete(L);
+    const def = { genChests: () => new Set(), fluidQ: () => new Set(), protect: () => [], _dg: () => L ? NO_SITES : new Map(), _dgBoss: () => new Map() };
+    for (const k of keys) this[k] = nx && nx[k] !== undefined ? nx[k] : def[k] ? def[k]() : new Map();
+    if (L && !nx) this._dg = NO_SITES;
+    this.chunks = new Map(); this.lights = new LightMap(); this._lg = null; this.layer = L; this.gid = 0;
+    return nx;
   }
   generate(cx, cz, pre) {
     const g = pre || this.genCore(cx, cz), d = g.d, ox = cx * CS, oz = cz * CS, hm = new Int16Array(CS * CS);

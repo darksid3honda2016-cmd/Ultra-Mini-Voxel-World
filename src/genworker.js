@@ -11,10 +11,10 @@ function genWorkerSource() {
     'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid }))) + ';',
     'const isLiquid = id => BLOCKS[id].liquid;',
     'class World { constructor(seed) { this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202); }',
-    meth('column'), meth('genCore'), meth('oakTree'), meth('pineTree'), meth('jungleTree'), '}',
+    meth('column'), meth('genCore'), meth('genDeep'), meth('oakTree'), meth('pineTree'), meth('jungleTree'), '}',
     'const worlds = new Map();',
     'onmessage = e => { const m = e.data; const wk = m.seed + \'/\' + m.gv; let w = worlds.get(wk); if (!w) { if (worlds.size > 3) worlds.clear(); worlds.set(wk, w = new World(m.seed)); w.gv = m.gv; }',
-    '  const r = w.genCore(m.cx, m.cz); postMessage({ gid: m.gid, cx: m.cx, cz: m.cz, d: r.d, chests: r.chests }, [r.d.buffer]); };'].join('\n');
+    '  w.layer = m.layer || 0; const r = w.genCore(m.cx, m.cz); postMessage({ gid: m.gid, cx: m.cx, cz: m.cz, d: r.d, chests: r.chests }, [r.d.buffer]); };'].join('\n');
 }
 function genInit() {
   try {
@@ -28,7 +28,7 @@ function genInit() {
 function genRequest(w, cx, cz) {
   if (!GW.ok) return false; if (!w.gid) w.gid = ++GW.gid;
   const k = w.gid + ':' + cx + ',' + cz; if (GW.busy.has(k)) return true; if (GW.busy.size >= GW.max) return true;
-  GW.busy.add(k); GW.worker.postMessage({ gid: w.gid, seed: w.seed, gv: w.gv, cx, cz }); return true;
+  GW.busy.add(k); GW.worker.postMessage({ gid: w.gid, seed: w.seed, gv: w.gv, layer: w.layer || 0, cx, cz }); return true;
 }
 // add finished chunks to the world (cheap: edits, heights, lights)
 function genCollect(w, pcx, pcz, R) {
