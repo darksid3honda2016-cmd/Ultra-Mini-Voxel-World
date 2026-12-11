@@ -148,7 +148,7 @@ updateMobs = function (dt) {
   for (const e of casting) if (e.hp > 0 && e.mesh.parent) { mobs.push(e); e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw; if (e.anim) { e.anim.atkT -= dt; e.anim.mixer.update(dt); } }
   for (const e of mobs) if (e.type === 'goat_king') { gkSetup(e); gkKing(e, dt); }
   if (!game.w) return;
-  gkSanctums(dt); gkOrbs(dt); gkRings(dt); gkFxTick(dt);
+  gkSanctums(dt); gksTick(dt); gkOrbs(dt); gkRings(dt); gkFxTick(dt);
 };
 // the throne halls: rune circle and green fire on the braziers while the king reigns
 function gkSanctums(dt) {
@@ -163,3 +163,69 @@ function gkSanctums(dt) {
 }
 const _gkLoad = cbLoadData;
 cbLoadData = function (x) { _gkLoad(x); GK.orbs.length = 0; GK.rings.length = 0; for (const id of [...GK.circles.keys()]) gkDropCircle(id); if (GK.life) GK.life.fill(0); };
+// ===== The stone guardians at the stair mouth of the G.O.A.T. King's crypts =====
+// Two statues on pedestals. While you keep away they are plain grey stone. Come near and they wake: their eyes light green,
+// colour seeps into the stone, they shift on their feet and their heads and bodies turn to follow you, until you leave or
+// get behind them. Then they turn back to face the field and settle into stone again, in whatever pose they stopped in.
+// The king's defeat puts them to sleep for good. A picture-made guardian model (goat_guard) takes the king's place if present.
+const GKS = new Map(), _gksA = new THREE.Vector3(), _gksUp = new THREE.Vector3(0, 1, 0);
+const GKS_STONE = '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(.299, .587, .114)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17 + l * .6, .17 + l * .58, .16 + l * .55), uStone); }';
+function gksType() { return typeof C3D !== 'undefined' && C3D.src.goat_guard ? 'goat_guard' : 'goat_king'; }
+function gksMake(at, yaw) {
+  const o = typeof c3dMake === 'function' && c3dMake(gksType()); if (!o) return null;
+  const st = { pos: new THREE.Vector3(...at), h: 2.6, yaw, base: yaw, o, wake: 0, awake: false, look: [0, 0], told: false };
+  for (const m of o.mats) {
+    m.userData.stone = { value: 1 }; m.userData.glow = m.emissive ? m.emissive.clone() : null;
+    m.onBeforeCompile = sh => { sh.uniforms.uStone = m.userData.stone; sh.fragmentShader = 'uniform float uStone;\n' + sh.fragmentShader.replace('#include <color_fragment>', GKS_STONE); };
+    m.customProgramCacheKey = () => 'gkstone'; m.needsUpdate = true;
+  }
+  for (const m of o.anim.eyes) { m.userData.base.setRGB(.45, 1, .5); m.userData.open = m.userData.base.clone(); }
+  o.g.scale.setScalar(1.1); o.g.position.copy(st.pos); o.g.rotation.y = yaw; scene.add(o.g);
+  if (o.anim.act.idle) o.anim.act.idle.time = Math.random() * o.anim.act.idle.getClip().duration;
+  o.anim.mixer.update(0); return st;
+}
+function gksDrop(id) { const l = GKS.get(id); if (!l) return; for (const st of l) { scene.remove(st.o.g); st.o.mats.forEach(m => m.dispose()); } GKS.delete(id); }
+function gksTick(dt) {
+  const w = game.w; if (!w || !w._dg) return;
+  for (const site of w._dg.values()) {
+    if (!site || !site.statues || !site.statues.length) continue;
+    const near = Math.hypot(P.pos.x - site.sx, P.pos.z - site.sz) < 70;
+    if (!near || !w.loaded(site.sx, site.sz)) { gksDrop(site.id); continue; }
+    let l = GKS.get(site.id); if (!l) { l = site.statues.map(at => gksMake(at, Math.PI / 2)).filter(Boolean); if (!l.length) continue; GKS.set(site.id, l); }
+    const asleep = dgCleared(site);
+    for (const st of l) gksOne(st, dt, asleep, l);
+  }
+}
+function gksOne(st, dt, asleep, pair) {
+  const o = st.o, a = o.anim, dx = P.pos.x - st.pos.x, dz = P.pos.z - st.pos.z, dist = Math.hypot(dx, dz);
+  const toP = Math.atan2(-dx, -dz), rel = Math.atan2(Math.sin(toP - st.base), Math.cos(toP - st.base)); // where you are, from the way it faces
+  const see = !P.dead && !P.spectator && !asleep && Math.abs(P.pos.y - st.pos.y) < 12;
+  const want = see && (st.awake ? dist < 24 && Math.abs(rel) < 2.5 : dist < 15 && Math.abs(rel) < 1.9);
+  if (want && !st.awake) { // stone grinds as it wakes
+    st.awake = true; tone(55, .9, 'sawtooth', .05, 38); tone(80, .7, 'square', .025, 50, .15);
+    burst(st.pos.x, st.pos.y + 1.3, st.pos.z, [150, 150, 140], 14, 1.6, .1, 1.1);
+    if (!GK.told.guards) { GK.told.guards = 1; toast('The stone guardians turn to watch you'); }
+  } else if (!want && st.awake) { st.awake = false; tone(48, 1.1, 'sawtooth', .04, 34); }
+  st.wake += ((st.awake ? 1 : 0) - st.wake) * Math.min(1, dt * (st.awake ? 1.6 : .7));
+  // the body turns toward you a little, the head and neck do the rest
+  const body = st.awake ? Math.max(-1, Math.min(1, rel * .55)) : 0, ty = st.awake ? Math.max(-.9, Math.min(.9, rel - body)) : 0;
+  const tp = st.awake ? Math.max(-.5, Math.min(.5, Math.atan2(P.pos.y + 1.5 - (st.pos.y + 2.6), dist))) : 0;
+  st.yaw += (st.base + body - st.yaw) * Math.min(1, dt * 1.4); st.look[0] += (ty - st.look[0]) * Math.min(1, dt * 3); st.look[1] += (tp - st.look[1]) * Math.min(1, dt * 3);
+  o.g.rotation.y = st.yaw;
+  // they shift on their feet while awake and freeze as they settle
+  if (a.act.idle) a.act.idle.timeScale = .45 * st.wake;
+  a.mixer.update(dt); o.g.updateMatrixWorld(true);
+  const B = a.bones; _gksA.set(Math.cos(st.yaw), 0, -Math.sin(st.yaw));
+  if (typeof c3dTurn === 'function') { c3dTurn(B.neck, _gksUp, st.look[0] * .4); c3dTurn(B.head, _gksUp, st.look[0] * .6); c3dTurn(B.neck, _gksA, st.look[1] * .4); c3dTurn(B.head, _gksA, st.look[1] * .6); }
+  // stone colour, its own green light while awake, the world's light otherwise
+  const L = (typeof mobLight === 'function' ? Math.max(mobLight(st), .35 * st.wake) : 1) * 1.15, stone = 1 - .3 * st.wake;
+  for (const m of o.mats) {
+    m.userData.stone.value = a.eyes.includes(m) ? 1 - st.wake : stone; m.color.copy(m.userData.base).multiplyScalar(L);
+    if (m.userData.glow && m.emissive) m.emissive.copy(m.userData.glow).multiplyScalar(st.wake);
+  }
+  if (st.wake > .3 && Math.random() < dt * 6 * st.wake) gkFlame(st.pos.x + (Math.random() - .5) * .3, st.pos.y + 2.35, st.pos.z + (Math.random() - .5) * .3, 0, .5, 0, .05, .4);
+  // you can't walk through a statue
+  if (dist < .75 && P.pos.y > st.pos.y - 1 && P.pos.y < st.pos.y + 2.6) { const k = (.75 - dist) / (dist || 1); P.pos.x += dx * k; P.pos.z += dz * k; }
+}
+const _gksLoad = cbLoadData;
+cbLoadData = function (x) { _gksLoad(x); for (const id of [...GKS.keys()]) gksDrop(id); };

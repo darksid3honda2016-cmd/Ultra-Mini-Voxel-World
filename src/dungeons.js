@@ -21,8 +21,12 @@ function dgBuild(w, sx, sz, h, id) {
   const L = [], put = (x, y, z, b) => { if (y > 1 && y < WH - 1) L.push([x, y, z, b]); };
   const brick = (x, y, z) => { const r = hash3(x, y, z, w.seed + 9); return r < .3 ? B.mossy_bricks : r < .45 ? B.cracked_bricks : B.stone_bricks; };
   const fy = Math.max(5, h - 18), D = h - fy; // hall floor, stair depth
+  // about half of the crypts are a throne hall of the G.O.A.T. King instead: bigger, with green-fire braziers and a rune circle,
+  // and two stone guardians on pedestals at the stair mouth in place of the western pillars
+  const king = hash3(sx, 7, sz, w.seed + 77) < .5, statues = [];
+  if (king) for (const dz of [-2, 3]) { put(sx - 2, h, sz + dz, B.stone_bricks); put(sx - 2, h + 1, sz + dz, B.stone_bricks); statues.push([sx - 1.5, h + 2, sz + dz + .5]); }
   // surface ruin: four broken pillars around the stair mouth
-  for (const [dx, dz] of [[-2, -2], [-2, 3], [3, -2], [3, 3]]) { const ph = 2 + Math.floor(hash3(sx + dx, 0, sz + dz, w.seed) * 3); for (let y = h; y <= h + ph; y++) put(sx + dx, y, sz + dz, brick(sx + dx, y, sz + dz)); }
+  for (const [dx, dz] of (king ? [[3, -2], [3, 3]] : [[-2, -2], [-2, 3], [3, -2], [3, 3]])) { const ph = 2 + Math.floor(hash3(sx + dx, 0, sz + dz, w.seed) * 3); for (let y = h; y <= h + ph; y++) put(sx + dx, y, sz + dz, brick(sx + dx, y, sz + dz)); }
   // stairway down to the east, two wide
   for (let i = 0; i <= D; i++) {
     const x = sx + i, y = h - i;
@@ -45,8 +49,7 @@ function dgBuild(w, sx, sz, h, id) {
   for (let y = fy + 1; y <= fy + 2; y++) put(vx, y, sz - 1, B.air); // doorway
   const vault = [vx, fy + 1, sz - 5]; put(...vault, B.chest);
   // the warden's hall
-  // about half of the crypts are a throne hall of the G.O.A.T. King instead: bigger, with green-fire braziers and a rune circle
-  const king = hash3(sx, 7, sz, w.seed + 77) < .5, R = king ? 9 : 7, hx = c1 + 1 + R, hz = sz + 1, top = fy + (king ? 9 : 7), fires = [];
+  const R = king ? 9 : 7, hx = c1 + 1 + R, hz = sz + 1, top = fy + (king ? 9 : 7), fires = [];
   for (let x = hx - R; x <= hx + R; x++) for (let z = hz - R; z <= hz + R; z++) for (let y = fy; y <= top; y++) {
     const edge = Math.abs(x - hx) === R || Math.abs(z - hz) === R || y === fy || y === top;
     put(x, y, z, edge ? (y === fy ? ((x + z) % 2 ? B.stone_bricks : B.cracked_bricks) : brick(x, y, z)) : B.air);
@@ -72,7 +75,7 @@ function dgBuild(w, sx, sz, h, id) {
   // chests count as found loot (the vault rolls the usual table, the hall its own)
   w.genChests.add(pk(...vault)); w.genChests.add(pk(...chest));
   if (!w._dgBoss) w._dgBoss = new Map();
-  const site = { id, sx, sz, h, fy, hall: [hx, fy + 1, hz], altar, chest, guards: false, king, fires };
+  const site = { id, sx, sz, h, fy, hall: [hx, fy + 1, hz], altar, chest, guards: false, king, fires, statues };
   w._dgBoss.set(pk(...chest), site);
   return site;
 }

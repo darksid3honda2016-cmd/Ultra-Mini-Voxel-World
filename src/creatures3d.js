@@ -16,6 +16,7 @@ const C3D = {
     owl: { fit: .6, yaw: Math.PI },
     fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
     goat_king: { fit: 2.6, yaw: Math.PI, glow: 0x5cff6a, boss: true },
+    goat_guard: { fit: 2.4, yaw: Math.PI, glow: 0x5cff6a },
   },
   src: {}, // type -> { scene, clips:{idle,walk,run,attack,death}, scale, offY }
   loading: false,
