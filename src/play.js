@@ -191,8 +191,8 @@ function breakBlock(h, ok) {
   if (id === B.campfire && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your campfire is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
   sfx('break', b.tool);
-  if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) give(I[k], n); }
-  for (const s of spill) if (s) give(s.id, s.n);
+  if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], n, 0, true); }
+  for (const s of spill) if (s) spawnDrop(x + .5, y + .5, z + .5, s.id, s.n, s.dur, true);
   if (b.tool && heldItem() && heldItem().tool && heldItem().tool.type === b.tool) wearTool();
   // leaves decay a little: break floating plants above
   const above = w.get(x, y + 1, z); if (BLOCKS[above].shape === 'cross' && above !== B.torch) { w.set(x, y + 1, z, B.air); dissolve(x, y + 1, z, BLOCKS[above], .6); }
@@ -290,7 +290,7 @@ function useAction() {
     if (id === B.workbench) return openInv({ station: 'bench' });
     if (id === B.kiln) return openInv({ station: 'kiln' });
     if (id === B.campfire && !(it && it.block !== undefined)) return openInv({ station: 'fire' });
-    if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); give(I.berries, 2); sfx('pick'); return; }
+    if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); spawnDrop(h.x + .5, h.y + .7, h.z + .5, I.berries, 2, 0, true); sfx('pick'); return; }
     if (id === B.brazier) { if (it && (it.key === 'torch' || it.key === 'lantern')) { w.set(h.x, h.y, h.z, B.brazier_lit); useHeld(); sfx('fire'); objEvent('brazier', 1); } else toast('A cold brazier. Light it with a torch'); return; }
     if (it && it.key === 'moss_clump' && [B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone, B.stone_bricks, B.cracked_bricks].includes(id)) { if (!canEdit(h.x, h.y, h.z, true)) return; w.set(h.x, h.y, h.z, id === B.stone_bricks || id === B.cracked_bricks ? B.mossy_bricks : B.moss_stone); useHeld(); sfx('place', 'shovel'); return; }
   }

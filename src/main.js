@@ -150,7 +150,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
     edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
@@ -183,7 +183,7 @@ function startWorld(cfg, save) {
     spawn = map.spawn;
   } else { spawn = findLand(w, 0, 0, c => c.bio === 'forest' && c.h < SEA + 14); const c0 = w.column(spawn[0], spawn[1]); if (c0.bio !== 'forest') spawn = findLand(w, 0, 0, c => c.bio === 'plains'); }
   game.spawnXZ = spawn;
-  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0; game.dayLen = settings.dayLen; SZN.len = settings.seasonLen; SZN.snap = true;
+  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0; clearDrops(); game.dayLen = settings.dayLen; SZN.len = settings.seasonLen; SZN.snap = true;
   if (save) {
     game.time = save.time; game.day = save.day; game.rain = save.rain; WX.wet = save.rain || 0; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
     for (const k in save.edits) { const a = save.edits[k], e = new Map(); for (let i = 0; i < a.length; i += 2) e.set(a[i], a[i + 1]); w.edits.set(k, e); }
@@ -193,6 +193,7 @@ function startWorld(cfg, save) {
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
+    game.pendingDrops = save.drops;
   } else {
     P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
     if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
@@ -212,6 +213,7 @@ function loadAround() {
       if (game.needDrop) { game.needDrop = false; const x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = game.w.topAt(x, z) + 1; while (y < WH - 2 && (isOpq(game.w.get(x, y, z)) || isOpq(game.w.get(x, y + 1, z)))) y++; P.pos.y = y + .01; P.spawnPt = [P.pos.x, P.pos.y, P.pos.z]; }
       if (!P.spawnPt) P.spawnPt = [game.spawnXZ[0] + .5, game.w.topAt(game.spawnXZ[0], game.spawnXZ[1]) + 1.1, game.spawnXZ[1] + .5];
       for (const mm of game.pendingMobs || []) spawnMob(mm[0], mm[1] + .5, mm[2], mm[3] + .5, { persist: true, home: [mm[1], mm[2], mm[3]] }); game.pendingMobs = null;
+      if (game.pendingDrops) { dropLoad(game.pendingDrops); game.pendingDrops = null; }
       startObj(curObj());
       $('loading').classList.add('hide'); $('hud').classList.remove('hide');
       game.state = 'play'; P.peakY = P.pos.y; invDirty(); renderObj(); applyDeadUI();
@@ -292,7 +294,7 @@ function renderWorldList() {
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
-  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; seasonsOff(); game.rain = 0; game.titleT = 0;
+  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; seasonsOff(); clearDrops(); game.rain = 0; game.titleT = 0;
   const [x, z] = findLand(game.w, 0, 0); game.titleC = [x, z]; P.pos.set(x, 40, z);
   showMenu('title'); renderWorldList();
 }
@@ -422,7 +424,7 @@ function frame(now) {
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
-    updateMobs(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
+    updateMobs(dt); updateDrops(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); if (w.get(x, y, z) === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
     saveT += dt; if (saveT > 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }

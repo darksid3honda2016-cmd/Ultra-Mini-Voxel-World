@@ -57,7 +57,7 @@ function hurtMob(e, dmg, from) {
 function killMob(e, byPlayer) {
   const d = MOBDEF[e.type];
   burst(e.pos.x, e.pos.y + e.h / 2, e.pos.z, [200, 200, 200], 18, 3, .12, .9);
-  if (byPlayer) { if (!R().unlimited || true) for (const [k, a, b] of d.drops) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) give(I[k], n); } game.stats.kills++; objEvent('kill', e.type); if (d.boss) { sfx('win'); toast('The warden falls'); } }
+  if (byPlayer) { if (!R().unlimited || true) for (const [k, a, b] of d.drops) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) spawnDrop(e.pos.x, e.pos.y + .5, e.pos.z, I[k], n, 0, true); } game.stats.kills++; objEvent('kill', e.type); if (d.boss) { sfx('win'); toast('The warden falls'); } }
   if (!(e.anim && c3dCorpse(e))) removeMob(e);
 }
 function canStand(x, y, z) { const w = game.w; return !isOpq(w.get(x, y, z)) && !isOpq(w.get(x, y + 1, z)) && !isLiquid(w.get(x, y, z)) && isOpq(w.get(x, y - 1, z)); }
@@ -138,7 +138,7 @@ function explode(cx, cy, cz, r) {
     if (id === B.air || isLiquid(id) || !isFinite(b.hard) || id === B.gate) continue;
     if (!canEdit(X, Y, Z)) continue;
     if (id === B.charge && !(X === Math.floor(cx) && Y === Math.floor(cy) && Z === Math.floor(cz))) { w.charges.set(pk(X, Y, Z), .25); continue; }
-    w.set(X, Y, Z, B.air, { onSpill: it => it.forEach(s => s && give(s.id, s.n, true)) });
+    w.set(X, Y, Z, B.air, { onSpill: it => it.forEach(s => s && spawnDrop(X + .5, Y + .5, Z + .5, s.id, s.n, s.dur, true)) });
     if (shown < (MOBILE ? 5 : 10) && dd > r - 1.6) { shown++; dissolve(X, Y, Z, b, 2.2); }
     if (!R().unlimited && Math.random() < .3) for (const [k, n] of blockDrops(id)) drops[k] = (drops[k] || 0) + n;
   }
@@ -148,7 +148,7 @@ function explode(cx, cy, cz, r) {
   const pd = Math.hypot(P.pos.x - cx, P.pos.y + 1 - cy, P.pos.z - cz);
   if (pd < r * 2.2) damage(Math.round((1 - pd / (r * 2.2)) * 14), 'blast', new THREE.Vector3(cx, cy, cz));
   for (const e of [...mobs]) { const md = Math.hypot(e.pos.x - cx, e.pos.y - cy, e.pos.z - cz); if (md < r * 2.2) hurtMob(e, Math.round((1 - md / (r * 2.2)) * 24), new THREE.Vector3(cx, cy, cz)); }
-  for (const k in drops) give(I[k], Math.min(drops[k], 16), true);
+  for (const k in drops) spawnDrop(cx, cy, cz, I[k], Math.min(drops[k], 16), 0, true);
   if (Object.keys(drops).length) toast('Picked up blast debris');
   game.shake = .6;
 }
