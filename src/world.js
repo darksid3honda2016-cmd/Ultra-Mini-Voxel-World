@@ -34,7 +34,7 @@ class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return 
 const NO_SITES = { has: () => true, get: () => null, set() {}, values: () => [] };
 class World {
   constructor(seed) {
-    this.seed = seed; this.gv = 3; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
+    this.seed = seed; this.gv = 4; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
     this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new LightMap();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null; this.layer = 0; this.stash = new Map();
@@ -457,7 +457,26 @@ class World {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;
   }
+  // Big old oak (newer worlds): a thick 2x2 trunk that flares into roots, twists as it climbs, and splits into
+  // branches that each end in a round clump of leaves, so the canopy reads as several lumpy masses, not one box.
+  bigOak(st, x, y, z, r, lf) {
+    const H = (a, b2) => hash3(x * 7 + a, y + b2, z * 13 - a, 4401), h = 7 + ((r * 4) | 0), base = Math.ceil(h * .45);
+    const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], lean = D[(H(1, 0) * 4) | 0];
+    for (let k = 0; k < base; k++) for (const [a, b2] of [[0, 0], [1, 0], [0, 1], [1, 1]]) st(x + a, y + k, z + b2, B.log);
+    let tx = x + (H(2, 0) < .5 ? 0 : 1), tz = z + (H(3, 0) < .5 ? 0 : 1);
+    for (let k = base; k < h; k++) { if (k === Math.floor(h * .72)) { st(tx, y + k, tz, B.log); tx += lean[0]; tz += lean[1]; } st(tx, y + k, tz, B.log); }
+    // roots spread from each side of the trunk
+    for (const [dx, dz] of D) { const n = 1 + ((H(dx + 5, dz) * 2.4) | 0), side = H(dx + 9, dz + 9) < .5 ? 0 : 1;
+      for (let i = 1; i <= n; i++) { const rx = dx > 0 ? x + 1 + i : dx < 0 ? x - i : x + side, rz = dz > 0 ? z + 1 + i : dz < 0 ? z - i : z + side; st(rx, y - (i > 1 ? 1 : 0), rz, dx ? B.log_x : B.log_z); } }
+    const blob = (cx, cy, cz, rad) => { const R2 = rad * rad + .6; for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) { const d2 = dx * dx + dz * dz + dy * dy * 1.6; if (d2 > R2 || (d2 > R2 - 2.2 && H(dx * 5 + cx, dy * 3 + dz + cz) < .42)) continue; st(cx + dx, cy + dy, cz + dz, lf, true); } };
+    const nb = 3 + ((H(4, 0) * 2) | 0);
+    for (let i = 0; i < nb; i++) { const d = D[(i + ((H(6, 0) * 4) | 0)) % 4], len = 2 + ((H(i, 7) * 2) | 0), sy = y + base + 1 + ((i * (h - base - 1)) / nb | 0);
+      let bx = tx, by = sy, bz = tz; for (let s2 = 1; s2 <= len; s2++) { bx += d[0]; bz += d[1]; if (s2 % 2 === 0) by++; st(bx, by, bz, d[0] ? B.log_x : B.log_z); }
+      blob(bx, by + 1, bz, 2.1 + H(i, 3) * .6); }
+    blob(tx, y + h, tz, 2.6);
+  }
   oakTree(st, x, y, z, r, lf = B.leaves, vines = false) {
+    if (this.gv >= 4 && !vines && lf !== B.jungle_leaves && x >= 3 && x <= 11 && z >= 3 && z <= 11 && hash3(x, y, z, 77 + this.seed % 97) < .6) return this.bigOak(st, x, y, z, r, lf);
     const h = 4 + ((r * 3) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
     for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, lf, true); } }
@@ -663,7 +682,10 @@ function meshChunk(w, c, lod = 0) {
         if ((nb.liquid && !!nb.lava === !!b.lava) || (nb.opaque && nb.shape === 'cube')) continue;
         const pos = [], uv = [], ls = [];
         const lv = !!b.lava, sc = lv ? 1 : 4;
-        for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / sc, pz / sc] : [(px + pz) / sc, py / sc]); ls.push([lt[0], lt[1], 1]); }
+        const shoreOK = !lv && F.d[1] === 1 && !above, shal = shoreOK && !isLiquid(g(x, y - 1, z)) ? .14 : 0; // shoreline foam: corners that touch land (or sit over a shallow bottom) carry a foam amount
+        for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / sc, pz / sc] : [(px + pz) / sc, py / sc]);
+          let sh = shal; if (shoreOK) for (let ax = cc[0] - 1; ax <= cc[0]; ax++) for (let az = cc[2] - 1; az <= cc[2]; az++) { const t = g(x + ax, y, z + az); if (t !== B.air && !isLiquid(t) && BLOCKS[t].solid) sh = 1; }
+          ls.push([lt[0], lt[1], 1 - sh * .98]); }
         quad(pos, uv, ls, false, !lv, lv ? b.faces[f] : 0, f);
       }
     } else if (b.shape === 'xmas') { const lt = light(x, y, z);

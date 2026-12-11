@@ -75,7 +75,7 @@ function updatePlayer(dt) {
   if (P.pos.y < -20) { P.pos.y = WH + 5; P.vel.set(0, 0, 0); if (cr.damage) damage(99, 'void'); }
   // stats
   const moving = Math.hypot(P.vel.x, P.vel.z) > .5;
-  if (moving && P.onGround) { P.stepD += Math.hypot(P.vel.x, P.vel.z) * dt; if (P.stepD > 2.2) { P.stepD = 0; const g = BLOCKS[w.get(bx, Math.floor(P.pos.y - .1), bz)]; sfx('step', g.tool); } }
+  if (moving && P.onGround) { P.stepD += Math.hypot(P.vel.x, P.vel.z) * dt; if (P.stepD > 2.2) { P.stepD = 0; const g = BLOCKS[w.get(bx, Math.floor(P.pos.y - .1), bz)]; sfx('step', g.tool, g); } }
   if (cr.hunger) {
     const gs = gearStats();
     if (sprint && moving) P.stamina = Math.max(0, P.stamina - 17 * dt * (1 + gs.weight / 50)); else P.stamina = Math.min(100, P.stamina + (P.hunger > 3 && P.water > 3 ? 16 : 5) * dt * (P.cold > .5 ? .6 : 1) * (P.temp > 38.5 ? .4 : 1) * (1 + gs.stam / 100));
@@ -258,7 +258,7 @@ function breakBlock(h, ok) {
   w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) });
   if ((id === B.campfire || id === B.bed) && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your ' + (id === B.bed ? 'bed' : 'campfire') + ' is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
-  sfx('break', b.tool);
+  sfx('break', b.tool, b);
   if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], n, 0, true); }
   for (const s of spill) if (s) spawnDrop(x + .5, y + .5, z + .5, s.id, s.n, s.dur, true);
   if (b.tool && heldItem() && heldItem().tool && heldItem().tool.type === b.tool) wearTool();
@@ -307,7 +307,7 @@ function place(h) {
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);
     objEvent('place', it.id);
   }
-  if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
+  if (placed) { sfx('place', null, bd); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
   return placed > 0;
 }
 // Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 1.6 cm, 4 mm or 1 mm (press [ ] or tap its slot again)
@@ -418,7 +418,7 @@ function interact(dt) {
       else if (cr.instantBreak) { if (ix.cd <= 0) { breakBlock(h, true); ix.cd = .2; vm.userData.swing = 1; } }
       else {
         ix.prog += dt / bt.t; showProg = ix.prog; if (vm.userData.swing <= 0) vm.userData.swing = 1;
-        if (Math.random() < dt * 6) sfx('dig', BLOCKS[h.id].tool);
+        if (Math.random() < dt * 6) sfx('dig', BLOCKS[h.id].tool, BLOCKS[h.id]);
         if (cr.hunger) P.hunger = Math.max(0, P.hunger - dt * .004);
         if (ix.prog >= 1) { breakBlock(h, bt.ok); ix.prog = 0; ix.key = ''; if (!bt.ok && BLOCKS[h.id].tier) toast('You need a better pick for ' + BLOCKS[h.id].name.toLowerCase()); }
       }

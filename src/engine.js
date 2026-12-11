@@ -24,12 +24,12 @@ o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
 const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[10];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;varying vec3 vNb;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
 float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
-float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float lhu=floor(aL.y+.0005);float bl=max(aL.y-lhu,held);vec3 ltc=lhu<.5||held>aL.y-lhu?vec3(1.0,.74,.42):uLC[int(lhu)];float ao=aL.z;
+float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float lhu=floor(aL.y+.0005);float bl=max(aL.y-lhu,held);vec3 ltc=lhu<.5||held>aL.y-lhu?vec3(1.0,.74,.42):uLC[int(lhu)];float ao=uWater>.5?1.0:aL.z;vShore=uWater>.5?1.0-aL.z:0.0;
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
 vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
@@ -43,7 +43,7 @@ const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uOreT[${OREN}];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;varying vec3 vNb;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -60,7 +60,7 @@ vec3 crust=mix(vec3(.16,.05,.03),vec3(.36,.1,.04),plate)*(.8+.35*sqrt(f1));
 vec3 hot=mix(vec3(1.0,.35,.06),vec3(1.0,.74,.28),crack*(.75+.25*sh));
 return mix(crust+vec3(.9,.22,.04)*glow*.45,hot*(1.25+.2*sh),crack);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
-void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;
+void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;float dep=1.0;
 if(uWater>.5){c=texture2D(map,vUv);}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
@@ -68,14 +68,21 @@ vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
 if(c.a<.5)discard;
 ${PCQ ? BUMPGL : ''}
+if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95&&lvF<.5){vec4 avc=texture2D(avgMap,(o+.5)/16.0);if(avc.a>.95){
+vec3 an=abs(vNb);vec2 q=fract((an.y>.5?vWp.xz:an.x>.5?vWp.zy:vWp.xy)+.0004);vec2 ed=min(q,1.0-q);float bev=1.0-smoothstep(0.0,.07,min(ed.x,ed.y));
+float lum=dot(c.rgb,vec3(.3,.59,.11)),avl=dot(avc.rgb,vec3(.3,.59,.11));float cav=clamp((avl-lum)*2.6/max(avl,.12),0.0,1.0);
+float lip=an.y<.5?smoothstep(.9,.99,fract(vWp.y+.0004)):0.0;dep=mix((1.0-cav*cav*.5)*(1.0-bev*.2)*(1.0+lip*.14),1.0,k);}}
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
 if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
-vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;float a=1.0;
+vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L*dep;float a=1.0;
 if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vWp.x*1.7+uTime*1.3)*.05+sin(vWp.z*2.3-uTime*.9)*.04,1.0,cos(vWp.z*1.9+uTime*1.1)*.05+cos(vWp.x*2.6+uTime*.7)*.04));
 float fr=.04+.96*pow(1.0-max(dot(-vd,n),0.0),5.0);vec3 refl=mix(uFog,uSkyTop,clamp(reflect(vd,n).y*2.0,0.0,1.0))*(.35+.65*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 float sp=pow(max(dot(reflect(vd,n),uSunDir),0.0),90.0)*sh*step(.001,vSun.r+vSun.g);
-col=mix(col,refl,fr*.75)+uSunCol*sp*2.2;a=min(1.0,c.a*1.05+fr*.5+sp);}
+col=mix(col,refl,fr*.75)+uSunCol*sp*2.2;a=min(1.0,c.a*1.05+fr*.5+sp);
+float sp2=pow(max(dot(reflect(vd,normalize(n+vec3(sin(vWp.x*7.3+uTime*3.1),0.0,cos(vWp.z*6.7-uTime*2.7))*.06)),uSunDir),0.0),400.0)*sh;col+=uSunCol*sp2*1.6;
+float sn=sin(vWp.x*2.3+uTime*1.4+sin(vWp.z*1.7))*sin(vWp.z*2.1-uTime*1.1+sin(vWp.x*1.3));float lap=.5+.5*sin(uTime*1.6-vShore*5.0+(vWp.x+vWp.z)*.35);
+float fm=smoothstep(.42,.8,vShore*(.75+.35*lap)+.22*sn)*step(.5,vWt.y);vec3 lit=clamp(vAmb+vSun*sh,0.0,1.4);col=mix(col,vec3(.93,.97,1.0)*lit*1.05,fm*.8);a=max(a,fm*.9);}
 if(vWt.x>.01){float up=step(.5,vWt.y),w=vWt.x;vec3 vd=normalize(vWp-cameraPosition);
 float pd=up*smoothstep(.1,.55,sin(vWp.x*.53+sin(vWp.z*.41)*1.7)*sin(vWp.z*.47+sin(vWp.x*.37)*1.3));
 vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);float rp=sin(rl*40.0-uTime*11.0)*uRainNow*.05*(1.0-smoothstep(.05,.45,rl))*pd;
@@ -390,7 +397,11 @@ function audioInit() {
     const loop = (type, f, q) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(AU.master); s.start(); return { g, fl }; };
     AU.wind = loop('lowpass', 380, .7); AU.rain = loop('bandpass', 1800, .5); AU.water = loop('lowpass', 700, 1);
     AU.gust = loop('bandpass', 520, 2.2); AU.fire = loop('lowpass', 260, .8);
+    AU.surf = loop('lowpass', 520, .6);
     AU.mus = ctx.createGain(); AU.mus.gain.value = AU.musVol ?? .5; AU.mus.connect(AU.master);
+    // a soft echo on music and birdsong, so notes hang in the air like a calm hall
+    const dl = ctx.createDelay(1), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), wet = ctx.createGain(); dl.delayTime.value = .41; fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 2400; wet.gain.value = .32;
+    dl.connect(lp).connect(fb).connect(dl); lp.connect(wet).connect(AU.master); AU.mus.connect(dl); AU.echo = dl;
   } catch (e) { AU.ctx = null; }
 }
 function tone(f, dur, type = 'sine', vol = .2, f2, delay = 0) {
@@ -402,15 +413,34 @@ function noiseHit(dur, f, vol = .3, type = 'lowpass', delay = 0) {
   const ctx = AU.ctx; if (!ctx) return; const t = ctx.currentTime + delay, s = ctx.createBufferSource(); s.buffer = AU.noise; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = ctx.createGain();
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl).connect(g).connect(AU.master); s.start(t, Math.random()); s.stop(t + dur + .05);
 }
-function sfx(n, mat) {
+// What a block sounds like underfoot and under a tool, from its name
+const SKIND = {};
+function sndKind(b) {
+  if (!b) return 'stone'; const k = b.key || b.name || ''; if (SKIND[k]) return SKIND[k];
+  return SKIND[k] = /water/.test(k) ? 'water' : /sand|gravel/.test(k) ? 'sand' : /snow|powder/.test(k) ? 'snow' : /leaves|foliage|vine|hay|wool|bed/.test(k) ? 'leaf'
+    : /glass|ice|crys|gem|astral|void|amethyst/.test(k) ? 'glass' : /log|plank|wood|bark|door|chest|bench|ladder|fence|table|barrel|shelf/.test(k) ? 'wood'
+    : /grass|dirt|farm|clay|mud|soil|moss|peat|path|root/.test(k) ? 'soft' : 'stone';
+}
+// [crunch filter Hz, crunch length, thump Hz] for each kind
+const SK = { soft: [520, .07, 95], sand: [2600, .09, 0], snow: [1500, .1, 0], leaf: [3400, .12, 0], wood: [900, .05, 150], stone: [2000, .035, 260], glass: [4200, .03, 0], water: [800, .14, 0] };
+function matHit(kind, len, vol) {
+  const k = SK[kind] || SK.stone, f = k[0] * (.85 + Math.random() * .3);
+  if (kind === 'snow') { noiseHit(k[1] * len, f, vol * .8, 'bandpass'); noiseHit(k[1] * len, f * 1.4, vol * .6, 'bandpass', .03); }
+  else if (kind === 'glass') { tone(f * .55, .06 * len, 'sine', vol * .35, f * .5); noiseHit(.03 * len, f, vol * .5, 'highpass'); }
+  else if (kind === 'water') noiseHit(k[1] * len, f, vol * .9);
+  else noiseHit(k[1] * len, f, vol, kind === 'sand' || kind === 'leaf' ? 'bandpass' : 'lowpass');
+  if (k[2]) tone(k[2] * (.9 + Math.random() * .2), .07 * len, kind === 'wood' ? 'triangle' : 'sine', vol * .7, k[2] * .6);
+}
+function sfx(n, mat, blk) {
   if (typeof padRumble === 'function') { if (n === 'hurt') padRumble(.8, .4, 220); else if (n === 'boom') padRumble(1, 1, 500); else if (n === 'hit') padRumble(.35, .5, 90); else if (n === 'break') padRumble(.15, .35, 70); }
   if (!AU.ctx) return;
   const soft = mat === 'shovel' || mat === null, wood = mat === 'axe';
   switch (n) {
-    case 'dig': noiseHit(.08, soft ? 500 : wood ? 900 : 2200, .12); break;
-    case 'break': noiseHit(.22, soft ? 600 : wood ? 1100 : 2600, .35); if (wood) tone(160, .12, 'triangle', .12, 90); break;
-    case 'place': noiseHit(.1, 700, .3); tone(120, .08, 'sine', .15, 80); break;
-    case 'step': noiseHit(.05, soft ? 450 : 1200, .05); break;
+    case 'dig': if (blk) { matHit(sndKind(blk), 1.2, .16); break; } noiseHit(.08, soft ? 500 : wood ? 900 : 2200, .12); break;
+    case 'break': if (blk) { const kd = sndKind(blk); matHit(kd, 3, .32); if (kd === 'stone') noiseHit(.18, 900, .12, 'lowpass', .05); if (kd === 'glass') for (let i = 1; i < 4; i++) tone(2600 + Math.random() * 2400, .08, 'sine', .05, null, i * .04); break; }
+      noiseHit(.22, soft ? 600 : wood ? 1100 : 2600, .35); if (wood) tone(160, .12, 'triangle', .12, 90); break;
+    case 'place': if (blk) { matHit(sndKind(blk), 1.6, .26); break; } noiseHit(.1, 700, .3); tone(120, .08, 'sine', .15, 80); break;
+    case 'step': if (blk) { matHit(sndKind(blk), 1, .07); break; } noiseHit(.05, soft ? 450 : 1200, .05); break;
     case 'hit': tone(220, .12, 'square', .08, 110); noiseHit(.08, 1500, .18); break;
     case 'hurt': tone(180, .25, 'sawtooth', .14, 70); break;
     case 'eat': for (let i = 0; i < 3; i++) noiseHit(.06, 1400, .14, 'bandpass', i * .11); break;
@@ -424,6 +454,30 @@ function sfx(n, mat) {
   }
 }
 let ambT = 0;
+// Birds by day (a different song for each kind of place), gulls on the shore, crickets, frogs and owls at night.
+// All made from little tone sweeps sent through the echo, so they sound far off and soft.
+function btone(f, dur, vol, f2, delay) { const ctx = AU.ctx, t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.015, dur * .3)); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g); g.connect(AU.master); if (AU.echo) g.connect(AU.echo); o.start(t); o.stop(t + dur + .05); }
+const SONGS = { // [base Hz, notes, gap s, sweep]
+  forest: [[2600, 5, .13, 1.25], [3400, 3, .2, .8], [1900, 2, .35, 1.5]], jungle: [[1500, 6, .09, 1.6], [3800, 4, .1, .7], [900, 3, .25, 1.3]],
+  plains: [[3000, 4, .12, 1.15], [2300, 6, .08, 1.3]], taiga: [[2100, 3, .3, .9], [2800, 2, .4, 1.2]], swamp: [[1700, 3, .2, 1.4]], mountain: [[2400, 2, .5, .85]]
+};
+let crkT = 0;
+function wildlife(s) {
+  const bio = s.bio || 'plains', night = s.day < .3, dawn = s.day > .3 && s.day < .7;
+  if (!night && !s.rain && s.y < SEA + 60) {
+    const sp = SONGS[bio], chance = sp ? (bio === 'forest' || bio === 'jungle' ? .75 : .5) * (dawn ? 1.4 : 1) : 0;
+    if (sp && Math.random() < chance) { const [f0, n, gap, sw] = sp[Math.floor(Math.random() * sp.length)], v = .012 + Math.random() * .02, p = .8 + Math.random() * .4;
+      for (let i = 0; i < n; i++) { const f = f0 * p * (1 + (Math.random() - .5) * .25); btone(f, gap * .8, v, f * sw, i * gap); } }
+    if (bio === 'beach' && Math.random() < .25) { const f = 1300 + Math.random() * 300; for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) btone(f, .22, .018, f * .62, i * .3); }
+  }
+  if (night && !s.rain) {
+    if (bio !== 'tundra' && bio !== 'mountain' && bio !== 'desert' || Math.random() < .2) { // crickets: quick pulse trains, a few of them at slightly different pitches
+      const n = 2 + (Math.random() * 3 | 0); for (let c = 0; c < n; c++) { const f = 4300 + c * 260 + Math.random() * 120, d0 = Math.random() * .9; for (let i = 0; i < 3; i++) btone(f, .022, .007, null, d0 + i * .04); } }
+    if ((bio === 'swamp' || bio === 'jungle' || s.y < SEA + 4) && Math.random() < .45) { const f = 110 + Math.random() * 60; for (let i = 0; i < 2; i++) { const ctx = AU.ctx, t = ctx.currentTime + i * .28, o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .7, t + .18); fl.type = 'lowpass'; fl.frequency.value = 600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.03, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + .2); o.connect(fl).connect(g).connect(AU.master); o.start(t); o.stop(t + .25); } }
+    if ((bio === 'forest' || bio === 'taiga') && Math.random() < .08) { btone(420, .32, .03, 380, 0); btone(420, .5, .03, 360, .45); }
+  }
+}
 // windy places: wind is louder on peaks, tundra and the shore, and gusts follow the weather's wind strength
 const WINDY = { mountain: 1.6, tundra: 1.5, beach: 1.3, taiga: 1.15, desert: 1.1 };
 // music by biome: a soft phrase every so often from a scale that suits the place (semitones from the root)
@@ -456,9 +510,9 @@ function ambience(dt, s) {
   const fv = s.fire < 12 ? 1 / (1 + s.fire * s.fire * .12) : 0; AU.fire.g.gain.setTargetAtTime(fv * .06, t, .3);
   if (fv > .02 && Math.random() < dt * 14 * fv) noiseHit(.015 + Math.random() * .04, 2500 + Math.random() * 4000, (.06 + Math.random() * .12) * fv, 'bandpass'); // crackle and pops
   musicTick(dt, s);
+  AU.surf.g.gain.setTargetAtTime(s.under ? 0 : s.bio === 'beach' ? .03 + .035 * Math.pow(.5 + .5 * Math.sin(t * .55), 3) : 0, t, .6);
   AU.rain.g.gain.setTargetAtTime(s.under ? 0 : s.rain * .07, t, .5); AU.water.g.gain.setTargetAtTime(s.inWater ? .12 : 0, t, .2);
   ambT -= dt; if (ambT > 0) return; ambT = .6 + Math.random() * 1.4;
   if (s.under) { if (Math.random() < .3) tone(1200 + Math.random() * 900, .25, 'sine', .04, 700); }
-  else if (s.day > .6 && Math.random() < .35 && !s.rain) { const f = 2200 + Math.random() * 1500; tone(f, .09, 'sine', .035, f * 1.3); tone(f * 1.1, .07, 'sine', .03, f * .9, .12); }
-  else if (s.day < .3 && Math.random() < .6) { for (let i = 0; i < 3; i++) tone(4200, .03, 'square', .012, null, i * .07); }
+  else wildlife(s);
 }
