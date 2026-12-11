@@ -74,3 +74,23 @@ const _skyUp = updateSky;
 updateSky = function (t, rainAmt, under, inWater, R) { const s = _skyUp(t, rainAmt, under, inWater, R); if (WEV.kind === 'blizzard' && !under) { UNI.uFogNear.value *= .25; UNI.uFogFar.value *= .45; } else if (WEV.kind === 'heat' && !under) UNI.uFog.value.lerp(tmpC.set(1, .82, .6), .25); return s; };
 const _evStart = startWorld;
 startWorld = function (cfg, save) { WEV.kind = null; WEV.next = 300 + Math.random() * 400; FIRES.clear(); WEV.magmaTold = false; return _evStart(cfg, save); };
+
+// ---- lava: burns players and creatures, pops embers, can light dry plants nearby, and hisses where it meets water
+const LAVA = { t: 0, told: false };
+const isLavaB = id => !!BLOCKS[id].lava;
+function lavaTick(dt) {
+  LAVA.t -= dt; if (LAVA.t > 0) return; LAVA.t = .5;
+  const w = game.w; if (!w) return;
+  if (w.fizzQ && w.fizzQ.length) { for (const [x, y, z] of w.fizzQ.splice(0, 8)) burst(x + .5, y + 1, z + .5, [215, 215, 225], 10, 2, .16, 1.3); w.fizzQ.length = 0; tone(300, .35, 'sawtooth', .04, 80); }
+  const fx = Math.floor(P.pos.x), fy = Math.floor(P.pos.y), fz = Math.floor(P.pos.z);
+  if (!P.dead && (isLavaB(w.get(fx, fy, fz)) || isLavaB(w.get(fx, fy + 1, fz)))) { damage(3, 'heat'); if (!LAVA.told) { LAVA.told = true; toast('Lava burns fast. Climb out, or block it off with stone'); } }
+  for (const e of mobs) { if (e.dead) continue; if (isLavaB(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .2), Math.floor(e.pos.z)))) hurtMob(e, 4); }
+  for (const l of w.lights.values()) {
+    if (Math.abs(l.x - P.pos.x) > 18 || Math.abs(l.z - P.pos.z) > 18 || Math.abs(l.y - P.pos.y) > 14) continue;
+    const x = Math.floor(l.x), y = Math.floor(l.y), z = Math.floor(l.z); if (!isLavaB(w.get(x, y, z)) || w.get(x, y + 1, z) !== B.air) continue;
+    if (Math.random() < .4) burst(x + Math.random() * 3 - 1, y + .95, z + Math.random() * 3 - 1, [255, 150, 40], 3, 2.4, .07, .9);
+    if (Math.random() < .015) for (let k = 0; k < 3; k++) { const qx = x + ((Math.random() * 5) | 0) - 2, qz = z + ((Math.random() * 5) | 0) - 2; let lit = false; for (let qy = y; qy <= y + 2 && !lit; qy++) lit = fireStart(qx, qy, qz); if (lit) break; }
+  }
+}
+const _lvUW = updateWeather;
+updateWeather = function (dt, ...a) { const r = _lvUW(dt, ...a); if (game.state === 'play') lavaTick(dt); return r; };

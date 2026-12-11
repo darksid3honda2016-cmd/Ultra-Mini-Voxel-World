@@ -102,6 +102,10 @@ defB('mud', 'Mud', { hard: .7, tool: 'shovel' });
 defB('basalt', 'Basalt', { hard: 5, tool: 'pick', tier: 1 });
 defB('ash', 'Volcanic ash', { hard: .6, tool: 'shovel' });
 defB('magma', 'Magma rock', { hard: 4, tool: 'pick', tier: 1 });
+// lava: same flow rules as water but slower and shorter; only one cell in nine registers as a light, the rest glow in the shader
+defB('lava', 'Lava', { solid: false, opaque: false, liquid: true, lava: true, shape: 'liquid', hard: Infinity, drop: null, lvl: 0, light: 10, lightSparse: true });
+for (let i = 1; i <= 3; i++) defB('lflow' + i, 'Lava', { solid: false, opaque: false, liquid: true, lava: true, shape: 'liquid', hard: Infinity, drop: null, tex: 'lava', lvl: i, light: 10, lightSparse: true });
+defB('obsidian', 'Volcanic glass', { hard: 10, tool: 'pick', tier: 2 });
 defB('jungle_leaves', 'Jungle leaves', { opaque: false, cutout: true, hard: .35, drop: null });
 defB('fern', 'Fern', Object.assign({}, plant, { drop: null }));
 defB('reeds', 'Reeds', Object.assign({}, plant, { drop: 'reeds' }));
@@ -166,7 +170,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -248,7 +252,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -403,6 +407,9 @@ function buildArt() {
   drawTile('mud', (x, y, r) => { let c = jit(hexRGB('#5a4330'), r, .14); if (r() < .08) c = hexRGB('#3f3024'); if ((x * 7 + y * 3) % 11 === 0) c = sh(c, 1.18); return c; });
   drawTile('basalt', (x, y, r) => { let c = jit(hexRGB('#3a383d'), r, .1); if (x % 5 === 0) c = sh(c, .75); if (y % 7 === 3) c = sh(c, 1.15); return c; });
   drawTile('ash', (x, y, r) => jit(hexRGB(r() < .1 ? '#8b8781' : '#6d6a66'), r, .1));
+  { const T = 6.2832 / 16; drawTile('lava', (x, y, r) => { const a = Math.sin((x + .5) * T + 1.3 * Math.sin((y + .5) * T * 2)), b = Math.sin((y + .5) * T * 2 + 1.1 * Math.sin((x + .5) * T) + .7), v = (a + b) / 2;
+    return jit(hexRGB(v > .58 ? '#3e1610' : v > .42 ? '#9a2a0e' : Math.abs(v + .2) < .1 ? '#ffe07a' : v < -.55 ? '#ffa733' : '#f25a16'), r, .06); }); }
+  drawTile('obsidian', (x, y, r) => { const s = crackAt(43, x, y, 5); return jit(hexRGB(s ? '#5b3f7a' : r() < .06 ? '#3a2c4a' : '#17121e'), r, .08); });
   drawTile('magma', (x, y, r) => { const crack = crackAt(41, x, y, 6) || crackAt(42, x, y, 4); return crack ? jit(hexRGB(r() < .4 ? '#ffd35a' : '#ff7a1e'), r, .12) : jit(hexRGB('#2c2424'), r, .14); });
   drawTile('jungle_leaves', leafHi('#2f8a28', 73, false), true);
   drawTile('fern', cross((x, y, r) => { const yy = 15 - y; for (const [bx, lean] of [[4, -1], [8, 0], [12, 1]]) { const cx = bx + Math.round(yy * lean * .25); if (yy > 1 && yy < 14 && Math.abs(x - cx) <= (yy % 3 === 0 ? 2 : 0)) return jit(hexRGB(yy % 3 ? '#3f8f34' : '#5aae46'), r, .15); } }));

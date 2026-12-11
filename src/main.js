@@ -186,7 +186,7 @@ function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
-  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 2;
+  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 3;
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
   let spawn;
@@ -475,7 +475,7 @@ function frame(now) {
   // lighting / sky
   const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
-  const inWater = isLiquid(w.get(cx, cy, cz));
+  const camB = w.get(cx, cy, cz), inWater = isLiquid(camB) ? (BLOCKS[camB].lava ? 2 : 1) : 0;
   updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);

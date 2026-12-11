@@ -9,6 +9,8 @@ const FACES = [
 ];
 const AOV = [.42, .62, .8, 1];
 const TW = 1 / ATW, EPS = 1 / 4096;
+// lava registers a light only on its top layer and only on a 4x4 grid, so lava lakes stay cheap to light
+const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (z & 3) === 0 && !(up !== undefined && BLOCKS[up].lava));
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
 const pk = (x, y, z) => x + ',' + y + ',' + z;
@@ -16,7 +18,7 @@ const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
 class World {
   constructor(seed) {
-    this.seed = seed; this.gv = 2; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
+    this.seed = seed; this.gv = 3; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
     this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
@@ -67,7 +69,7 @@ class World {
     const k = pk(x, y, z);
     if (old === B.micro && !opt.keepMicro) this.micro.delete(k);
     if (BLOCKS[old].light) this.lights.delete(k);
-    if (BLOCKS[id].light) this.lights.set(k, { x: x + .5, y: y + .5, z: z + .5, s: BLOCKS[id].light });
+    if (BLOCKS[id].light && litCell(id, x, z, this.get(x, y + 1, z))) this.lights.set(k, { x: x + .5, y: y + .5, z: z + .5, s: BLOCKS[id].light });
     if ((old === B.chest || old === B.barrel || old === B.crate) && id !== old) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
     // heightmap
     const hi = lx + lz * CS; const blocks = id2 => isOpq(id2) || id2 === B.micro;
@@ -135,7 +137,7 @@ class World {
             const a = n.n3(wx / 28, y / 17, wz / 28), b = n.n3(wx / 28 + 50, y / 17, wz / 28 + 50);
             let cave = a * a + b * b < .011;
             if (!cave && y < h - 8) cave = n.n3(wx / 46 + 90, y / 26, wz / 46) > .6;
-            if (cave) id = y <= 5 ? B.water : B.air;
+            if (cave) id = y <= 5 ? (this.gv >= 3 && o.n2(wx / 70 + 13, wz / 70 - 41) > .15 ? B.lava : B.water) : B.air;
           }
         } else if (y <= SEA) id = B.water;
         d[cidx(lx, y, lz)] = id;
@@ -143,6 +145,17 @@ class World {
     }
     const st = (lx, y, lz, id, onlyAir) => { if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || y < 1 || y >= WH) return; const i = cidx(lx, y, lz); if (onlyAir && d[i] !== B.air && !BLOCKS[d[i]].cutout) return; d[i] = id; };
     const at = (lx, y, lz) => d[cidx(lx, y, lz)];
+    // new worlds: caves never open under or beside the sea, so no water hangs over a cave when the world loads
+    if (this.gv >= 3) {
+      const eh = new Map(), nh = (wx, wz) => { const k = wx * 65536 + wz; let v = eh.get(k); if (v === undefined) { v = this.column(wx, wz).h; eh.set(k, v); } return v; };
+      for (let y = 6; y <= SEA; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+        const i = cidx(lx, y, lz); if (d[i] !== B.air) continue;
+        let wet = y < SEA && isLiquid(d[cidx(lx, y + 1, lz)]);
+        for (let k = 0; k < 4 && !wet; k++) { const qx = lx + (k === 0 ? 1 : k === 1 ? -1 : 0), qz = lz + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (qx >= 0 && qz >= 0 && qx < CS && qz < CS) wet = isLiquid(d[cidx(qx, y, qz)]); else wet = y > nh(ox + qx, oz + qz); }
+        if (wet) d[i] = B.stone;
+      }
+    }
     // surface top index per column before decoration
     const top = new Int16Array(CS * CS);
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { let y = WH - 1; while (y > 0 && (at(lx, y, lz) === B.air || isLiquid(at(lx, y, lz)))) y--; top[lx + lz * CS] = y; }
@@ -167,7 +180,7 @@ class World {
         else if (r < .3) st(lx, y + 1, lz, s === B.mud ? B.reeds : B.tallgrass);
         continue;
       }
-      if (col.bio === 'volcanic') { if (s === B.basalt && r < .012) st(lx, y + 1, lz, B.deadbush); continue; }
+      if (col.bio === 'volcanic') { if (this.gv >= 3 && col.vol > .9 && lx > 0 && lz > 0 && lx < CS - 1 && lz < CS - 1 && top[lx + 1 + lz * CS] >= y && top[lx - 1 + lz * CS] >= y && top[lx + (lz + 1) * CS] >= y && top[lx + (lz - 1) * CS] >= y) { st(lx, y, lz, B.lava); continue; } if (s === B.basalt && r < .012) st(lx, y + 1, lz, B.deadbush); continue; }
       if (s === B.grass || s === B.snow) {
         const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
@@ -209,7 +222,7 @@ class World {
     const e = this.edits.get(ck(cx, cz)); if (e) for (const [i, id] of e) d[i] = id;
     // heightmap + register emitters
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { let y = WH - 1; while (y >= 0 && !(isOpq(d[cidx(lx, y, lz)]) || d[cidx(lx, y, lz)] === B.micro)) y--; hm[lx + lz * CS] = y; }
-    for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; this.lights.set(pk(ox + lx, y, oz + lz), { x: ox + lx + .5, y: y + .5, z: oz + lz + .5, s: L }); } }
+    for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), { x: ox + lx + .5, y: y + .5, z: oz + lz + .5, s: L }); } }
     this.chunks.set(ck(cx, cz), c);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;
@@ -258,25 +271,28 @@ class World {
   }
   // ---------- fluids (cellular flow, 4 levels) ----------
   fluidTick(max = 80) {
-    let n = 0; const keys = [...this.fluidQ]; this.fluidQ.clear();
-    for (const k of keys) { if (n++ > max) { this.fluidQ.add(k); continue; } const [x, y, z] = k.split(',').map(Number); this.flowAt(x, y, z); }
+    // lava moves on every third tick, so it creeps
+    let n = 0; const keys = [...this.fluidQ], lt = (this._ft = (this._ft || 0) + 1) % 3 === 0; this.fluidQ.clear();
+    for (const k of keys) { if (n++ > max) { this.fluidQ.add(k); continue; } const [x, y, z] = k.split(',').map(Number); if (!lt && BLOCKS[this.get(x, y, z)].lava) { this.fluidQ.add(k); continue; } this.flowAt(x, y, z); }
   }
   flowAt(x, y, z) {
     if (!this.loaded(x, z)) return;
     const id = this.get(x, y, z); if (!isLiquid(id)) return;
-    const lvl = BLOCKS[id].lvl, open = t => t === B.air || (BLOCKS[t].shape === 'cross' && t !== B.torch);
-    const flowId = l => B['flow' + l];
+    const lava = !!BLOCKS[id].lava, lvl = BLOCKS[id].lvl || 0, MAX = lava ? 3 : 4;
+    const same = t => isLiquid(t) && !!BLOCKS[t].lava === lava, open = t => t === B.air || (BLOCKS[t].shape === 'cross' && t !== B.torch && !isLiquid(t));
+    const flowId = l => B[(lava ? 'lflow' : 'flow') + l], S4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    // lava touching water hardens: a source into volcanic glass, a flow into cobblestone
+    if (lava) for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const t = this.get(x + dx, y + dy, z + dz); if (isLiquid(t) && !BLOCKS[t].lava) { this.set(x, y, z, lvl ? B.cobble : B.obsidian); (this.fizzQ || (this.fizzQ = [])).push([x, y, z]); return; } }
     if (lvl > 0) {
-      const above = isLiquid(this.get(x, y + 1, z));
-      let best = above ? 1 : 9;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = this.get(x + dx, y, z + dz); if (isLiquid(t)) best = Math.min(best, BLOCKS[t].lvl + 1); }
-      if (best > 4) { this.set(x, y, z, B.air); return; }
+      let best = same(this.get(x, y + 1, z)) ? 1 : 9;
+      for (const [dx, dz] of S4) { const t = this.get(x + dx, y, z + dz); if (same(t)) best = Math.min(best, (BLOCKS[t].lvl || 0) + 1); }
+      if (best > MAX) { this.set(x, y, z, B.air); return; }
       if (best !== lvl) { this.set(x, y, z, flowId(best)); return; }
     }
     const below = this.get(x, y - 1, z);
     if (open(below)) { this.set(x, y - 1, z, flowId(1)); return; }
-    if (isLiquid(below) && lvl > 0) return;
-    if (lvl < 4) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = this.get(x + dx, y, z + dz); if (open(t)) this.set(x + dx, y, z + dz, flowId(lvl + 1)); }
+    if (same(below) && lvl > 0) return;
+    if (lvl < MAX) for (const [dx, dz] of S4) { const t = this.get(x + dx, y, z + dz); if (open(t)) this.set(x + dx, y, z + dz, flowId(lvl + 1)); }
   }
 }
 
@@ -370,10 +386,11 @@ function meshChunk(w, c, lod = 0) {
       const above = isLiquid(g(x, y + 1, z)); const top = above ? 1 : (b.lvl ? .82 - b.lvl * .14 : .88); const lt = light(x, y, z);
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nid = g(x + F.d[0], y + F.d[1], z + F.d[2]), nb = BLOCKS[nid];
-        if (nb.liquid || (nb.opaque && nb.shape === 'cube')) continue;
+        if ((nb.liquid && !!nb.lava === !!b.lava) || (nb.opaque && nb.shape === 'cube')) continue;
         const pos = [], uv = [], ls = [];
-        for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / 4, pz / 4] : [(px + pz) / 4, py / 4]); ls.push([lt[0], lt[1], 1]); }
-        quad(pos, uv, ls, false, true, 0, f);
+        const lv = !!b.lava, sc = lv ? 1 : 4;
+        for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / sc, pz / sc] : [(px + pz) / sc, py / sc]); ls.push([lt[0], lt[1], 1]); }
+        quad(pos, uv, ls, false, !lv, lv ? b.faces[f] : 0, f);
       }
     } else if (b.shape === 'cross') {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
