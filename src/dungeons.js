@@ -117,7 +117,7 @@ function dgTick(dt) {
       for (let k = 0; k < 2; k++) spawnMob(Math.random() < .5 ? 'husk' : 'crawler', cx + k * 2 + .5, site.fy + 1, site.sz + .5 + k);
     }
     const boss = mobs.find(e => e.dg === site.id);
-    if (!boss && Math.hypot(dx, dz) < (site.king ? 11 : 9) && Math.abs(P.pos.y - site.hall[1]) < 5 && R().hostiles !== false) {
+    if (!boss && Math.hypot(dx, dz) < (site.king ? 11 : 9) && Math.abs(P.pos.y - site.hall[1]) < 5 && (R().hostiles !== false || game.mode === 'creative')) { // bosses also rise in Creative, to test them (no damage there)
       const e = spawnMob(site.king ? 'goat_king' : 'warden', site.hall[0] + (site.king ? 5.5 : 3.5), site.hall[1], site.hall[2] + .5); e.dg = site.id; e.aggro = 60;
       if (site.king) e.yaw = Math.PI / 2;
       toast(site.king ? 'The G.O.A.T. King rises from his throne' : 'The shrine warden wakes'); sfx('boom'); sfx('mob', 60);

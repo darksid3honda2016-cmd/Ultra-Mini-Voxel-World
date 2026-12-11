@@ -116,7 +116,7 @@ function gkAura(e, dt) {
   }
 }
 function gkKing(e, dt) {
-  const g = e.gk, d = MOBDEF.goat_king, dist = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), can = !P.dead && !P.spectator && R().damage && R().hostiles !== false;
+  const g = e.gk, d = MOBDEF.goat_king, dist = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), can = !P.dead && !P.spectator && (game.mode === 'creative' || R().damage && R().hostiles !== false);
   g.hitCd -= dt;
   if (g.phase === 1 && e.hp < d.hp / 2) { g.phase = 2; toast("The G.O.A.T. King's green fire burns hotter"); sfx('boom'); tone(60, 1.4, 'sawtooth', .07, 120); }
   if (g.cast >= 0) {
@@ -163,26 +163,26 @@ function gkSanctums(dt) {
 }
 const _gkLoad = cbLoadData;
 cbLoadData = function (x) { _gkLoad(x); GK.orbs.length = 0; GK.rings.length = 0; for (const id of [...GK.circles.keys()]) gkDropCircle(id); if (GK.life) GK.life.fill(0); };
-// ===== The stone guardians at the stair mouth of the G.O.A.T. King's crypts =====
-// Two statues on pedestals. While you keep away they are plain grey stone. Come near and they wake: their eyes light green,
-// colour seeps into the stone, they shift on their feet and their heads and bodies turn to follow you, until you leave or
-// get behind them. Then they turn back to face the field and settle into stone again, in whatever pose they stopped in.
-// The king's defeat puts them to sleep for good. A picture-made guardian model (goat_guard) takes the king's place if present.
+// ===== The stone gargoyles at the stair mouth of the G.O.A.T. King's crypts =====
+// Two still statues of the king himself on pedestals, in weathered grey stone, holding his power-move pose. Nothing on them moves
+// but the eyes and the head: walk near and their eyes light green, and their heads turn slowly after you, within a limit, as you pass.
+// Leave or get behind them and the heads ease back to the front and the eyes go dark. The king's defeat puts them to sleep for good.
 const GKS = new Map(), _gksA = new THREE.Vector3(), _gksUp = new THREE.Vector3(0, 1, 0);
-const GKS_STONE = '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(.299, .587, .114)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17 + l * .6, .17 + l * .58, .16 + l * .55), uStone); }';
-function gksType() { return typeof C3D !== 'undefined' && C3D.src.goat_guard ? 'goat_guard' : 'goat_king'; }
+const GKS_STONE = '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(.299, .587, .114)); vec3 st = vec3(.2 + l * .5, .2 + l * .49, .18 + l * .44) * (.72 + l * .5); diffuseColor.rgb = mix(diffuseColor.rgb, st, uStone); }';
 function gksMake(at, yaw) {
-  const o = typeof c3dMake === 'function' && c3dMake(gksType()); if (!o) return null;
-  const st = { pos: new THREE.Vector3(...at), h: 2.6, yaw, base: yaw, o, wake: 0, awake: false, look: [0, 0], told: false };
+  const o = typeof c3dMake === 'function' && c3dMake('goat_king'); if (!o) return null;
+  const st = { pos: new THREE.Vector3(...at), base: yaw, o, wake: 0, awake: false, look: [0, 0] };
   for (const m of o.mats) {
-    m.userData.stone = { value: 1 }; m.userData.glow = m.emissive ? m.emissive.clone() : null;
+    const eye = o.anim.eyes.includes(m); m.userData.stone = { value: eye ? 0 : 1 };
     m.onBeforeCompile = sh => { sh.uniforms.uStone = m.userData.stone; sh.fragmentShader = 'uniform float uStone;\n' + sh.fragmentShader.replace('#include <color_fragment>', GKS_STONE); };
-    m.customProgramCacheKey = () => 'gkstone'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'gkstone'; m.needsUpdate = true; if (m.emissive) m.emissive.setRGB(0, 0, 0);
   }
-  for (const m of o.anim.eyes) { m.userData.base.setRGB(.45, 1, .5); m.userData.open = m.userData.base.clone(); }
-  o.g.scale.setScalar(1.1); o.g.position.copy(st.pos); o.g.rotation.y = yaw; scene.add(o.g);
-  if (o.anim.act.idle) o.anim.act.idle.time = Math.random() * o.anim.act.idle.getClip().duration;
-  o.anim.mixer.update(0); return st;
+  o.g.position.copy(st.pos); o.g.rotation.y = yaw; scene.add(o.g);
+  // one still pose, taken once: the king raising his green fire
+  const a = o.anim; a.mixer.stopAllAction(); const pose = a.act.cast || a.act.idle;
+  if (pose) { pose.reset().play(); pose.time = (a.act.cast ? .5 : .2) * pose.getClip().duration; pose.paused = true; a.mixer.update(0); }
+  o.g.updateMatrixWorld(true); st.qh = a.bones.head && a.bones.head.quaternion.clone(); st.qn = a.bones.neck && a.bones.neck.quaternion.clone();
+  return st;
 }
 function gksDrop(id) { const l = GKS.get(id); if (!l) return; for (const st of l) { scene.remove(st.o.g); st.o.mats.forEach(m => m.dispose()); } GKS.delete(id); }
 function gksTick(dt) {
@@ -193,37 +193,29 @@ function gksTick(dt) {
     if (!near || !w.loaded(site.sx, site.sz)) { gksDrop(site.id); continue; }
     let l = GKS.get(site.id); if (!l) { l = site.statues.map(at => gksMake(at, Math.PI / 2)).filter(Boolean); if (!l.length) continue; GKS.set(site.id, l); }
     const asleep = dgCleared(site);
-    for (const st of l) gksOne(st, dt, asleep, l);
+    for (const st of l) gksOne(st, dt, asleep);
   }
 }
-function gksOne(st, dt, asleep, pair) {
+function gksOne(st, dt, asleep) {
   const o = st.o, a = o.anim, dx = P.pos.x - st.pos.x, dz = P.pos.z - st.pos.z, dist = Math.hypot(dx, dz);
   const toP = Math.atan2(-dx, -dz), rel = Math.atan2(Math.sin(toP - st.base), Math.cos(toP - st.base)); // where you are, from the way it faces
   const see = !P.dead && !P.spectator && !asleep && Math.abs(P.pos.y - st.pos.y) < 12;
-  const want = see && (st.awake ? dist < 24 && Math.abs(rel) < 2.5 : dist < 15 && Math.abs(rel) < 1.9);
-  if (want && !st.awake) { // stone grinds as it wakes
-    st.awake = true; tone(55, .9, 'sawtooth', .05, 38); tone(80, .7, 'square', .025, 50, .15);
-    burst(st.pos.x, st.pos.y + 1.3, st.pos.z, [150, 150, 140], 14, 1.6, .1, 1.1);
-    if (!GK.told.guards) { GK.told.guards = 1; toast('The stone guardians turn to watch you'); }
-  } else if (!want && st.awake) { st.awake = false; tone(48, 1.1, 'sawtooth', .04, 34); }
-  st.wake += ((st.awake ? 1 : 0) - st.wake) * Math.min(1, dt * (st.awake ? 1.6 : .7));
-  // the body turns toward you a little, the head and neck do the rest
-  const body = st.awake ? Math.max(-1, Math.min(1, rel * .55)) : 0, ty = st.awake ? Math.max(-.9, Math.min(.9, rel - body)) : 0;
-  const tp = st.awake ? Math.max(-.5, Math.min(.5, Math.atan2(P.pos.y + 1.5 - (st.pos.y + 2.6), dist))) : 0;
-  st.yaw += (st.base + body - st.yaw) * Math.min(1, dt * 1.4); st.look[0] += (ty - st.look[0]) * Math.min(1, dt * 3); st.look[1] += (tp - st.look[1]) * Math.min(1, dt * 3);
-  o.g.rotation.y = st.yaw;
-  // they shift on their feet while awake and freeze as they settle
-  if (a.act.idle) a.act.idle.timeScale = .45 * st.wake;
-  a.mixer.update(dt); o.g.updateMatrixWorld(true);
-  const B = a.bones; _gksA.set(Math.cos(st.yaw), 0, -Math.sin(st.yaw));
-  if (typeof c3dTurn === 'function') { c3dTurn(B.neck, _gksUp, st.look[0] * .4); c3dTurn(B.head, _gksUp, st.look[0] * .6); c3dTurn(B.neck, _gksA, st.look[1] * .4); c3dTurn(B.head, _gksA, st.look[1] * .6); }
-  // stone colour, its own green light while awake, the world's light otherwise
-  const L = (typeof mobLight === 'function' ? Math.max(mobLight(st), .35 * st.wake) : 1) * 1.15, stone = 1 - .3 * st.wake;
+  const want = see && (st.awake ? dist < 22 && Math.abs(rel) < 2 : dist < 15 && Math.abs(rel) < 1.6);
+  if (want !== st.awake) { st.awake = want; if (want) { tone(55, .9, 'sawtooth', .035, 40); if (!GK.told.guards) { GK.told.guards = 1; toast('The gargoyles\' eyes follow you'); } } }
+  st.wake += ((st.awake ? 1 : 0) - st.wake) * Math.min(1, dt * (st.awake ? 1.5 : .8));
+  // the head eases toward you, never past .8 of a turn either way or .3 up and down, at a slow stone pace
+  const ty = st.awake ? Math.max(-.8, Math.min(.8, rel)) : 0, tp = st.awake ? Math.max(-.3, Math.min(.3, Math.atan2(P.pos.y + 1.6 - (st.pos.y + 2.4), Math.max(1, dist)))) : 0;
+  const ease = (cur, to) => { const d = to - cur, mx = .7 * dt; return cur + Math.max(-mx, Math.min(mx, d * Math.min(1, dt * 2.2))); };
+  st.look[0] = ease(st.look[0], ty); st.look[1] = ease(st.look[1], tp);
+  const B = a.bones; if (st.qh) B.head.quaternion.copy(st.qh); if (st.qn) B.neck.quaternion.copy(st.qn); o.g.updateMatrixWorld(true);
+  const yaw = st.base + st.look[0]; _gksA.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  if (typeof c3dTurn === 'function') { c3dTurn(B.neck, _gksUp, st.look[0] * .35); c3dTurn(B.head, _gksUp, st.look[0] * .65); o.g.updateMatrixWorld(true); c3dTurn(B.head, _gksA, st.look[1]); }
+  // weathered stone in the world's light; only the eyes glow
+  const L = (typeof mobLight === 'function' ? mobLight(st) : 1) * 1.1;
   for (const m of o.mats) {
-    m.userData.stone.value = a.eyes.includes(m) ? 1 - st.wake : stone; m.color.copy(m.userData.base).multiplyScalar(L);
-    if (m.userData.glow && m.emissive) m.emissive.copy(m.userData.glow).multiplyScalar(st.wake);
+    if (a.eyes.includes(m)) { m.color.setRGB(.25 + .55 * st.wake, .45 + .55 * st.wake, .25 + .4 * st.wake); if (m.emissive) m.emissive.setRGB(.1 + .3 * st.wake, .35 + .65 * st.wake, .12 + .3 * st.wake); }
+    else m.color.copy(m.userData.base).multiplyScalar(L);
   }
-  if (st.wake > .3 && Math.random() < dt * 6 * st.wake) gkFlame(st.pos.x + (Math.random() - .5) * .3, st.pos.y + 2.35, st.pos.z + (Math.random() - .5) * .3, 0, .5, 0, .05, .4);
   // you can't walk through a statue
   if (dist < .75 && P.pos.y > st.pos.y - 1 && P.pos.y < st.pos.y + 2.6) { const k = (.75 - dist) / (dist || 1); P.pos.x += dx * k; P.pos.z += dz * k; }
 }

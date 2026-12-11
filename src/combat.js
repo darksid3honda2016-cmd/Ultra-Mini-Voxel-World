@@ -29,53 +29,144 @@ setViewModel = function (id) {
   const it = ITEMS[id], ty = it.tool && it.tool.type; if (ty !== 'bow' && ty !== 'shield') return;
   const g = vm.children[vm.children.length - 1]; if (!g) return; while (g.children.length) g.remove(g.children[0]);
   const add = (w, h, d, x, y, z, col, rz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), vmMat(col)); m.position.set(x, y, z); m.rotation.z = rz || 0; m.renderOrder = 999; g.add(m); };
-  if (ty === 'bow') { add(.04, .32, .04, .04, .17, 0, 0x7a5232, .32); add(.04, .32, .04, .04, -.13, 0, 0x7a5232, -.32); add(.05, .08, .05, .09, .02, 0, 0x4a3020); add(.01, .6, .01, -.05, .02, 0, 0xe8e0c8); g.rotation.set(-.2, -.4, .1); }
+  if (ty === 'bow') { cbBowVM(g); return; }
   else { const iron = it.key.startsWith('iron'); add(.36, .44, .04, 0, .06, 0, iron ? 0xb8bec4 : 0x8a6236); add(.4, .04, .05, 0, .27, 0, iron ? 0x7a8086 : 0x5a3d22); add(.4, .04, .05, 0, -.15, 0, iron ? 0x7a8086 : 0x5a3d22); add(.08, .08, .06, 0, .06, -.02, 0x4a4a52); g.rotation.set(-.1, -.5, 0); }
 };
+const CB_BOW = { pal: 'cca884d8b490b4906c9c7860d8b49ca88460c09c78603c24543024909c9c90909c9ca8a89c9ca8849090848490909ca8787878603c30786c608478787860546030249c9c9c6c54486c48306c3c30906c5478543c90848484786c846048a878609c78549c6c54784830543018b4846ca8846cb49078a8b4b4c0c0cca8a8b4b4c0c0b4b4c09ca8b4846c6c543c247860606c5454c09c846c3c2484544890604884543c', c: "1=701>711<721<631?741?801>851@811A811A961B961C95176709580319022:020;000<100<200;001<101:010<2019011=102<110:210<021>111>112:120?211>220?032@121>131>042A0437122=221>130:041:0538033B222:231:141C14270637133D0527054714371527153E06470448123>233D232C241F1447242G163A073H0747162I173J1547065716572447243A252A1Q311R6K0G;H0G<I0F;A0F<L0E<L2E:E2D:E3E:73E;70D;A0C;H0C:I0C9H1D9E0D9H0D:82D<71D<80D<M2E<E2E;70B:N0A:31E<83D;71C<E0A930@:O0@9O0?930>830<7N0=7P0=830?830B9Q1B:R2D971D:E2F;82F<71E:S1E9E0E:80E;H3F:71F<E3F;A2F:E2E970E9A2F9E0F:80F9E1G<A2G<A1F9E2G;A3G;H2G:I3G:I2G9I1H;J1G;72H;P1G970G9A0G:A2I;O0H;O1I;32J;53H;51J;32J:T2H:P0I;T2K;U2K:22I:U2H9J1H9Q0H9J0J;U1J:31K;31K:O3H:O1I9P0I9J0H:Q0J:52L:22I9P2J931J930I:P0K:U1L:52L920J9Q0L:U2M:22M9V2K950L9O0M951M9U1L9U1M:51K9P1K830K930N9U1N9U1N8U2N922N822M8T2L8O2K8Q1L830L8Q0N8U1O8T0O8U2O8T2N7U2M7O1M831M730M8O0O7T1P7U1O7O1P822O7T1N730P7T1Q7T2P7T2P8V0N7O0P621Q6U1N6O0Q6U1P652Q722P6T2O6U1O6O0O6O2R6K2Q6U0R6K1R571S5A0Q5K1W2W0W2X2W2X1X2Y1W3Z1W1[2W3Z1V3\\2W1W2V3;1U3:0V3X0W3[0V2;0V191V1;0W1<1U4<2V1\\2V2Y2U3<0U3;2U4\\1T4]0T4B0U2<1U1<2U2<2S5A2P5U1P550R571T5A1U292U1\\2T4C2T5H2R572Q5N1Q5N1S4H0T3<2S4H0S570S4A1T292T3Y0T2<2T2<1Q472Q470R4^1T392S3_0S3`2R471R471S3G1S2<2R3I1R3a1P311:341934183108470757085715572547174b2537263H184726572647273H07671757274I08672757284719471957096727672857294A186729570:570:6828671:571:670;671;670;7H0977187728770<6H087H2:570<8O1?952C9I3D:I2D;82C<70C<H0>9O0:7A1977297729671=831@950B;J0;8c2:672C:I2C;70?:52;673C:H3C;H1B<I1B;Q0A;U0=9U1:772B9J2B:J1A;30@;20>:T0<9T0:871:872<6H2B<b2:772;7H2>8O2?952@9O2A9P2B;Q0?;U1;8N2:872<7d2=7U2=852?832A:O3B;S1@;O1<9U1<8O2;8e3B:E2A;51?;O1=952@;51>;U1>:51=:U2>9T2@:U2?;51;952<8T2?:T2>;22<952=9T2>:T2=:5" };
+// the player's own bow (made in Rodin, rebuilt as small cubes): limbs bend, the string pulls back to a nocked arrow, then snaps forward
+const CB_BS = .015, CB_BGZ = 3.5, CB_BGY = 20.5; // cube size; string line and grip centre in the model's cells
+function cbBowGeo(keep) {
+  const c = CB_BOW.c, cells = new Map(), pal = []; for (let i = 0; i < CB_BOW.pal.length; i += 6) pal.push(new THREE.Color('#' + CB_BOW.pal.substr(i, 6)));
+  for (let i = 0; i < c.length; i += 4) { const x = c.charCodeAt(i) - 48, y = c.charCodeAt(i + 1) - 48, z = c.charCodeAt(i + 2) - 48; if (keep(y)) cells.set(x + ',' + y + ',' + z, c.charCodeAt(i + 3) - 48); }
+  const pos = [], col = [], F = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const [k, ci] of cells) {
+    const [x, y, z] = k.split(',').map(Number), cc = pal[ci];
+    for (const [dx, dy, dz] of F) {
+      if (cells.has((x + dx) + ',' + (y + dy) + ',' + (z + dz))) continue;
+      // model axes: z across the bow (string to belly), y up, x through it. Here: belly points +x, up is +y
+      const q = [], ax = dx ? 0 : dy ? 1 : 2, u = (ax + 1) % 3, v = (ax + 2) % 3, sgn = dx + dy + dz;
+      for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const pt = [x, y, z]; pt[ax] += sgn > 0 ? 1 : 0; pt[u] += sgn > 0 ? a : b; pt[v] += sgn > 0 ? b : a; q.push(pt); }
+      const shade = dy > 0 ? 1.1 : dy < 0 ? .7 : dx ? .85 : 1;
+      for (const [px, py, pz] of q) { pos.push((pz - CB_BGZ) * CB_BS, (py - CB_BGY) * CB_BS, (px - 2) * CB_BS); col.push(cc.r * shade, cc.g * shade, cc.b * shade); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+}
+function cbBowVM(g) {
+  const mat = vmMat(0xffffff); mat.vertexColors = true; mat.side = THREE.DoubleSide;
+  const part = (keep, py) => { const piv = new THREE.Group(); piv.position.set(5.5 * CB_BS, py, 0); const m = new THREE.Mesh(cbBowGeo(keep), mat); m.position.set(-5.5 * CB_BS, -py, 0); m.renderOrder = 999; piv.add(m); g.add(piv); return piv; };
+  const top = part(y => y >= 24, 3.5 * CB_BS), bot = part(y => y <= 17, -3.5 * CB_BS); part(y => y > 17 && y < 24, 0);
+  const str = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.006, 1, .006), vmMat(0xe8dcc0)); m.renderOrder = 1000; g.add(m); return m; };
+  const arrow = new THREE.Group(), am = (w, h, d, x, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), vmMat(col)); m.position.x = x; m.renderOrder = 1001; arrow.add(m); return m; };
+  am(.5, .012, .012, .25, 0x8a6236); am(.05, .026, .026, .51, 0x5a5a62); am(.018, .034, .006, .535, 0x8a8e94);
+  for (const r of [0, 2.09, 4.19]) { const f = am(.09, .03, .004, .06, r ? 0xe8e0d0 : 0xc0392b); f.rotation.x = r; f.position.y = Math.cos(r) * .016; f.position.z = Math.sin(r) * .016; f.rotation.x = r; }
+  g.add(arrow); g.rotation.order = 'ZYX'; g.userData.bow = { top, bot, s1: str(), s2: str(), arrow }; CB.bowG = g; cbBowAnim(0);
+}
+const CB_TIP = [[3.5, 33.5], [3.5, 8.5]].map(([z, y]) => [(z - CB_BGZ) * CB_BS, (y - CB_BGY) * CB_BS]);
+function cbBowAnim(dt) {
+  const g = CB.bowG; if (!g || !g.parent || !g.userData.bow) return; const B = g.userData.bow;
+  const drawing = CB.draw >= 0; CB.relT = (CB.relT ?? 9) + dt; CB.pose = CB.pose || 0;
+  CB.pose += ((drawing || CB.relT < .35 ? 1 : 0) - CB.pose) * Math.min(1, dt * 9);
+  const pw = drawing ? Math.min(1, CB.draw / .8) : 0; CB.pull = drawing ? pw : Math.max(0, (CB.pull || 0) - dt * 25);
+  const vib = Math.sin(CB.relT * 95) * .014 * Math.exp(-CB.relT * 11), e = CB.pose * CB.pose * (3 - 2 * CB.pose), t = performance.now() / 1000;
+  // limbs bend back as the string comes to the face, a little shake once fully drawn
+  const a = .22 * CB.pull + vib * 1.5; B.top.rotation.z = a; B.bot.rotation.z = -a;
+  const tip = (k, s) => { const piv = k ? B.bot : B.top, x0 = CB_TIP[k][0] - piv.position.x, y0 = CB_TIP[k][1] - piv.position.y, c = Math.cos(s), sn = Math.sin(s); return [piv.position.x + x0 * c - y0 * sn, piv.position.y + x0 * sn + y0 * c]; };
+  const t1 = tip(0, a), t2 = tip(1, -a), nx = -.27 * CB.pull + vib, ny = 0;
+  for (const [m, [x, y]] of [[B.s1, t1], [B.s2, t2]]) { const dx = x - nx, dy = y - ny, l = Math.hypot(dx, dy); m.position.set((x + nx) / 2, (y + ny) / 2, 0); m.scale.y = l; m.rotation.z = Math.atan2(dy, dx) - Math.PI / 2; }
+  B.arrow.visible = drawing && (R().unlimited || countItem(I.arrow) > 0); B.arrow.position.set(nx, .004, 0);
+  const shake = drawing && CB.draw > 1.6 ? .0025 * Math.min(1, (CB.draw - 1.6) / 2) : 0, kick = Math.exp(-CB.relT * 9) * (CB.relT < 1 ? 1 : 0);
+  g.rotation.set(-.2 + .5 * e + kick * .06, -.4 + (Math.PI / 2 + .52) * e, .1 - .1 * e + kick * .05);
+  g.position.set(-.3 * e + Math.sin(t * 31) * shake, .27 * e + Math.cos(t * 27) * shake - kick * .015, .08 * e + kick * .05);
+}
 // ----- arrows and thrown spears
 const PROJ = [];
-function cbShaft(len, col, tip) {
+function cbShaft(len, col, tip, fl) {
   const g = new THREE.Group(), s = new THREE.Mesh(mobGeo, new THREE.MeshLambertMaterial({ color: col })); s.scale.set(.05, .05, len); g.add(s);
-  const h = new THREE.Mesh(mobGeo, new THREE.MeshLambertMaterial({ color: tip })); h.scale.set(.09, .09, .16); h.position.z = len / 2; g.add(h); scene.add(g); return g;
+  const h = new THREE.Mesh(mobGeo, new THREE.MeshLambertMaterial({ color: tip })); h.scale.set(.09, .09, .16); h.position.z = len / 2; g.add(h);
+  if (fl) for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(mobGeo, new THREE.MeshLambertMaterial({ color: k ? 0xe8e0d0 : fl })); f.scale.set(.012, .07, .13); const r = k * 2.094; f.position.set(Math.sin(r) * .04, Math.cos(r) * .04, -len / 2 + .08); f.rotation.z = -r; g.add(f); }
+  scene.add(g); return g;
 }
-function cbPose(p) { p.m.position.copy(p.pos); p.m.lookAt(_cbV.copy(p.pos).add(p.vel)); }
+// flight: nose first along the arc, a spin and a fading wobble, a faint trail
+function cbPose(p) {
+  p.m.position.copy(p.pos); p.m.lookAt(_cbV.copy(p.pos).add(p.vel));
+  const k = p.kind === 'spear' ? .4 : 1; p.m.rotateZ(p.age * 16 * k); p.m.rotateX(Math.sin(p.age * 42) * .08 * k * Math.exp(-p.age * 5)); p.m.rotateY(Math.cos(p.age * 37) * .05 * k * Math.exp(-p.age * 5));
+  const tr = p.tr; if (!tr) return; const a = tr.geometry.attributes.position.array;
+  for (let i = a.length - 3; i >= 3; i--) a[i] = a[i - 3]; a[0] = p.pos.x; a[1] = p.pos.y; a[2] = p.pos.z; tr.geometry.attributes.position.needsUpdate = true; tr.geometry.computeBoundingSphere();
+}
 function cbShoot(kind, from, vel, owner, dmg, item) {
-  const p = { kind, pos: from.clone(), vel, owner, dmg, item, life: 6, m: kind === 'spear' ? cbShaft(1.5, 0x7a5232, 0x9aa0a6) : cbShaft(.7, 0x8a6236, 0x4a4a52) };
+  const p = { kind, pos: from.clone(), vel, owner, dmg, item, life: 6, age: 0, m: kind === 'spear' ? cbShaft(1.5, 0x7a5232, 0x9aa0a6) : cbShaft(.7, 0x8a6236, 0x4a4a52, owner === 'P' ? 0xc0392b : 0x2a2a2a) };
+  const n = 9, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) arr.set([from.x, from.y, from.z], i * 3);
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  p.tr = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xf4ecd8, transparent: true, opacity: kind === 'spear' ? .25 : .4, depthWrite: false })); p.tr.frustumCulled = false; scene.add(p.tr);
   PROJ.push(p); cbPose(p); return p;
 }
-function cbEnd(p, i, landed) {
-  PROJ.splice(i, 1); scene.remove(p.m); p.m.traverse(o => { if (o.material) o.material.dispose(); });
-  if (p.owner !== 'P') return;
-  if (p.kind === 'spear' && p.item) spawnDrop(p.pos.x, p.pos.y + .2, p.pos.z, p.item.id, 1, p.item.dur, true);
-  else if (p.kind === 'arrow' && landed && Math.random() < .55 && !R().unlimited) spawnDrop(p.pos.x, p.pos.y + .2, p.pos.z, I.arrow, 1, 0, true);
+function cbDrop(p) { p.tr && (scene.remove(p.tr), p.tr.geometry.dispose(), p.tr.material.dispose(), p.tr = null); }
+// stuck arrows and spears: in blocks, trees, the ground and creatures. Walk over them to pick them back up before they vanish
+const STUCK = [];
+function cbStick(p, at, dir, mob, b) {
+  cbDrop(p); const len = p.kind === 'spear' ? 1.5 : .7, pen = (p.kind === 'spear' ? .32 : .2) + (mob ? .12 : 0);
+  p.m.position.copy(at).addScaledVector(dir, pen - len / 2); p.m.lookAt(_cbV.copy(p.m.position).add(dir)); p.m.rotateZ(Math.random() * 6.3);
+  const st = { m: p.m, kind: p.kind, item: p.owner === 'P' ? p.item || (p.kind === 'arrow' && !R().unlimited ? { id: I.arrow } : null) : p.kind === 'arrow' && Math.random() < .6 ? { id: I.arrow } : null, mob, b, age: 0, life: p.kind === 'spear' ? 180 : 60, q: p.m.quaternion.clone() };
+  if (mob && mob.mesh && mob.mesh.parent) { scene.updateMatrixWorld(); mob.mesh.attach(p.m); st.q.copy(p.m.quaternion); }
+  STUCK.push(st);
+  const on = STUCK.filter(o => o.mob && o.mob === mob); if (on.length > 8) cbUnstick(on[0], true);
+  if (STUCK.length > 60) cbUnstick(STUCK.find(o => !o.mob) || STUCK[0], false);
+  if (!mob) tone(p.kind === 'spear' ? 120 : 190, .08, 'square', .04, 70);
 }
+function cbUnstick(st, drop) {
+  const i = STUCK.indexOf(st); if (i >= 0) STUCK.splice(i, 1);
+  if (drop && st.item) { st.m.getWorldPosition(_cbT); spawnDrop(_cbT.x, _cbT.y + .2, _cbT.z, st.item.id, 1, st.item.dur, true); }
+  st.m.parent && st.m.parent.remove(st.m); st.m.traverse(o => { if (o.material) o.material.dispose(); });
+}
+function cbStuck(dt) {
+  const w = game.w, play = game.state === 'play' && !P.dead && !P.spectator;
+  for (let i = STUCK.length - 1; i >= 0; i--) {
+    const st = STUCK[i]; st.age += dt;
+    if (st.mob) { if (st.mob.hp <= 0 || !st.mob.mesh || !st.mob.mesh.parent) cbUnstick(st, true); continue; }
+    if (st.b && !isOpq(w.get(st.b[0], st.b[1], st.b[2]))) { cbUnstick(st, true); continue; }
+    st.life -= dt; if (st.life <= 0) { cbUnstick(st, false); continue; }
+    if (st.age < .5) { st.m.quaternion.copy(st.q); st.m.rotateX(Math.sin(st.age * 75) * .14 * (1 - st.age / .5)); }
+    if (play && st.age > .6) {
+      st.m.getWorldPosition(_cbT); const dx = _cbT.x - P.pos.x, dy = _cbT.y - (P.pos.y + .9), dz = _cbT.z - P.pos.z;
+      if (dx * dx + dz * dz < 1.7 && Math.abs(dy) < 1.6) {
+        if (st.item) { if (addItem(st.item.id, 1, st.item.dur) > 0) continue; toast('+1 ' + ITEMS[st.item.id].name); }
+        tone(520, .06, 'triangle', .04, 300); cbUnstick(st, false);
+      }
+    }
+  }
+}
+function cbEnd(p, i) { PROJ.splice(i, 1); cbDrop(p); scene.remove(p.m); p.m.traverse(o => { if (o.material) o.material.dispose(); }); }
 function cbProj(dt) {
   const w = game.w;
   for (let i = PROJ.length - 1; i >= 0; i--) {
-    const p = PROJ[i]; p.life -= dt; p.vel.y -= (p.kind === 'spear' ? 14 : 15) * dt;
+    const p = PROJ[i]; p.life -= dt; p.age += dt; p.vel.y -= (p.kind === 'spear' ? 14 : 15) * dt; p.vel.multiplyScalar(1 - .1 * dt);
     const step = p.vel.length() * dt, dir = _cbD.copy(p.vel).normalize(); let hit = null, ht = step;
     for (const e of mobs) {
       if (e === p.owner || e === RIDE.e || e.hp <= 0 || (p.owner === 'P' && e.tame) || (p.owner !== 'P' && MOBDEF[e.type].human)) continue;
       const r = rayBox(p.pos, dir, [e.pos.x - e.hw - .05, e.pos.y, e.pos.z - e.hw - .05, e.pos.x + e.hw + .05, e.pos.y + e.h, e.pos.z + e.hw + .05]); if (r && r.t >= 0 && r.t < ht) { ht = r.t; hit = e; }
     }
     if (p.owner !== 'P' && !P.dead && !P.spectator) { const r = rayBox(p.pos, dir, [P.pos.x - .35, P.pos.y, P.pos.z - .35, P.pos.x + .35, P.pos.y + 1.8, P.pos.z + .35]); if (r && r.t >= 0 && r.t < ht) { ht = r.t; hit = 'P'; } }
-    let wall = false; for (let s = 0; s < ht; s += .15) if (isOpq(w.get(Math.floor(p.pos.x + dir.x * s), Math.floor(p.pos.y + dir.y * s), Math.floor(p.pos.z + dir.z * s)))) { ht = Math.max(0, s - .12); hit = null; wall = true; break; }
+    let wall = null; for (let s = 0; s < ht; s += .08) { const b = [Math.floor(p.pos.x + dir.x * s), Math.floor(p.pos.y + dir.y * s), Math.floor(p.pos.z + dir.z * s)]; if (isOpq(w.get(b[0], b[1], b[2]))) { ht = s; hit = null; wall = b; break; } }
     p.pos.addScaledVector(dir, ht);
-    if (hit === 'P') { damage(p.dmg, 'mob', p.owner && p.owner.pos ? p.owner.pos.clone() : null); cbEnd(p, i, false); continue; }
+    if (hit === 'P') { damage(p.dmg, 'mob', p.owner && p.owner.pos ? p.owner.pos.clone() : null); cbEnd(p, i); continue; }
     if (hit) {
       if (p.owner === 'P') { hurtMob(hit, p.dmg, P.pos); hitMarker(hit.hp <= 0); comicPop(hit.pos.x, hit.pos.y + hit.h + .25, hit.pos.z, hit.hp <= 0 ? 'K.O.!' : p.kind === 'spear' ? 'THUNK!' : 'THWIP!', hit.hp <= 0 ? 'ko' : 'hit'); }
-      else hurtMob(hit, p.dmg, p.owner.pos); cbEnd(p, i, true); continue;
+      else hurtMob(hit, p.dmg, p.owner.pos);
+      PROJ.splice(i, 1); cbStick(p, p.pos.clone(), dir.clone(), hit, null); continue;
     }
-    if (wall || p.life <= 0 || p.pos.y < -5) { cbEnd(p, i, wall); continue; }
+    if (wall) { PROJ.splice(i, 1); cbStick(p, p.pos.clone(), dir.clone(), null, wall); continue; }
+    if (p.life <= 0 || p.pos.y < -5) { if (p.owner === 'P' && p.kind === 'spear' && p.item) spawnDrop(p.pos.x, Math.max(p.pos.y, 1), p.pos.z, p.item.id, 1, p.item.dur, true); cbEnd(p, i); continue; }
     cbPose(p);
   }
+  cbStuck(dt);
 }
 function cbLook() { camera.getWorldPosition(_cbE); const d = lookDir(new THREE.Vector3()); return [_cbE.clone().addScaledVector(d, .4), d]; }
 function cbFire(power) {
   CB.draw = -1;
   if (!R().unlimited) { if (!countItem(I.arrow)) { toast('No arrows'); return; } removeItem(I.arrow, 1); }
   const [o, d] = cbLook(); cbShoot('arrow', o, d.multiplyScalar(14 + 22 * power), 'P', Math.round(2 + 6 * power), null);
-  wearTool(); vm.userData.swing = 1; tone(240, .12, 'triangle', .07, 110);
+  wearTool(); CB.relT = 0; tone(240, .12, 'triangle', .07, 110); tone(90, .06, 'sine', .05, 60);
 }
 function cbThrow() {
   const s = held(), it = heldItem(), [o, d] = cbLook(); let item = null;
@@ -375,6 +466,7 @@ function cbInput(dt) {
   }
   if (!CB.hud) { CB.hud = document.createElement('div'); CB.hud.style.cssText = 'position:fixed;left:50%;top:57%;transform:translateX(-50%);pointer-events:none;z-index:20;font:800 12px system-ui,sans-serif;color:#efe6d2;text-shadow:0 1px 2px #000;text-align:center'; document.body.appendChild(CB.hud); }
   const txt = CB.draw >= 0 ? `<div style="width:90px;height:6px;background:rgba(0,0,0,.5);border-radius:3px"><div style="height:100%;width:${Math.min(1, CB.draw / .8) * 100}%;background:#e8642c;border-radius:3px"></div></div>` : CB.blocking ? 'BLOCKING' : '';
+  cbBowAnim(dt);
   if (CB.hud._t !== txt) { CB.hud.innerHTML = txt; CB.hud._t = txt; }
   CB.uiT -= dt; if (CB.uiT > 0) return; CB.uiT = .4;
   const tc = $('touch'); if (!tc || !document.body.classList.contains('touch')) return;
@@ -400,5 +492,6 @@ padHelp = function () { _cbPadHelp(); const el = document.getElementById('padHel
 function cbSaveData() { return { raidDay: CB.lastRaid }; }
 function cbLoadData(x) {
   CB.lastRaid = x.raidDay || 0; CB.raid = null; CB.draw = -1; CB.blocking = false; cbCloseTrade(); CAMP.told.clear();
-  while (PROJ.length) { const p = PROJ.pop(); scene.remove(p.m); }
+  while (PROJ.length) { const p = PROJ.pop(); cbDrop(p); scene.remove(p.m); }
+  while (STUCK.length) cbUnstick(STUCK[0], false);
 }
