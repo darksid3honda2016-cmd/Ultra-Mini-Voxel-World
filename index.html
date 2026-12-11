@@ -356,7 +356,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 <script>
 "use strict";
 // ===== Ultra Mini Voxel: core (math, noise, block + item registry, procedural art) =====
-const CS = 16, WH = 64, SEA = 22, MN = 4; // chunk size, world height, sea level, micro subdivisions per metre (25 cm)
+const CS = 16, WH = 64, SEA = 22, MN = 4, MF = 16; // chunk size, world height, sea level, micro subdivisions per metre (25 cm)
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -507,6 +507,7 @@ defI('iron_pick', 'Iron pick', tl('pick', 4, 7, 5, 520));
 defI('iron_axe', 'Iron axe', tl('axe', 4, 7, 6, 520));
 defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
 defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
+defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
 defI('hide_armor', 'Hide armor', { stack: 1, armor: .22 });
 defI('copper_armor', 'Copper armor', { stack: 1, armor: .38 });
 defI('iron_armor', 'Iron armor', { stack: 1, armor: .52 });
@@ -518,7 +519,7 @@ const RECIPES = [
   ['club', 1, [['log', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
   ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'hand'], ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'],
   ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'], ['campfire', 1, [['log', 2], ['stick', 2], ['flint', 1]], 'hand'],
-  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['thatch', 2, [['fiber', 4]], 'hand'],
+  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
   ['stone_pick', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'], ['stone_axe', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'],
   ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'], ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
   ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
@@ -539,7 +540,7 @@ const STATIONS = { hand: 'Hands', bench: 'Workbench', kiln: 'Kiln', fire: 'Campf
 const TS = 32, ATW = 16; // tile px, atlas tiles per row
 const atlas = document.createElement('canvas'); atlas.width = atlas.height = TS * ATW;
 const actx = atlas.getContext('2d');
-const tileAvg = [];
+const tileAvg = [], tileCov = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
@@ -550,7 +551,7 @@ function drawTile(name, fn, hi) {
     if (img.data[o + 3] > 100) { ar += c[0]; ag += c[1]; ab += c[2]; an++; }
   }
   actx.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS);
-  tileAvg[i] = an ? [ar / an, ag / an, ab / an] : [128, 128, 128];
+  tileAvg[i] = an ? [ar / an, ag / an, ab / an] : [128, 128, 128]; tileCov[i] = an / (TS * TS);
 }
 const vn = (() => { const nz = makeNoise(4242); return (x, y, s) => nz.n2(x / s, y / s); })();
 const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -584,7 +585,14 @@ function buildArt() {
   drawTile('log_side_r', (x, y, r) => { let c = jit(BARK, r, .15); if ((y + ((hash3(x >> 2, 0, 0, 1) * 3) | 0)) % 4 === 0) c = sh(c, .7); return c; });
   drawTile('log_top', (x, y, r) => { const d = Math.hypot(x - 7.5, y - 7.5); if (d > 7) return jit(BARK, r, .15); return jit(sh(WOOD, Math.floor(d) % 2 ? .82 : 1), r, .06); });
   const leaf = col => (x, y, r) => { if (r() < .14) return [0, 0, 0, 0]; let c = jit(hexRGB(col), r, .3); return sh(c, 1 + vn(x, y, 2) * .2); };
-  drawTile('leaves', leaf('#3f7d2a')); drawTile('pine_leaves', leaf('#2c5a3a'));
+  // leaves: overlapping leaf clusters with soft shading and a few see-through gaps (tileable, low noise)
+  const leafHi = (col, seedN, needle) => { const rr = mulberry32(seedN), L = []; for (let i = 0; i < (needle ? 46 : 30); i++) L.push([rr() * 32, rr() * 32, needle ? 1.2 + rr() * .8 : 3 + rr() * 2.6, needle ? 3.5 + rr() * 2.5 : 2.2 + rr() * 1.8, rr() * Math.PI, .82 + rr() * .3]);
+    const base = hexRGB(col);
+    return (x, y, r) => { let best = null, bd = 9;
+      for (const l of L) for (const ox of [-32, 0, 32]) for (const oy of [-32, 0, 32]) { const dx = x + .5 - l[0] - ox, dy = y + .5 - l[1] - oy, ca = Math.cos(l[4]), sa = Math.sin(l[4]); const u = (dx * ca + dy * sa) / l[2], v = (-dx * sa + dy * ca) / l[3], q = u * u + v * v; if (q < 1 && q < bd + .35) { if (!best || l[1] + oy < best[1] + 99) { best = [l, u, v, q, oy]; bd = q; } } }
+      if (!best) { const h = hash3(x >> 1, y >> 1, seedN, 4); return h < .5 ? [0, 0, 0, 0] : sh(base, .42); }
+      const [l, u, v, q] = best; let c = sh(base, l[5] * (1.12 - q * .38 - v * .1)); if (Math.abs(v) < .14 && !needle) c = sh(c, .86); return jit(c, r, .06); }; };
+  drawTile('leaves', leafHi('#4a8a2e', 71, false), true); drawTile('pine_leaves', leafHi('#2f6440', 72, true), true);
   const planks = (x, y, r) => { let c = jit(WOOD, r, .07); if (y % 4 === 3) c = sh(c, .62); if (x === ((y >> 2) * 5 + 3) % 16) c = sh(c, .7); if ((x + y * 7) % 13 === 0) c = sh(c, .9); return c; };
   drawTile('planks', planks);
   const ore = (spec) => (x, y, r) => { const c = stone(x, y, r); const v = voronoi(spec.s, 5, x, y); return v.d > 2.2 && hash3(v.id, 0, 0, spec.s) < .8 ? jit(hexRGB(spec.c[(x + y) % spec.c.length]), r, .15) : c; };
@@ -811,14 +819,16 @@ class World {
   }
   // ---------- micro tier ----------
   getMicro(x, y, z) { return this.micro.get(pk(x, y, z)); }
-  subdivide(x, y, z) {
-    const id = this.get(x, y, z); if (id === B.micro) return this.getMicro(x, y, z);
-    const m = new Uint8Array(MN * MN * MN); if (id !== B.air && !isLiquid(id)) m.fill(id);
+  subdivide(x, y, z, res = MN) {
+    const id = this.get(x, y, z);
+    if (id === B.micro) { const m = this.getMicro(x, y, z); if (m && mres(m) < res) { const f = new Uint8Array(MF * MF * MF), k = MF / MN; for (let i = 0; i < f.length; i++) { const fx = i % MF, fz = ((i / MF) | 0) % MF, fy = (i / (MF * MF)) | 0; f[i] = m[((fx / k) | 0) + ((fz / k) | 0) * MN + ((fy / k) | 0) * MN * MN]; } this.micro.set(pk(x, y, z), f); return f; } return m; }
+    const r = res > MN ? MF : MN, m = new Uint8Array(r * r * r); if (id !== B.air && !isLiquid(id)) m.fill(id);
     this.micro.set(pk(x, y, z), m); this.set(x, y, z, B.micro, { keepMicro: true }); return m;
   }
-  setSub(x, y, z, sx, sy, sz, id) {
-    let m = this.getMicro(x, y, z); if (!m) m = this.subdivide(x, y, z);
-    m[sx + sz * MN + sy * MN * MN] = id;
+  setSub(x, y, z, sx, sy, sz, id, res = MN) {
+    let m = this.subdivide(x, y, z, res); const r = mres(m);
+    if (r > res) { const k = r / res; for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) for (let c = 0; c < k; c++) m[(sx * k + a) + (sz * k + c) * r + (sy * k + b) * r * r] = id; }
+    else m[sx + sz * r + sy * r * r] = id;
     let any = false, all = true; const f = m[0]; for (let i = 0; i < m.length; i++) { if (m[i]) any = true; if (m[i] !== f) all = false; }
     if (!any) { this.set(x, y, z, B.air); return; }
     if (all && f && isOpq(f)) { this.set(x, y, z, f); return; }
@@ -930,7 +940,7 @@ class World {
       case 'cube': return (b.solid || sel) ? [[0, 0, 0, 1, 1, 1]] : null;
       case 'slab': return [[0, 0, 0, 1, .5, 1]];
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
-      case 'micro': { const m = this.getMicro(x, y, z); if (!m) return null; const out = [], s = 1 / MN; for (let i = 0; i < m.length; i++) if (m[i]) { const sx = i % MN, sz = ((i / MN) | 0) % MN, sy = (i / (MN * MN)) | 0; out.push([sx * s, sy * s, sz * s, (sx + 1) * s, (sy + 1) * s, (sz + 1) * s, i]); } return out; }
+      case 'micro': { const m = this.getMicro(x, y, z); if (!m) return null; const r = mres(m), out = [], s = 1 / r; for (let sy = 0; sy < r; sy++) for (let sz = 0; sz < r; sz++) for (let sx = 0; sx < r;) { const i = sx + sz * r + sy * r * r; if (!m[i]) { sx++; continue; } let e = sx + 1; while (e < r && m[e + sz * r + sy * r * r]) e++; out.push([sx * s, sy * s, sz * s, e * s, (sy + 1) * s, (sz + 1) * s, i]); sx = e; } return out; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
@@ -966,9 +976,16 @@ class World {
 
 // ===== Mesher =====
 const PLANT_BOX = [[.15, .15, .85, .85], [.85, .15, .15, .85]];
-function meshChunk(w, c) {
+// Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
+// texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
+const mres = m => m.length === 64 ? 4 : 16;
+const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
+const GF_T = new Int16Array(CS * CS * WH * 6), GF_L = new Float32Array(CS * CS * WH * 6 * 12), GF_F = new Uint8Array(CS * CS * WH * 6);
+const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [0, 1, 2].filter(i => i !== n); return { n, u: o[0], v: o[1] }; });
+const DIM = [CS, WH, CS];
+function meshChunk(w, c, lod = 0) {
   const ox = c.cx * CS, oz = c.cz * CS, d = c.d;
-  const P = [], U = [], L = [], X = [], WP = [], WU = [], WL = [], WX = [];
+  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [];
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
   const LW = CS + 2, LH = WH + 2, lc = new Float32Array(LW * LW * LH * 2).fill(-1);
@@ -980,29 +997,62 @@ function meshChunk(w, c) {
     if (i >= 0 && i < lc.length) { lc[i] = sk; lc[i + 1] = bl; }
     return [sk, bl];
   };
-  const quad = (pos, uv, lt, flip, water) => {
-    const p = water ? WP : P, u = water ? WU : U, l = water ? WL : L, ix = water ? WX : X, b = p.length / 3;
-    for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); }
+  const quad = (pos, uv, lt, flip, water, t) => {
+    const p = water ? WP : P, u = water ? WU : U, l = water ? WL : L, tt = water ? WT : T, ix = water ? WX : X, b = p.length / 3;
+    for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); tt.push(t || 0); }
     if (flip) ix.push(b + 1, b + 2, b + 3, b + 1, b + 3, b); else ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
-  const box = (x, y, z, b0, b1, tiles, cullFn, lt, shadeMul = 1) => {
-    for (let f = 0; f < 6; f++) {
-      const F = FACES[f];
-      if (cullFn && cullFn(f, b0, b1)) continue;
-      const pos = [], uv = [], ls = [];
-      for (const cc of F.c) { const pp = [lerp(b0[0], b1[0], cc[0]), lerp(b0[1], b1[1], cc[1]), lerp(b0[2], b1[2], cc[2])]; pos.push([ox + x + pp[0], y + pp[1], oz + z + pp[2]]); const t = F.uv(pp); uv.push(tileUV(tiles[f], t[0], t[1])); ls.push([lt[0], lt[1], F.s * shadeMul]); }
-      quad(pos, uv, ls, false);
-    }
+  const face = (x, y, z, b0, b1, t, f, lt, shadeMul = 1) => {
+    const F = FACES[f], pos = [], uv = [], ls = [];
+    for (const cc of F.c) { const pp = [lerp(b0[0], b1[0], cc[0]), lerp(b0[1], b1[1], cc[1]), lerp(b0[2], b1[2], cc[2])]; pos.push([ox + x + pp[0], y + pp[1], oz + z + pp[2]]); uv.push(F.uv(pp)); ls.push([lt[0], lt[1], F.s * shadeMul]); }
+    quad(pos, uv, ls, false, false, t);
   };
+  const box = (x, y, z, b0, b1, tiles, cullFn, lt, shadeMul = 1) => { for (let f = 0; f < 6; f++) { if (cullFn && cullFn(f, b0, b1)) continue; face(x, y, z, b0, b1, tiles[f], f, lt, shadeMul); } };
   const cross = (x, y, z, t, jitter, scale = 1, yOff = 0) => {
     const lt = light(x, y, z); const jx = jitter ? (hash3(ox + x, y, oz + z, 1) - .5) * .3 : 0, jz = jitter ? (hash3(ox + x, y, oz + z, 2) - .5) * .3 : 0;
     for (const [ax, az, bx, bz] of PLANT_BOX) {
       const s0x = lerp(.5, ax, scale), s0z = lerp(.5, az, scale), s1x = lerp(.5, bx, scale), s1z = lerp(.5, bz, scale);
       const X0 = ox + x + s0x + jx, Z0 = oz + z + s0z + jz, X1 = ox + x + s1x + jx, Z1 = oz + z + s1z + jz, Y0 = y + yOff, Y1 = y + yOff + scale;
-      const pos = [[X0, Y0, Z0], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z0]], uv = [[0, 0], [1, 0], [1, 1], [0, 1]].map(q => tileUV(t, q[0], q[1])), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], .92]);
-      quad(pos, uv, ls, false); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false);
+      const pos = [[X0, Y0, Z0], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z0]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]], ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], .92]);
+      quad(pos, uv, ls, false, false, t); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t);
     }
   };
+  // carved block: greedy per face slice
+  const microCell = (m, r, ix, iy, iz) => m[ix + iz * r + iy * r * r];
+  const microSolidAt = (x, y, z, fx, fy, fz) => { // fx.. fractional position inside neighbouring block (x,y,z local)
+    const nid = g(x, y, z); if (isOpq(nid)) return true; if (nid !== B.micro) return false;
+    const nm = w.getMicro(ox + x, y, oz + z); if (!nm) return false; const nr = mres(nm);
+    const n = microCell(nm, nr, Math.min(nr - 1, Math.floor(fx * nr)), Math.min(nr - 1, Math.floor(fy * nr)), Math.min(nr - 1, Math.floor(fz * nr))); return !!n && isOpq(n);
+  };
+  const microMesh = (x, y, z, m) => {
+    const r = mres(m), s = 1 / r, lt = light(x, y, z), mask = new Int16Array(r * r), q = [0, 0, 0];
+    for (let f = 0; f < 6; f++) {
+      const F = FACES[f], A = AXES[f], dn = F.d[A.n];
+      for (let a = 0; a < r; a++) {
+        mask.fill(0); let any = false;
+        for (let iv = 0; iv < r; iv++) for (let iu = 0; iu < r; iu++) {
+          q[A.n] = a; q[A.u] = iu; q[A.v] = iv; const id = microCell(m, r, q[0], q[1], q[2]); if (!id) continue;
+          const t = a + dn; let cov;
+          if (t >= 0 && t < r) { q[A.n] = t; const n = microCell(m, r, q[0], q[1], q[2]); cov = !!n && isOpq(n); }
+          else { const nb = [x, y, z]; nb[A.n] += dn; const fr = [(q[0] + .5) * s, (q[1] + .5) * s, (q[2] + .5) * s]; fr[A.n] = t < 0 ? 1 - s / 2 : s / 2; cov = microSolidAt(nb[0], nb[1], nb[2], fr[0], fr[1], fr[2]); }
+          if (!cov) { mask[iu + iv * r] = id; any = true; }
+        }
+        if (!any) continue;
+        for (let iv = 0; iv < r; iv++) for (let iu = 0; iu < r;) {
+          const id = mask[iu + iv * r]; if (!id) { iu++; continue; }
+          let wd = 1; while (iu + wd < r && mask[iu + wd + iv * r] === id) wd++;
+          let ht = 1; grow: while (iv + ht < r) { for (let k = 0; k < wd; k++) if (mask[iu + k + (iv + ht) * r] !== id) break grow; ht++; }
+          for (let j = 0; j < ht; j++) for (let k = 0; k < wd; k++) mask[iu + k + (iv + j) * r] = 0;
+          const b0 = [0, 0, 0], b1 = [0, 0, 0]; b0[A.n] = a * s; b1[A.n] = (a + 1) * s; b0[A.u] = iu * s; b1[A.u] = (iu + wd) * s; b0[A.v] = iv * s; b1[A.v] = (iv + ht) * s;
+          face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lt);
+          iu += wd;
+        }
+      }
+    }
+  };
+  // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
+  GF_T.fill(-1);
+  const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
   for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
     if (b.shape === 'cube') {
@@ -1010,18 +1060,17 @@ function meshChunk(w, c) {
         const F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = g(nx, ny, nz), nb = BLOCKS[nid];
         if (nb.opaque && nb.shape === 'cube') continue;
         if (b.cutout && nid === id) continue;
-        if (b.cutout && !b.opaque && nb.cutout && nid !== id && id === B.glass) { /* draw */ }
-        const pos = [], uv = [], ls = [], ao = [];
-        const ax = F.d[0] ? [1, 2] : F.d[1] ? [0, 2] : [0, 1];
-        for (const cc of F.c) {
+        const ax = F.d[0] ? [1, 2] : F.d[1] ? [0, 2] : [0, 1], k = fi(f, x, y, z), lo = k * 12; let ao0 = 0, ao1 = 0, ao2 = 0, ao3 = 0;
+        for (let ci = 0; ci < 4; ci++) {
+          const cc = F.c[ci];
           const s = [0, 0, 0]; s[ax[0]] = cc[ax[0]] ? 1 : -1; const s2 = [0, 0, 0]; s2[ax[1]] = cc[ax[1]] ? 1 : -1;
           const o1 = isOpq(g(nx + s[0], ny + s[1], nz + s[2])), o2 = isOpq(g(nx + s2[0], ny + s2[1], nz + s2[2])), o3 = isOpq(g(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2]));
-          const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); ao.push(a);
+          const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
           let sk = 0, bl = 0, cnt = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz); sk += l[0]; bl += l[1]; cnt++; };
           add(nx, ny, nz, false); add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); if (!(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
-          pos.push([ox + x + cc[0], y + cc[1], oz + z + cc[2]]); const t = F.uv(cc); uv.push(tileUV(b.faces[f], t[0], t[1])); ls.push([sk / cnt, bl / cnt, F.s * AOV[a]]);
+          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = gq(bl / cnt); GF_L[lo + ci * 3 + 2] = F.s * AOV[a];
         }
-        quad(pos, uv, ls, ao[0] + ao[2] < ao[1] + ao[3]);
+        GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;
       }
     } else if (b.shape === 'liquid') {
       const above = isLiquid(g(x, y + 1, z)); const top = above ? 1 : (b.lvl ? .82 - b.lvl * .14 : .88); const lt = light(x, y, z);
@@ -1030,49 +1079,72 @@ function meshChunk(w, c) {
         if (nb.liquid || (nb.opaque && nb.shape === 'cube')) continue;
         const pos = [], uv = [], ls = [];
         for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / 4, pz / 4] : [(px + pz) / 4, py / 4]); ls.push([lt[0], lt[1], F.s]); }
-        quad(pos, uv, ls, false, true);
+        quad(pos, uv, ls, false, true, 0);
       }
     } else if (b.shape === 'cross') {
+      if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
       cross(x, y, z, b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
-      const m = w.getMicro(ox + x, y, oz + z); if (!m) continue; const lt = light(x, y, z), s = 1 / MN;
-      for (let i = 0; i < m.length; i++) {
-        const mid = m[i]; if (!mid) continue; const sx = i % MN, sz = ((i / MN) | 0) % MN, sy = (i / (MN * MN)) | 0;
-        box(x, y, z, [sx * s, sy * s, sz * s], [(sx + 1) * s, (sy + 1) * s, (sz + 1) * s], BLOCKS[mid].faces, (f) => {
-          const D = FACES[f].d, tx = sx + D[0], ty = sy + D[1], tz = sz + D[2];
-          if (tx >= 0 && tx < MN && ty >= 0 && ty < MN && tz >= 0 && tz < MN) { const n = m[tx + tz * MN + ty * MN * MN]; return n && isOpq(n); }
-          const nid = g(x + D[0], y + D[1], z + D[2]); if (isOpq(nid)) return true;
-          if (nid === B.micro) { const nm = w.getMicro(ox + x + D[0], y + D[1], oz + z + D[2]); if (nm) { const qx = (tx + MN) % MN, qy = (ty + MN) % MN, qz = (tz + MN) % MN; const n = nm[qx + qz * MN + qy * MN * MN]; return n && isOpq(n); } }
-          return false;
-        }, lt);
-      }
+      const m = w.getMicro(ox + x, y, oz + z); if (m) microMesh(x, y, z, m);
     } else {
       const lt = light(x, y, z), F6 = b.faces;
       const cullEdge = (f, b0, b1) => { const D = FACES[f].d; const onEdge = (D[0] === 1 && b1[0] === 1) || (D[0] === -1 && b0[0] === 0) || (D[1] === 1 && b1[1] === 1) || (D[1] === -1 && b0[1] === 0) || (D[2] === 1 && b1[2] === 1) || (D[2] === -1 && b0[2] === 0); return onEdge && isOpq(g(x + D[0], y + D[1], z + D[2])); };
       if (b.shape === 'slab') box(x, y, z, [0, 0, 0], [1, .5, 1], F6, cullEdge, lt);
-      else if (b.shape === 'door') { const T = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [T, 1, 1]] : [[0, 0, 0], [1, 1, T]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
+      else if (b.shape === 'door') { const Td = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [Td, 1, 1]] : [[0, 0, 0], [1, 1, Td]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
       else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); cross(x, y, z, tile('fire'), false, .8, .15); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
       else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); cross(x, y + 1, z, tile('fire'), false, .8, -.1); }
     }
   }
-  const geo = (p, u, l, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setIndex(ix); gm.computeBoundingSphere(); return gm; };
-  return { opaque: geo(P, U, L, X), water: geo(WP, WU, WL, WX), tris: (X.length + WX.length) / 3 };
+  // pass 2: greedy merge of cube faces, slice by slice
+  const sameFace = (k1, k2) => { if (GF_T[k1] !== GF_T[k2] || GF_F[k1] !== GF_F[k2]) return false; const a = k1 * 12, b = k2 * 12; for (let i = 0; i < 12; i++) if (GF_L[a + i] !== GF_L[b + i]) return false; return true; };
+  const cell = [0, 0, 0];
+  for (let f = 0; f < 6; f++) {
+    const F = FACES[f], A = AXES[f], nU = DIM[A.u], nV = DIM[A.v], nN = DIM[A.n], used = new Uint8Array(nU * nV);
+    const key = (a, iu, iv) => { cell[A.n] = a; cell[A.u] = iu; cell[A.v] = iv; return fi(f, cell[0], cell[1], cell[2]); };
+    for (let a = 0; a < nN; a++) {
+      used.fill(0);
+      for (let iv = 0; iv < nV; iv++) for (let iu = 0; iu < nU; iu++) {
+        if (used[iu + iv * nU]) continue; const k0 = key(a, iu, iv); if (GF_T[k0] < 0) continue;
+        let wd = 1; while (iu + wd < nU && !used[iu + wd + iv * nU]) { const k = key(a, iu + wd, iv); if (GF_T[k] < 0 || !sameFace(k0, k)) break; wd++; }
+        let ht = 1; grow: while (iv + ht < nV) { for (let j = 0; j < wd; j++) { if (used[iu + j + (iv + ht) * nU]) break grow; const k = key(a, iu + j, iv + ht); if (GF_T[k] < 0 || !sameFace(k0, k)) break grow; } ht++; }
+        for (let j = 0; j < ht; j++) for (let i = 0; i < wd; i++) used[iu + i + (iv + j) * nU] = 1;
+        const pos = [], uv = [], ls = [], lo = k0 * 12;
+        for (let ci = 0; ci < 4; ci++) {
+          const cc = F.c[ci], pp = [0, 0, 0]; pp[A.n] = cc[A.n]; pp[A.u] = cc[A.u] * wd; pp[A.v] = cc[A.v] * ht;
+          const o = [0, 0, 0]; o[A.n] = a; o[A.u] = iu; o[A.v] = iv;
+          pos.push([ox + o[0] + pp[0], o[1] + pp[1], oz + o[2] + pp[2]]); uv.push(F.uv(pp)); ls.push([GF_L[lo + ci * 3], GF_L[lo + ci * 3 + 1], GF_L[lo + ci * 3 + 2]]);
+        }
+        quad(pos, uv, ls, GF_F[k0] === 1, false, GF_T[k0]);
+      }
+    }
+  }
+  const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
+  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), tris: (X.length + WX.length) / 3 };
 }
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 let renderer, scene, camera, matO, matW, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
 const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 } };
-const VS = `attribute vec3 aL;uniform vec3 uSky;uniform float uMin;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;
-varying vec2 vUv;varying vec3 vLight;varying float vFog;
-void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
+const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uSky;uniform float uMin;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;
+varying vec2 vUv;varying vec3 vLight;varying float vFog;varying float vT;
+void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;vT=aT;if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
 float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);
 vec3 l=max(uSky*aL.x,vec3(1.0,.8,.55)*bl*1.05);l=max(l,vec3(uMin));vLight=l*aL.z;
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
-const FS = `uniform sampler2D map;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;
-varying vec2 vUv;varying vec3 vLight;varying float vFog;
-void main(){vec4 c=texture2D(map,vUv);if(uWater<.5&&c.a<.5)discard;vec3 col=c.rgb*vLight;float f=smoothstep(uFogNear,uFogFar,vFog);
+// Atlas lookup with per-block tiling (merged faces) and a distance blend to each tile's average colour,
+// which stands in for mipmaps so far terrain and leaves do not shimmer.
+const FS = `uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;
+varying vec2 vUv;varying vec3 vLight;varying float vFog;varying float vT;
+void main(){vec4 c;
+if(uWater>.5){c=texture2D(map,vUv);}else{
+float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
+vec2 fu=clamp(fract(vUv),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
+vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
+float k=smoothstep(1.3,3.4,fp);if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
+if(c.a<.5)discard;}
+vec3 col=c.rgb*vLight;float f=smoothstep(uFogNear,uFogFar,vFog);
 gl_FragColor=vec4(mix(col,uFog,f),uWater>.5?min(1.0,c.a*1.05+f):1.0);}`;
 function spriteTex(draw, s = 64) { const c = document.createElement('canvas'); c.width = c.height = s; draw(c.getContext('2d'), s); const t = new THREE.CanvasTexture(c); return t; }
 function initRenderer() {
@@ -1081,8 +1153,10 @@ function initRenderer() {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(72, 1, .05, 900); scene.add(camera);
   atlasTex = new THREE.CanvasTexture(atlas); atlasTex.magFilter = atlasTex.minFilter = THREE.NearestFilter; atlasTex.generateMipmaps = false;
   const wt = new THREE.CanvasTexture(makeWaterCanvas()); wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
-  matO = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: atlasTex }, uWater: { value: 0 } }), vertexShader: VS, fragmentShader: FS });
-  matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const av = new Uint8Array(ATW * ATW * 4); for (let i = 0; i < ATW * ATW; i++) { const c = tileAvg[i] || [128, 128, 128], row = Math.floor(i / ATW), col = i % ATW, o = ((ATW - 1 - row) * ATW + col) * 4; av[o] = c[0]; av[o + 1] = c[1]; av[o + 2] = c[2]; av[o + 3] = Math.round((tileCov[i] === undefined ? 1 : tileCov[i]) * 255); }
+  const avgTex = new THREE.DataTexture(av, ATW, ATW, THREE.RGBAFormat); avgTex.magFilter = avgTex.minFilter = THREE.NearestFilter; avgTex.needsUpdate = true;
+  matO = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: atlasTex }, avgMap: { value: avgTex }, uWater: { value: 0 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true } });
+  matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   hemi = new THREE.AmbientLight(0xffffff, .62); dirL = new THREE.DirectionalLight(0xffffff, .55); dirL.position.set(.4, 1, .3); scene.add(hemi, dirL);
   // sky dome
   sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 12), new THREE.ShaderMaterial({ uniforms: { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() } }, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -1514,19 +1588,19 @@ function chisel(h, add) {
   const hp = new THREE.Vector3().copy(o).addScaledVector(d, h.t);
   const p = hp.clone().addScaledVector(new THREE.Vector3(...h.n), add ? eps : -eps);
   const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z);
-  const sx = clamp(Math.floor((p.x - cx) * MN), 0, MN - 1), sy = clamp(Math.floor((p.y - cy) * MN), 0, MN - 1), sz = clamp(Math.floor((p.z - cz) * MN), 0, MN - 1);
+  const it = heldItem(), R = it && it.fine ? MF : MN; const sx = clamp(Math.floor((p.x - cx) * R), 0, R - 1), sy = clamp(Math.floor((p.y - cy) * R), 0, R - 1), sz = clamp(Math.floor((p.z - cz) * R), 0, R - 1);
   if (!canEdit(cx, cy, cz, add)) return toast('This place is protected by the map rules');
   const tid = w.get(cx, cy, cz);
   if (add) {
     let mat = h.id; if (h.id === B.micro) { const m = w.getMicro(h.x, h.y, h.z); mat = m ? m[h.sub] : 0; }
     if (!mat || !BLOCKS[mat].opaque || BLOCKS[mat].shape !== 'cube') return;
     if (!(tid === B.air || tid === B.micro || isLiquid(tid))) return;
-    w.setSub(cx, cy, cz, sx, sy, sz, mat); sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, .05, .5);
+    w.setSub(cx, cy, cz, sx, sy, sz, mat, R); sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, .05, .5);
   } else {
     const bd = BLOCKS[tid];
     if (tid !== B.micro && !(bd.shape === 'cube' && bd.opaque && isFinite(bd.hard) && ![B.chest, B.workbench, B.kiln].includes(tid))) return toast('That block cannot be carved');
-    const m = tid === B.micro ? w.getMicro(cx, cy, cz) : null, mat = m ? m[sx + sz * MN + sy * MN * MN] : tid;
-    w.setSub(cx, cy, cz, sx, sy, sz, 0); sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 4, 1.5, .05, .6);
+    const m = tid === B.micro ? w.getMicro(cx, cy, cz) : null, mr = m ? mres(m) : 0, mk = mr > R ? mr / R : 1, mat = m ? m[sx * mk + sz * mk * mr + sy * mk * mr * mr] : tid;
+    w.setSub(cx, cy, cz, sx, sy, sz, 0, R); sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 4, 1.5, .05, .6);
   }
   wearTool();
 }
@@ -1573,8 +1647,7 @@ function interact(dt) {
   // selection outline
   if (h && !ix.ent) {
     let b = [0, 0, 0, 1, 1, 1]; const bx = w.boxes(h.x, h.y, h.z, true);
-    if (it && it.tool && it.tool.type === 'chisel' && h.sub !== undefined) { b = bx.find(q => q[6] === h.sub) || b; }
-    else if (it && it.tool && it.tool.type === 'chisel') { const p = eye.clone().addScaledVector(dir, h.t).addScaledVector(new THREE.Vector3(...h.n), -.01); const s = 1 / MN, fx = Math.floor((p.x - h.x) * MN) * s, fy = Math.floor((p.y - h.y) * MN) * s, fz = Math.floor((p.z - h.z) * MN) * s; b = [fx, fy, fz, fx + s, fy + s, fz + s]; }
+    if (it && it.tool && it.tool.type === 'chisel') { const R = it.fine ? MF : MN, p = eye.clone().addScaledVector(dir, h.t).addScaledVector(new THREE.Vector3(...h.n), -.01); const s = 1 / R, fx = clamp(Math.floor((p.x - h.x) * R), 0, R - 1) * s, fy = clamp(Math.floor((p.y - h.y) * R), 0, R - 1) * s, fz = clamp(Math.floor((p.z - h.z) * R), 0, R - 1) * s; b = [fx, fy, fz, fx + s, fy + s, fz + s]; }
     else if (it && it.brush) { const r = P.brush * 2 + 1; b = [.5 - r / 2, .5 - r / 2, .5 - r / 2, .5 + r / 2, .5 + r / 2, .5 + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); selBox.scale.set(b[3] - b[0] + .005, b[4] - b[1] + .005, b[5] - b[2] + .005);
@@ -2048,9 +2121,9 @@ const meshes = new Map(); let RING = [];
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
 function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
 function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
-function meshOne(c) {
-  const key = ck(c.cx, c.cz), r = meshChunk(game.w, c); c.dirty = false; dropMesh(key);
-  const m = { o: null, w: null, tris: r.tris };
+function meshOne(c, lod = 0) {
+  const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
+  const m = { o: null, w: null, tris: r.tris, lod };
   if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); scene.add(m.o); }
   if (r.water) { m.w = new THREE.Mesh(r.water, matW); m.w.matrixAutoUpdate = false; m.w.updateMatrix(); m.w.renderOrder = 2; scene.add(m.w); }
   meshes.set(key, m);
@@ -2064,7 +2137,8 @@ function stream(px, pz, budget) {
   for (const [a, b, d2] of RING) {
     if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
-    if ((c.dirty || !meshes.has(ck(cx, cz))) && neighborsReady(cx, cz)) { meshOne(c); msh++; }
+    const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
+    if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
   }
   return { gen, msh };
 }
@@ -2297,10 +2371,20 @@ function updateHUD(dt) {
 let last = performance.now(), fluidT = 0, regrowT = 0, saveT = 0;
 const camPos = new THREE.Vector3();
 const tCtl = document.getElementById('touch');
+// Auto resolution: lowers the render scale when frames drop and raises it again when there is headroom.
+const RES = { max: Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), min: MOBILE ? .6 : .75, cur: 0, t: 0, n: 0, acc: 0 };
+function autoRes(dt) {
+  if (!RES.cur) RES.cur = RES.max; if (game.state !== 'play' || settings.autoRes === false) { RES.t = 0; RES.acc = 0; RES.n = 0; return; }
+  RES.t += dt; RES.acc += dt; RES.n++; if (RES.t < 1.5) return;
+  const f = RES.n / RES.acc; RES.t = 0; RES.acc = 0; RES.n = 0; let nx = RES.cur;
+  if (f < 42 && RES.cur > RES.min) nx = Math.max(RES.min, RES.cur - .15); else if (f > 57 && RES.cur < RES.max) nx = Math.min(RES.max, RES.cur + .1);
+  if (nx !== RES.cur) { RES.cur = nx; renderer.setPixelRatio(nx); onResize(); }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; UNI.uTime.value = now / 1000;
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
+  autoRes(dt);
   const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
   if (!game.w) return;
   const w = game.w, st = game.state;

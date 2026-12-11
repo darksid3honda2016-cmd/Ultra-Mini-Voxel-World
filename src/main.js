@@ -1,0 +1,445 @@
+// ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
+const MODES = {
+  survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
+  creative: { name: 'Creative', desc: 'Every block and tool, flight, terrain brushes, no damage or hunger.', rules: { damage: false, hunger: false, fly: true, unlimited: true, instantBreak: true, hostiles: false, keepInventory: true, canBuild: true, canBreak: 'all' } },
+  hardcore: { name: 'Hardcore', desc: 'Survival with one life. Hungrier, and creatures hit harder.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all', permadeath: true } },
+  adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
+};
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : 4, sens: 1 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
+
+// ---------- adventure maps ----------
+function findLand(w, x0, z0, test) {
+  for (let r = 0; r < 400; r += 4) for (let a = 0; a < 16; a++) { const x = Math.round(x0 + Math.cos(a / 16 * 6.283) * r), z = Math.round(z0 + Math.sin(a / 16 * 6.283) * r); const c = w.column(x, z); if (c.h > SEA + 1 && !c.river && c.bio !== 'mountain' && (!test || test(c, x, z))) return [x, z]; if (!r) break; }
+  return [x0, z0];
+}
+const ADV_MAPS = {
+  shrine: { name: 'The Shattered Shrine', seed: 'shattered-shrine-7', build(w) {
+    const [sx, sz] = findLand(w, 0, 0, c => c.bio === 'plains' || c.bio === 'forest');
+    const [cx, cz] = findLand(w, sx + 46, sz - 10, (c, x, z) => { const a = w.column(x - 6, z - 13).h, b = w.column(x + 6, z + 6).h; return Math.abs(a - c.h) < 6 && Math.abs(b - c.h) < 6 && c.h < SEA + 16; });
+    const base = w.column(cx, cz).h + 1, L = [], S = (x, y, z, id) => L.push([cx + x, base + y, cz + z, id]);
+    const ruin = (x, y, z) => { const r = hash3(cx + x, y, cz + z, 77); return r < .3 ? B.mossy_bricks : r < .45 ? B.cracked_bricks : r < .52 ? B.lichen_stone : r < .62 ? B.moss_stone : B.stone_bricks; };
+    for (let x = -7; x <= 7; x++) for (let z = -14; z <= 7; z++) {
+      const inShrine = z >= -7;
+      if (inShrine) { for (let y = -4; y <= 0; y++) S(x, y, z, y === 0 ? (Math.abs(x) <= 5 && Math.abs(z) <= 5 ? ((x + z) & 1 ? B.brick : B.moss_stone) : ruin(x, y, z)) : B.cobble); for (let y = 1; y <= 10; y++) S(x, y, z, B.air); }
+      const edge = (Math.abs(x) === 6 && z >= -6 && z <= 6) || (Math.abs(z) === 6 && Math.abs(x) <= 6);
+      if (edge && !(z === 6 && Math.abs(x) <= 1)) { const top = 2 + Math.floor(hash3(cx + x, 0, cz + z, 3) * 4); for (let y = 1; y <= top; y++) S(x, y, z, ruin(x, y, z)); }
+    }
+    for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) for (let y = 1; y <= 6; y++) S(x, y, z, y === 6 ? B.brick : B.cobble);
+    const braz = [[-3, -3], [3, -3], [0, 3]];
+    for (const [x, z] of braz) { S(x, 1, z, B.brazier); S(x - 1, 1, z, B.plank_slab); }
+    // stair down to the crypt, under a gate grate
+    for (let k = 0; k <= 6; k++) for (let x = -1; x <= 1; x++) { for (let y = -k - 1; y <= -k + 3 && y <= 0; y++) S(x, y, -k, B.air); S(x, -k - 2, -k, B.cobble); }
+    for (let x = -1; x <= 1; x++) for (let z = -6; z <= 0; z++) S(x, 0, z, B.gate);
+    for (let x = -6; x <= 6; x++) for (let z = -15; z <= -6; z++) for (let y = -9; y <= -2; y++) { const wall = Math.abs(x) === 6 || z === -15 || z === -6 || y === -9 || y === -2; if (z === -6 && Math.abs(x) <= 1 && y > -9 && y < -2) { S(x, y, z, B.air); continue; } S(x, y, z, wall ? ruin(x, y, z) : B.air); }
+    S(-4, -8, -13, B.lantern); S(4, -8, -13, B.lantern); S(0, -8, -14, B.chest); S(-1, -8, -14, B.brick); S(1, -8, -14, B.brick);
+    w.addStructure(L);
+    const at = (x, y, z) => [cx + x, base + y, cz + z];
+    return {
+      spawn: [sx, sz], protect: [[cx - 7, base - 10, cz - 16, cx + 7, base + 12, cz + 7]],
+      braziers: braz.map(([x, z]) => at(x, 1, z)), gate: (() => { const g = []; for (let x = -1; x <= 1; x++) for (let z = -6; z <= 0; z++) g.push(at(x, 0, z)); return g; })(),
+      loot: { [pk(...at(0, -8, -14))]: [['relic', 1], ['iron_sword', 1], ['cooked_meat', 4], ['iron_armor', 1]] },
+      rules: { canBuild: true, canBreak: 'natural', keepInventory: true, hostiles: true },
+      objectives: [
+        { type: 'collect', item: 'log', count: 6, text: 'Chop 6 logs from trees' },
+        { type: 'craft', item: 'flint_pick', text: 'Craft a flint pick (flint comes from gravel)' },
+        { type: 'craft', item: 'torch', text: 'Craft a torch' },
+        { type: 'reach', at: at(0, 1, 4), r: 6, text: 'Find the ruined shrine (follow the compass)' },
+        { type: 'brazier', count: 3, text: 'Light the 3 braziers with torches' },
+        { type: 'kill', mob: 'warden', spawn: at(0, -8, -10), text: 'Go down to the crypt and defeat the warden' },
+        { type: 'collect', item: 'relic', count: 1, text: 'Take the relic from the crypt chest' },
+      ],
+    };
+  } },
+};
+function customMap(json, w) {
+  const m = typeof json === 'string' ? JSON.parse(json) : json;
+  if (!m || !Array.isArray(m.objectives) || !m.objectives.length) throw new Error('The map needs an "objectives" list.');
+  for (const o of m.objectives) {
+    if (!['collect', 'craft', 'reach', 'kill', 'place', 'survive'].includes(o.type)) throw new Error('Unknown objective type "' + o.type + '".');
+    if ((o.type === 'collect' || o.type === 'craft' || o.type === 'place') && I[o.item] === undefined) throw new Error('Unknown item "' + o.item + '".');
+    if (o.type === 'kill' && !MOBDEF[o.mob]) throw new Error('Unknown creature "' + o.mob + '". Use one of: ' + Object.keys(MOBDEF).join(', '));
+    if (o.type === 'reach' && !(Array.isArray(o.at) && o.at.length === 3)) throw new Error('A reach objective needs "at": [x, y, z].');
+  }
+  const L = []; for (const s of m.structures || []) { if (B[s[3]] === undefined) throw new Error('Unknown block "' + s[3] + '".'); L.push([s[0] | 0, s[1] | 0, s[2] | 0, B[s[3]]]); }
+  if (w) w.addStructure(L);
+  const spawn = m.spawn ? [m.spawn[0] | 0, m.spawn[1] | 0] : w ? findLand(w, 0, 0) : [0, 0];
+  const loot = {}; for (const k in m.loot || {}) loot[k] = m.loot[k];
+  return { name: m.name || 'Custom map', spawn, protect: m.protect || [], loot, rules: m.rules || {}, objectives: m.objectives.map(o => Object.assign({ count: 1 }, o, { text: o.text || o.type + ' ' + (o.item || o.mob || '') })), mobs: m.mobs || [] };
+}
+
+// ---------- objectives ----------
+function curObj() { return game.map && game.map.objectives[game.objIdx]; }
+function objEvent(type, val) {
+  const o = curObj(); if (!o || game.state === 'title') return;
+  const st = game.objState;
+  if (type === 'craft' && o.type === 'craft' && val === I[o.item]) st.n = (st.n || 0) + 1;
+  if (type === 'place' && o.type === 'place' && val === I[o.item]) st.n = (st.n || 0) + 1;
+  if (type === 'kill' && o.type === 'kill' && val === o.mob) st.n = (st.n || 0) + 1;
+  checkObj();
+}
+function objProgress(o) {
+  const st = game.objState, w = game.w;
+  switch (o.type) {
+    case 'collect': return Math.min(countItem(I[o.item]), o.count);
+    case 'craft': case 'place': case 'kill': return Math.min(st.n || 0, o.count || 1);
+    case 'reach': return Math.hypot(P.pos.x - o.at[0], P.pos.y - o.at[1], P.pos.z - o.at[2]) <= (o.r || 4) ? 1 : 0;
+    case 'brazier': return game.map.braziers.filter(b => w.loaded(b[0], b[2]) && w.get(...b) === B.brazier_lit).length;
+    case 'survive': return Math.min(Math.floor(st.t || 0), o.seconds || 60);
+  }
+  return 0;
+}
+function objGoal(o) { return o.type === 'reach' ? 1 : o.type === 'survive' ? (o.seconds || 60) : (o.count || 1); }
+function checkObj() {
+  let o = curObj();
+  while (o && objProgress(o) >= objGoal(o)) {
+    sfx('win'); toast('Objective done: ' + o.text);
+    if (o.type === 'brazier' && game.map.gate) { for (const g of game.map.gate) game.w.set(...g, B.air); toast('The grate in the shrine floor slides open'); sfx('boom'); }
+    game.objIdx++; game.objState = {}; o = curObj(); startObj(o);
+    if (!o) { setTimeout(() => showEnd('Map complete', 'You finished ' + game.map.name + ' with ' + game.stats.kills + ' creatures defeated. Your world is saved, so you can keep exploring it.', true), 900); }
+  }
+  renderObj();
+}
+function startObj(o) {
+  if (!o) return;
+  if (o.type === 'kill' && o.spawn && !mobs.some(e => e.type === o.mob)) { const e = spawnMob(o.mob, o.spawn[0] + .5, o.spawn[1], o.spawn[2] + .5, { persist: true, home: o.spawn }); }
+}
+function renderObj() {
+  const el = $('obj'); if (!game.map) { el.classList.add('hide'); return; }
+  el.classList.remove('hide');
+  el.innerHTML = `<b>${esc(game.map.name)}</b>` + game.map.objectives.map((o, i) => { const cur = i === game.objIdx, g = objGoal(o); const pr = cur && g > 1 ? ` (${objProgress(o)}/${g})` : ''; return `<div class="o ${i < game.objIdx ? 'done' : cur ? 'cur' : ''}">${i + 1}. ${esc(o.text)}${pr}</div>`; }).join('');
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- world streaming + meshes ----------
+const meshes = new Map(); let RING = [];
+function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
+function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
+function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
+function meshOne(c, lod = 0) {
+  const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
+  const m = { o: null, w: null, tris: r.tris, lod };
+  if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); scene.add(m.o); }
+  if (r.water) { m.w = new THREE.Mesh(r.water, matW); m.w.matrixAutoUpdate = false; m.w.updateMatrix(); m.w.renderOrder = 2; scene.add(m.w); }
+  meshes.set(key, m);
+}
+function neighborsReady(cx, cz) { const w = game.w; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!w.chunks.has(ck(cx + a, cz + b))) return false; return true; }
+function stream(px, pz, budget) {
+  const w = game.w, R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), t0 = performance.now();
+  for (const [key, c] of w.chunks) if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > R + 2) { w.unload(key); dropMesh(key); }
+  let gen = 0, msh = 0;
+  for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { w.generate(cx, cz); gen++; } }
+  for (const [a, b, d2] of RING) {
+    if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
+    const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
+    const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
+    if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
+  }
+  return { gen, msh };
+}
+function streamDone(px, pz) { const R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS); let need = 0, have = 0; for (const [a, b] of RING) { if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; need++; if (meshes.has(ck(pcx + a, pcz + b))) have++; } return have / need; }
+
+// ---------- saving ----------
+function worldIndex() { try { return JSON.parse(LS.get('umv_worlds') || '[]'); } catch (e) { return []; } }
+function setIndex(l) { LS.set('umv_worlds', JSON.stringify(l)); }
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+function saveGame(quiet) {
+  if (!game.meta || game.state === 'title') return false;
+  const w = game.w, m = game.meta;
+  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
+    edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
+  for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
+  for (const [k, u] of w.micro) data.micro[k] = b64(u);
+  for (const [k, c] of w.chests) data.chests[k] = c;
+  const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
+  const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '' }); setIndex(idx);
+  if (!quiet) toast(ok ? 'World saved' : 'Could not save: this browser blocked storage or is full');
+  return ok;
+}
+function deleteWorld(id) { LS.del('umv_w_' + id); setIndex(worldIndex().filter(x => x.id !== id)); }
+
+// ---------- starting a world ----------
+function resetPlayer() {
+  P.inv = Array(36).fill(null); P.armor = null; P.sel = 0; P.cursor = null; P.known = new Set(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
+  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
+}
+function startWorld(cfg, save) {
+  clearMobs(); clearMeshes(); resetPlayer();
+  game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
+  game.R = cfg.R || settings.dist; buildRing(game.R);
+  const w = game.w = new World(cfg.seed);
+  game.rules = Object.assign({}, MODES[cfg.mode].rules);
+  game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
+  let spawn;
+  if (cfg.mode === 'adventure') {
+    const map = cfg.mapId === 'custom' ? customMap(cfg.mapJson, w) : ADV_MAPS[cfg.mapId].build(w);
+    if (cfg.mapId !== 'custom') map.name = ADV_MAPS[cfg.mapId].name;
+    game.map = map; Object.assign(game.rules, map.rules); w.protect = map.protect || [];
+    spawn = map.spawn;
+  } else { spawn = findLand(w, 0, 0, c => c.bio === 'forest' && c.h < SEA + 14); const c0 = w.column(spawn[0], spawn[1]); if (c0.bio !== 'forest') spawn = findLand(w, 0, 0, c => c.bio === 'plains'); }
+  game.spawnXZ = spawn;
+  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200;
+  if (save) {
+    game.time = save.time; game.day = save.day; game.rain = save.rain; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
+    for (const k in save.edits) { const a = save.edits[k], e = new Map(); for (let i = 0; i < a.length; i += 2) e.set(a[i], a[i + 1]); w.edits.set(k, e); }
+    for (const k in save.micro) w.micro.set(k, unb64(save.micro[k]));
+    for (const k in save.chests) w.chests.set(k, save.chests[k]);
+    for (const [k, t] of save.charges || []) w.charges.set(k, t);
+    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
+    if (P.spectator) P.dead = true;
+  } else {
+    P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
+    if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
+    P.yaw = Math.PI * .75;
+  }
+  if (game.map) for (const mm of game.map.mobs || []) if (MOBDEF[mm[0]]) game.pendingMobs = (game.pendingMobs || []).concat([mm]);
+  return loadAround();
+}
+function loadAround() {
+  return new Promise(res => {
+    game.state = 'loading'; $('loading').classList.remove('hide'); showMenu(null);
+    $('loadTxt').textContent = game.meta.name + ' · ' + MODES[game.mode].name;
+    const step = () => {
+      stream(P.pos.x, P.pos.z, 30); const p = streamDone(P.pos.x, P.pos.z);
+      $('loading').querySelector('i').style.width = Math.round(p * 100) + '%';
+      if (p < 1) return requestAnimationFrame(step);
+      if (game.needDrop) { game.needDrop = false; const x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = game.w.topAt(x, z) + 1; while (y < WH - 2 && (isOpq(game.w.get(x, y, z)) || isOpq(game.w.get(x, y + 1, z)))) y++; P.pos.y = y + .01; P.spawnPt = [P.pos.x, P.pos.y, P.pos.z]; }
+      if (!P.spawnPt) P.spawnPt = [game.spawnXZ[0] + .5, game.w.topAt(game.spawnXZ[0], game.spawnXZ[1]) + 1.1, game.spawnXZ[1] + .5];
+      for (const mm of game.pendingMobs || []) spawnMob(mm[0], mm[1] + .5, mm[2], mm[3] + .5, { persist: true, home: [mm[1], mm[2], mm[3]] }); game.pendingMobs = null;
+      startObj(curObj());
+      $('loading').classList.add('hide'); $('hud').classList.remove('hide');
+      game.state = 'play'; P.peakY = P.pos.y; invDirty(); renderObj(); applyDeadUI();
+      saveGame(true);
+      if (game.mode === 'creative') toast('Creative: double-tap jump or press F to fly. The bag has every item');
+      else if (game.mode === 'adventure') toast('Follow the objectives at the top right');
+      else toast('Punch trees for logs, pull grass for fiber, dig gravel for flint');
+      res();
+    };
+    step();
+  });
+}
+function applyDeadUI() { $('bars').classList.toggle('hide', P.spectator || game.mode === 'creative'); if (P.spectator) toast('Spectating. Your Hardcore run has ended'); }
+
+// ---------- death / end ----------
+const CAUSE = { fall: 'You fell too far.', starve: 'You starved.', mob: 'A creature got you.', blast: 'You were caught in a blast.', void: 'You fell out of the world.' };
+function onDeath(src) {
+  P.dead = true; mouse.l = mouse.r = false; touch.mine = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  const cr = R(); let msg = CAUSE[src] || 'You died.';
+  if (cr.permadeath) {
+    game.meta.dead = true;
+    if (game.meta.hc === 'delete') { deleteWorld(game.meta.id); showEnd('Your run is over', msg + ' This Hardcore world has been deleted, as you chose.', false, [['Back to title', () => toTitle(false)]]); }
+    else { saveGame(true); showEnd('Your run is over', msg + ' You survived ' + game.day + ' day' + (game.day > 1 ? 's' : '') + '. You can stay and look around the world as a spectator.', false, [['Spectate', () => { P.spectator = true; P.dead = true; hideEnd(); applyDeadUI(); }], ['Back to title', () => toTitle(true)]]); }
+    return;
+  }
+  if (!cr.keepInventory) {
+    const items = [...P.inv, P.armor].filter(Boolean);
+    if (items.length) {
+      const w = game.w, x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = Math.max(1, Math.floor(P.pos.y));
+      while (y < WH - 1 && isOpq(w.get(x, y, z))) y++;
+      if (canEdit(x, y, z, true) && w.set(x, y, z, B.chest)) { const k = pk(x, y, z), chest = Array(Math.max(18, items.length)).fill(null); items.forEach((s, i) => chest[i] = s); w.chests.set(k, chest); msg += ' Your things are in a chest where you fell (' + x + ', ' + y + ', ' + z + ').'; P.inv = Array(36).fill(null); P.armor = null; game.grave = [x, y, z]; }
+    }
+  }
+  showEnd('You died', msg + (P.spawn ? ' You will wake at your campfire.' : ''), false, [['Respawn', respawn]]);
+}
+function respawn() {
+  const w = game.w; let sp = P.spawn && w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2]) === B.campfire ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
+  if (!sp) { P.spawn = null; sp = P.spawnPt; }
+  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0;
+  for (const e of [...mobs]) if (!e.persist && Math.hypot(e.pos.x - sp[0], e.pos.z - sp[2]) < 14 && MOBDEF[e.type].kind !== 'passive') removeMob(e);
+  hideEnd(); invDirty();
+  if (game.grave) toast('Your chest is at ' + game.grave.join(', '));
+}
+function showEnd(h, t, win, btns) {
+  game.state = 'dead'; $('deadH').textContent = h; $('deadT').textContent = t; const b = $('deadBtns'); b.innerHTML = '';
+  for (const [l, f] of btns || [['Keep exploring', hideEnd], ['Back to title', () => toTitle(true)]]) { const e = document.createElement('button'); e.className = 'btn' + (b.children.length ? '' : ' pri'); e.textContent = l; e.onclick = f; b.appendChild(e); }
+  $('dead').classList.remove('hide'); if (document.pointerLockElement) document.exitPointerLock();
+}
+function hideEnd() { $('dead').classList.add('hide'); game.state = 'play'; }
+
+// ---------- pause / title ----------
+function pauseGame() {
+  if (game.state !== 'play') return; game.state = 'pause'; if (document.pointerLockElement) document.exitPointerLock();
+  mouse.l = mouse.r = false; for (const k in keys) keys[k] = false;
+  $('pauseInfo').textContent = game.meta.name + ' · ' + MODES[game.mode].name + ' · Day ' + game.day;
+  const rb = $('rulesBox'); if (game.map) { const r = game.rules; rb.classList.remove('hide'); rb.innerHTML = `<b>Map rules</b><br>Building: ${r.canBuild === false ? 'off' : 'on'}. Breaking: ${{ all: 'anything', natural: 'only natural blocks like trees, stone and dirt', none: 'off' }[r.canBreak || 'all']}. Items kept on death: ${r.keepInventory ? 'yes' : 'no'}. Night creatures: ${r.hostiles === false ? 'off' : 'on'}.`; } else rb.classList.add('hide');
+  $('sDist').value = game.R; $('pause').classList.remove('hide');
+}
+function resume() { $('pause').classList.add('hide'); game.state = 'play'; if (!MOBILE && !game.noLock) { try { const p = $('gl').requestPointerLock(); if (p && p.catch) p.catch(() => { game.noLock = true; }); } catch (e) { game.noLock = true; } } }
+function toTitle(save) {
+  if (save && !game.meta.dead || save && game.meta.dead && game.meta.hc !== 'delete') saveGame(true);
+  ['pause', 'dead', 'inv', 'hud'].forEach(id => $(id).classList.add('hide'));
+  clearMobs(); clearMeshes(); game.meta = null; game.map = null; startTitle();
+}
+const MENUS = ['title', 'newworld', 'worlds', 'settings', 'credits', 'exitScr', 'help'];
+function showMenu(id) { for (const m of MENUS) $(m).classList.toggle('hide', m !== id); }
+function latestWorld() { return worldIndex().filter(x => !x.dead).sort((a, b) => (b.played || 0) - (a.played || 0))[0]; }
+async function loadWorld(id) {
+  let save; try { save = JSON.parse(LS.get('umv_w_' + id)); } catch (er) { save = null; }
+  if (!save) { toast('That save could not be read'); return; }
+  try { await startWorld({ id: save.id, name: save.name, mode: save.mode, seed: save.seed, seedText: save.seedText, hc: save.hc, mapId: save.mapId, mapJson: save.mapJson, R: settings.dist }, save); } catch (er) { console.error(er); toast('Could not load: ' + er.message); startTitle(); }
+}
+function renderWorldList() {
+  const l = worldIndex(); $('wlNone').classList.toggle('hide', !!l.length);
+  const lw = latestWorld(), c = $('bCont'); c.disabled = !lw; c.querySelector('.ml').innerHTML = 'Continue World' + (lw ? `<small>${esc(lw.name)} · ${MODES[lw.mode] ? MODES[lw.mode].name : ''} · Day ${lw.day || 1}</small>` : '<small>No saved world yet</small>');
+  $('wlist').innerHTML = l.map(x => `<div class="world"><div class="n"><b>${esc(x.name)}</b><small>${MODES[x.mode] ? MODES[x.mode].name : x.mode}${x.map ? ' · ' + esc(x.map) : ''} · Day ${x.day || 1}${x.dead ? ' · run ended' : ''} · ${new Date(x.played).toLocaleDateString()}</small></div><button class="btn sm pri" data-play="${x.id}">${x.dead ? 'Spectate' : 'Play'}</button><button class="btn sm" data-del="${x.id}">Delete</button></div>`).join('');
+}
+function startTitle() {
+  game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
+  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; game.rain = 0; game.titleT = 0;
+  const [x, z] = findLand(game.w, 0, 0); game.titleC = [x, z]; P.pos.set(x, 40, z);
+  showMenu('title'); renderWorldList();
+}
+let selMode = 'survival';
+function setupMenus() {
+  $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button class="mode ${k === selMode ? 'on' : ''}" data-m="${k}"><b>${m.name}</b><span>${m.desc}</span></button>`).join('');
+  $('wMap').innerHTML = Object.entries(ADV_MAPS).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('') + '<option value="custom">Custom map from JSON below</option>';
+  const sync = () => { $('hcOpt').classList.toggle('hide', selMode !== 'hardcore'); $('advOpt').classList.toggle('hide', selMode !== 'adventure'); $('wSeed').disabled = selMode === 'adventure'; $('wSeed').placeholder = selMode === 'adventure' ? 'Set by the map' : ''; };
+  $('modes').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; selMode = b.dataset.m; [...$('modes').children].forEach(c => c.classList.toggle('on', c.dataset.m === selMode)); sync(); });
+  const openNew = (mode) => { if (mode) { selMode = mode; [...$('modes').children].forEach(c => c.classList.toggle('on', c.dataset.m === selMode)); } };
+  $('bBuild').onclick = () => { $('bNew').onclick(); openNew('creative'); sync(); $('wName').value = 'Builder world ' + (worldIndex().length + 1); };
+  $('bCont').onclick = () => { audioInit(); const lw = latestWorld(); if (lw) loadWorld(lw.id); };
+  $('bWorlds').onclick = () => { renderWorldList(); showMenu('worlds'); };
+  $('bWorldsBack').onclick = () => showMenu('title');
+  $('bSet').onclick = () => { $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
+  $('bSetBack').onclick = () => showMenu('title');
+  $('tVol').oninput = () => { settings.vol = +$('tVol').value; AU.vol = settings.vol; $('sVol').value = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
+  $('tSens').oninput = () => { settings.sens = +$('tSens').value; saveSettings(); };
+  $('tDist').onchange = () => { settings.dist = +$('tDist').value; saveSettings(); };
+  $('bCred').onclick = () => showMenu('credits'); $('bCredBack').onclick = () => showMenu('title');
+  $('bExit').onclick = () => { showMenu('exitScr'); try { window.close(); } catch (er) { } };
+  $('bExitBack').onclick = () => showMenu('title');
+  $('bNew').onclick = () => { audioInit(); showMenu('newworld'); $('wName').value = 'World ' + (worldIndex().length + 1); $('wDist').value = settings.dist; $('nwErr').textContent = ''; sync(); };
+  $('bBack').onclick = () => showMenu('title');
+  $('bHelp').onclick = () => { showMenu('help'); game.helpFrom = 'title'; };
+  $('bPHelp').onclick = () => { $('pause').classList.add('hide'); $('help').classList.remove('hide'); game.helpFrom = 'pause'; };
+  $('bHelpBack').onclick = () => { $('help').classList.add('hide'); $(game.helpFrom === 'pause' ? 'pause' : 'title').classList.remove('hide'); };
+  $('bCreate').onclick = async () => {
+    audioInit(); const name = $('wName').value.trim() || 'World'; const R = +$('wDist').value; settings.dist = R; saveSettings();
+    const cfg = { id: 'w' + Date.now().toString(36), name, mode: selMode, R, hc: $('wHc').value };
+    if (selMode === 'adventure') {
+      cfg.mapId = $('wMap').value;
+      if (cfg.mapId === 'custom') { try { const m = JSON.parse($('wJson').value || ''); customMap(m, null); cfg.mapJson = m; cfg.seedText = String(m.seed ?? 'custom'); } catch (er) { $('nwErr').textContent = 'That map could not be loaded: ' + er.message; return; } }
+      else cfg.seedText = ADV_MAPS[cfg.mapId].seed;
+    } else cfg.seedText = $('wSeed').value.trim() || String(Math.floor(Math.random() * 1e9));
+    cfg.seed = /^-?\d+$/.test(cfg.seedText) ? (+cfg.seedText | 0) : strSeed(cfg.seedText);
+    try { await startWorld(cfg); } catch (er) { console.error(er); $('loading').classList.add('hide'); $('newworld').classList.remove('hide'); $('nwErr').textContent = 'Could not start: ' + er.message; }
+  };
+  $('wlist').addEventListener('click', async e => {
+    const p = e.target.closest('[data-play]'), d = e.target.closest('[data-del]');
+    if (d) { const b = d; if (b.dataset.sure) { deleteWorld(b.dataset.del); renderWorldList(); } else { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; b.classList.add('pri'); } return; }
+    if (!p) return; audioInit(); loadWorld(p.dataset.play);
+  });
+  $('bResume').onclick = resume; $('bSave').onclick = () => saveGame(false); $('bQuit').onclick = () => toTitle(true);
+  $('sVol').value = settings.vol; AU.vol = settings.vol;
+  $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
+  $('sDist').onchange = () => { game.R = +$('sDist').value; settings.dist = game.R; saveSettings(); buildRing(game.R); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (game.state === 'play' || game.state === 'ui' || game.state === 'pause')) { saveGame(true); if (game.state === 'play') pauseGame(); } });
+}
+
+// ---------- HUD ----------
+let hudT = 0, fpsN = 0, fpsT = 0, fps = 0;
+function updateHUD(dt) {
+  if (_invDirty) { _invDirty = false; renderHotbar(); }
+  hudT -= dt; if (hudT > 0) return; hudT = .12;
+  const w = game.w;
+  $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%';
+  $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
+  const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
+  const pills = [`Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
+  if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
+  if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
+  if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
+  $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
+  // compass
+  const o = curObj(); let tgt = null; if (o) { if (o.at) tgt = o.at; else if (o.spawn) tgt = o.spawn; else if (o.type === 'brazier') tgt = game.map.braziers[0]; }
+  if (!tgt && game.grave && !P.dead) tgt = game.grave;
+  if (tgt) { const a = Math.atan2(tgt[0] - P.pos.x, tgt[2] - P.pos.z), rel = a - Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)); $('compass').classList.remove('hide'); $('compass').querySelector('i').style.transform = `rotate(${-rel}rad)`; $('compass').querySelector('span').textContent = Math.round(Math.hypot(tgt[0] - P.pos.x, tgt[2] - P.pos.z)) + ' m'; } else $('compass').classList.add('hide');
+  if (game.map) { renderObj(); if (o) checkObj(); }
+  if (game.grave && Math.hypot(game.grave[0] - P.pos.x, game.grave[2] - P.pos.z) < 2 && w.get(...game.grave) !== B.chest) game.grave = null;
+  if (!$('dbg').classList.contains('hide')) { let tris = 0; for (const m of meshes.values()) tris += m.tris; $('dbg').textContent = `${fps} fps · ${MOBILE ? 'touch' : 'desktop'}\nxyz ${P.pos.x.toFixed(1)} ${P.pos.y.toFixed(1)} ${P.pos.z.toFixed(1)}\nbiome ${w.biomeAt(P.pos.x, P.pos.z)}\nchunks ${w.chunks.size} loaded, ${meshes.size} drawn, ${(tris / 1000).toFixed(0)}k tris\ncreatures ${mobs.length} · lights ${w.lights.size} · carved blocks ${w.micro.size}\nseed ${w.seed}`; }
+}
+
+// ---------- main loop ----------
+let last = performance.now(), fluidT = 0, regrowT = 0, saveT = 0;
+const camPos = new THREE.Vector3();
+const tCtl = document.getElementById('touch');
+// Auto resolution: lowers the render scale when frames drop and raises it again when there is headroom.
+const RES = { max: Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), min: MOBILE ? .6 : .75, cur: 0, t: 0, n: 0, acc: 0 };
+function autoRes(dt) {
+  if (!RES.cur) RES.cur = RES.max; if (game.state !== 'play' || settings.autoRes === false) { RES.t = 0; RES.acc = 0; RES.n = 0; return; }
+  RES.t += dt; RES.acc += dt; RES.n++; if (RES.t < 1.5) return;
+  const f = RES.n / RES.acc; RES.t = 0; RES.acc = 0; RES.n = 0; let nx = RES.cur;
+  if (f < 42 && RES.cur > RES.min) nx = Math.max(RES.min, RES.cur - .15); else if (f > 57 && RES.cur < RES.max) nx = Math.min(RES.max, RES.cur + .1);
+  if (nx !== RES.cur) { RES.cur = nx; renderer.setPixelRatio(nx); onResize(); }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; UNI.uTime.value = now / 1000;
+  fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
+  autoRes(dt);
+  const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
+  if (!game.w) return;
+  const w = game.w, st = game.state;
+  if (st === 'title') {
+    game.titleT += dt; const [x, z] = game.titleC; stream(x, z, 8);
+    const a = game.titleT * .05, top = Math.max(SEA, w.loaded(x, z) ? w.topAt(x, z) : SEA);
+    camera.position.set(x + Math.cos(a) * 26, top + 16, z + Math.sin(a) * 26); camera.lookAt(x, top + 2, z);
+    game.time = .08 + Math.sin(game.titleT * .02) * .04;
+    const s = updateSky(game.time, 0, 0, false, 2); game.dayF = s.day; hemi.intensity = .3 + .4 * s.day; dirL.intensity = .1 + .45 * s.day;
+    UNI.uHeld.value = 0; updateParticles(dt); renderer.render(scene, camera); return;
+  }
+  if (st === 'loading') { renderer.render(scene, camera); return; }
+  const active = st === 'play' || st === 'ui' || (st === 'dead' && !P.dead);
+  let moving = false;
+  if (st !== 'pause') {
+    // time + weather
+    game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; if (R().hunger) toast('Day ' + game.day); }
+    game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 360; }
+    game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
+    if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
+    else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
+    if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
+    updateMobs(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
+    fluidT += dt; if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
+    regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); if (w.get(x, y, z) === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
+    saveT += dt; if (saveT > 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
+    if (game.map) { const o = curObj(); if (o && o.type === 'survive') { game.objState.t = (game.objState.t || 0) + dt; } }
+  }
+  stream(P.pos.x, P.pos.z, MOBILE ? 5 : 7);
+  // camera
+  const sneak = keys.KeyC && !P.fly && st === 'play';
+  camPos.set(P.pos.x, P.pos.y + EYE - (sneak ? .14 : 0), P.pos.z);
+  camera.position.copy(camPos); camera.rotation.order = 'YXZ'; camera.rotation.set(P.pitch, P.yaw, 0);
+  if (P.hurtT > 0) camera.rotation.z = Math.sin(P.hurtT * 30) * .03;
+  if (game.shake > 0) { game.shake -= dt; camera.position.x += (Math.random() - .5) * game.shake * .3; camera.position.y += (Math.random() - .5) * game.shake * .3; }
+  if (P.dead && !P.spectator) { camera.position.y -= 1.2; camera.rotation.z = .6; }
+  // lighting / sky
+  const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
+  const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
+  const inWater = isLiquid(w.get(cx, cy, cz));
+  const s = updateSky(game.time, game.rain, under, inWater, game.R); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
+  hemi.intensity = .2 + .42 * s.day; dirL.intensity = .08 + .45 * s.day;
+  updateRain(dt, under > .5 ? 0 : game.rain, camPos);
+  const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
+  UNI.uHeld.value = hl && !P.spectator ? hl / 15 : 0; UNI.uHeldPos.value.copy(camPos);
+  $('water').classList.toggle('hide', !inWater);
+  const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
+  vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
+  updateParticles(dt);
+  ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day });
+  if (st === 'play' || st === 'ui') updateHUD(dt);
+  renderer.render(scene, camera);
+}
+
+// ---------- boot ----------
+function boot() {
+  try { buildArt(); initRenderer(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
+  setupInput(); setupInvUI(); setupMenus(); startTitle();
+  requestAnimationFrame(frame);
+  window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, craft, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };
+}
+boot();
