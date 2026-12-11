@@ -75,6 +75,22 @@
    "height": "terrain/ores/voidheart_ore_height.png",
    "emissive": "terrain/ores/voidheart_ore_emissive.png"
   },
+  "terrain.sand": {
+   "albedo": "terrain/sand.png",
+   "normal": "terrain/sand_normal.png",
+   "roughness": "terrain/sand_roughness.png",
+   "metallicValue": 0,
+   "ao": "terrain/sand_ao.png",
+   "height": "terrain/sand_height.png"
+  },
+  "terrain.stone": {
+   "albedo": "terrain/stone.png",
+   "normal": "terrain/stone_normal.png",
+   "roughness": "terrain/stone_roughness.png",
+   "metallicValue": 0,
+   "ao": "terrain/stone_ao.png",
+   "height": "terrain/stone_height.png"
+  },
   "terrain.dirt": {
    "albedo": "terrain/dirt.png",
    "normal": "terrain/dirt_normal.png",

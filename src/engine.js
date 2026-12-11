@@ -75,6 +75,11 @@ float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);vec2 gdx=dFdx(vUv)/16.0,gdy=dFdy(vUv)/16.0;
 bool pOk=vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5;vec3 pT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 pB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);
 #ifdef PBR
+if(pOk&&lvF<.5&&texture2D(avgMap,(o+.5)/16.0).a>.95){float rh=fract(sin(dot(floor(vWp-vNb*.01),vec3(12.9898,78.233,37.719)))*43758.5453);vec3 tq;
+if(abs(vNb.y)>.5){for(int ri=0;ri<3;ri++){if(float(ri)<floor(rh*4.0)){fu=vec2(1.0-fu.y,fu.x);gdx=vec2(-gdx.y,gdx.x);gdy=vec2(-gdy.y,gdy.x);tq=pT;pT=-pB;pB=tq;}}}
+else if(rh>.5){fu.x=1.0-fu.x;gdx.x=-gdx.x;gdy.x=-gdy.x;pT=-pT;}}
+#endif
+#ifdef PBR
 if(pOk&&lvF<.5&&uPar>0.0){float pH=TX(pbrMap,(o+fu)/16.0).a;vec3 v0=normalize(cameraPosition-vWp);float vz=max(dot(v0,vNb),.3);fu=clamp(fu+vec2(dot(v0,pT),dot(v0,pB))/vz*(pH-.5)*uPar,.0015,.9985);}
 #endif
 c=TX(map,(o+fu)/16.0);
