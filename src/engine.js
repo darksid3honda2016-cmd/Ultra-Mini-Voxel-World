@@ -131,6 +131,7 @@ function initRenderer() {
   ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(4, 4); ct.magFilter = THREE.NearestFilter;
   clouds = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: .85 }));
   clouds.rotation.x = -Math.PI / 2; clouds.renderOrder = -8; scene.add(clouds);
+  if (initSkyVox()) { clouds.visible = false; stars.visible = false; } // mini-voxel clouds, stars and aurora take over
   // rain
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(600 * 6), 3));
   rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xa8c4e0, transparent: true, opacity: .55 })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
@@ -272,6 +273,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   stars.material.opacity = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
   clouds.material.color.copy(hor).lerp(tmpC.setRGB(1, 1, 1), .55 * day); clouds.material.opacity = .55 + rainAmt * .4;
   clouds.material.map.offset.x = (performance.now() / 1000) * .0016 - cp.x / 1400 * 4; clouds.material.map.offset.y = cp.z / 1400 * 4;
+  skyVox(cp, day, dusk, hor, rainAmt, MOON.lit);
   return { day, dusk, sunY };
 }
 function updateRain(dt, amt, pos) {

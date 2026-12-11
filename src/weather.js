@@ -135,3 +135,78 @@ function catchUp(sec) {
   for (const [k2, v] of game.w.regrow) game.w.regrow.set(k2, v - days * game.dayLen);
   if (days * 24 >= 1) { const h = Math.round(days * 24); toast('While you were away, ' + (h >= 48 ? Math.round(days * 10) / 10 + ' days' : h + ' hours') + ' passed in your world'); }
 }
+
+// ===== Mini-voxel sky =====
+// Clouds are thousands of small cube-like puffs on a 2.5 m grid that drift with the wind and wrap around you, lit
+// white by day, warm at sunset and dim blue at night. Stars twinkle as tiny square voxels, with a faint band of
+// the galaxy, and on clear nights an aurora of flowing mini-voxel curtains ripples across the northern sky.
+const SV = { ok: false, drift: new THREE.Vector2(), t: 0 };
+function initSkyVox() {
+  try {
+    const NC = PCQ ? 72000 : MOBILE ? 15000 : 40000, T = 1400, rr = mulberry32(77), nz = makeNoise(77), pos = [], sh = [], ph = [], G = PCQ ? 2.2 : MOBILE ? 3.4 : 2.7;
+    // each cloud is a noisy dome of grid cells; only the outer shell is kept, since the inside never shows
+    for (let c = 0; c < 400 && pos.length / 3 < NC; c++) {
+      const cx = (rr() - .5) * T, cz = (rr() - .5) * T, cy = 98 + rr() * 24, ax = 16 + rr() * 34, az = 12 + rr() * 24, ay = 6 + rr() * 9;
+      const nx = Math.ceil(ax / G), nzz = Math.ceil(az / G), ny = Math.ceil(ay / G) + 1, X = nx * 2 + 1, Z = nzz * 2 + 1, In = new Uint8Array(X * Z * ny);
+      for (let j = 0; j < ny; j++) for (let k = 0; k < Z; k++) for (let i = 0; i < X; i++) { const x = (i - nx) * G, z = (k - nzz) * G, y = j * G, e = (x * x) / (ax * ax) + (z * z) / (az * az) + (y * y) / (ay * ay);
+        if (e <= 1 && nz.n3((cx + x) / 22, y / 10 + c, (cz + z) / 22) * .8 + (1 - e) > .42) In[i + k * X + j * X * Z] = 1; }
+      const at = (i, k, j) => i >= 0 && k >= 0 && j >= 0 && i < X && k < Z && j < ny && In[i + k * X + j * X * Z];
+      for (let j = 0; j < ny; j++) for (let k = 0; k < Z; k++) for (let i = 0; i < X; i++) { if (!at(i, k, j)) continue; if (at(i + 1, k, j) && at(i - 1, k, j) && at(i, k + 1, j) && at(i, k - 1, j) && at(i, k, j + 1) && (j === 0 || at(i, k, j - 1))) continue;
+        pos.push(cx + (i - nx) * G, cy + j * G, cz + (k - nzz) * G); sh.push(j === 0 ? .15 : Math.min(1, .3 + j / ny * .8)); ph.push(rr() * 6.283); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('sh', new THREE.Float32BufferAttribute(sh, 1)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1));
+    SV.cu = { uCam: { value: new THREE.Vector3() }, uDrift: { value: SV.drift }, uLit: { value: new THREE.Color(1, 1, 1) }, uDark: { value: new THREE.Color(.6, .65, .75) }, uA: { value: .92 }, uTime: { value: 0 }, uPx: { value: 1 } };
+    SV.clouds = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: SV.cu, transparent: true, depthWrite: true, fog: false,
+      vertexShader: `attribute float sh;attribute float ph;uniform vec3 uCam;uniform vec2 uDrift;uniform float uTime,uPx;varying float vS,vF;
+void main(){vec3 p=position;p.xz=mod(p.xz+uDrift-uCam.xz+${T / 2}.0,${T}.0)-${T / 2}.0+uCam.xz;p.y+=sin(uTime*.25+ph)*.35;
+vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;float d=length(p.xz-uCam.xz);vF=smoothstep(${(T * .5).toFixed(1)},${(T * .28).toFixed(1)},d);vS=sh;
+gl_PointSize=clamp(${(G * 1.55).toFixed(2)}*uPx*${MOBILE ? 420 : 520}.0/max(1.0,-mv.z),1.0,${PCQ ? 64 : 40}.0);}`,
+      fragmentShader: `uniform vec3 uLit,uDark;uniform float uA;varying float vS,vF;
+void main(){vec2 q=gl_PointCoord;float e=max(abs(q.x-.5),abs(q.y-.5));if(e>.5)discard;float top=1.0-q.y;float b=smoothstep(.5,.36,e);
+vec3 c=mix(uDark,uLit,clamp(vS*.8+top*.3,0.0,1.0));gl_FragColor=vec4(c,uA*vF*(.55+.45*b));if(gl_FragColor.a<.04)discard;}` }));
+    SV.clouds.frustumCulled = false; SV.clouds.renderOrder = -8; scene.add(SV.clouds);
+    // stars: square twinkling points, some coloured, with a denser band across the sky
+    const NS = PCQ ? 4200 : MOBILE ? 1400 : 2600, sp = [], sc = [], sph = [], rs = mulberry32(9), bandN = [Math.SQRT1_2, .35, Math.SQRT1_2];
+    for (let i = 0; i < NS; i++) { let x, y, z; const band = i % 3 === 0;
+      for (let k = 0; k < 8; k++) { const u = rs() * 2 - 1, th = rs() * 6.283, q = Math.sqrt(1 - u * u); x = Math.cos(th) * q; y = Math.abs(u) * .98 + .02; z = Math.sin(th) * q; if (!band || Math.abs(x * bandN[0] + y * bandN[1] + z * bandN[2]) < .09) break; }
+      sp.push(x * 450, y * 450, z * 450); const t = rs(), b = Math.pow(rs(), 3); sc.push(t < .12 ? 1 : t < .2 ? .75 : .85, t < .12 ? .8 : t < .2 ? .85 : .9, t < .12 ? .6 : 1, .4 + b * 1.6); sph.push(rs() * 6.283); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('col', new THREE.Float32BufferAttribute(sc, 4)); sg.setAttribute('ph', new THREE.Float32BufferAttribute(sph, 1));
+    SV.su = { uTime: { value: 0 }, uA: { value: 0 }, uPx: { value: 1 } };
+    SV.stars = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: SV.su, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec4 col;attribute float ph;uniform float uTime,uPx;varying vec3 vC;varying float vT;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;
+float tw=.65+.35*sin(uTime*(1.3+fract(ph*7.0)*2.5)+ph);vC=col.rgb;vT=tw*col.a;gl_PointSize=uPx*(1.2+col.a*${PCQ ? 1.9 : 1.5});}`,
+      fragmentShader: `uniform float uA;varying vec3 vC;varying float vT;void main(){vec2 q=abs(gl_PointCoord-.5);float e=max(q.x,q.y);float x=min(q.x,q.y);float g=smoothstep(.5,.15,e)+smoothstep(.12,0.0,x)*.35;gl_FragColor=vec4(vC*vT*g*uA,1.0);}` }));
+    SV.stars.frustumCulled = false; SV.stars.renderOrder = -9; scene.add(SV.stars);
+    // aurora: curtains of mini-voxel points along wavy lines in the north, rippling and shimmering
+    const NA = PCQ ? 16000 : MOBILE ? 2600 : 7000, ap = [], ra = mulberry32(31), G2 = PCQ ? 1.6 : MOBILE ? 3 : 2.2;
+    for (let r = 0; r < 3; r++) { const z0 = -260 - r * 55, x0 = (ra() - .5) * 120, len = 420 + ra() * 160, hgt = 70 + ra() * 40, f1 = .008 + ra() * .006, f2 = .021 + ra() * .01, A = 30 + ra() * 30;
+      const cols = Math.floor(len / G2), rows = Math.floor(hgt / G2); const take = NA / 3 / (cols * rows);
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { if (ra() > take) continue; const u = i * G2 - len / 2; ap.push(x0 + u, 135 + j * G2 + r * 12, z0 + Math.sin(u * f1 + r) * A + Math.sin(u * f2) * A * .35, j / rows, i * G2 / len, r); } }
+    const ag = new THREE.BufferGeometry(); const P = [], U = []; for (let i = 0; i < ap.length; i += 6) { P.push(ap[i], ap[i + 1], ap[i + 2]); U.push(ap[i + 3], ap[i + 4], ap[i + 5]); }
+    ag.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ag.setAttribute('uv3', new THREE.Float32BufferAttribute(U, 3));
+    SV.au = { uTime: { value: 0 }, uA: { value: 0 }, uPx: { value: 1 } };
+    SV.aurora = new THREE.Points(ag, new THREE.ShaderMaterial({ uniforms: SV.au, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec3 uv3;uniform float uTime,uPx;varying vec3 vC;void main(){vec3 p=position;float t=uTime;float h=uv3.x,u=uv3.y;
+p.z+=sin(u*9.0+t*.35+uv3.z*2.0)*14.0+sin(u*23.0-t*.6)*4.0*h;p.x+=sin(h*3.0+t*.5+u*5.0)*3.0*h;
+float wave=.5+.5*sin(u*40.0-t*1.4+uv3.z*3.0);float rays=.55+.45*sin(u*170.0+t*.8+sin(u*30.0+t)*2.0);float fall=smoothstep(0.0,.12,h)*pow(1.0-h,1.6);
+vec3 g=vec3(.25,1.0,.55),pk=vec3(.85,.35,1.0),cy=vec3(.2,.75,1.0);vec3 c=mix(g,cy,smoothstep(.15,.5,h)*.5);c=mix(c,pk,smoothstep(.32,.8,h));
+vC=c*fall*(.35+.65*wave)*rays;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(uPx*${(G2 * 1.25).toFixed(2)}*${MOBILE ? 420 : 520}.0/max(1.0,-mv.z),1.0,24.0);}`,
+      fragmentShader: `uniform float uA;varying vec3 vC;void main(){vec2 q=abs(gl_PointCoord-.5);if(max(q.x,q.y)>.5)discard;gl_FragColor=vec4(vC*uA*${PCQ ? .75 : .9},1.0);}` }));
+    SV.aurora.frustumCulled = false; SV.aurora.renderOrder = -9; scene.add(SV.aurora);
+    SV.ok = true;
+  } catch (e) { SV.ok = false; }
+  return SV.ok;
+}
+function skyVox(cp, day, dusk, hor, rainAmt, moonLit) {
+  if (!SV.ok) return; const now = performance.now() / 1000, dt = Math.min(.1, now - (SV.last || now)); SV.last = now; SV.t = now;
+  const wd = UNI.uWindDir.value, ws = 2.2 + UNI.uWind.value * 6; SV.drift.x += wd.x * ws * dt; SV.drift.y += wd.y * ws * dt;
+  const px = renderer.getPixelRatio(); SV.cu.uPx.value = SV.su.uPx.value = SV.au.uPx.value = px;
+  SV.cu.uCam.value.copy(cp); SV.cu.uTime.value = now; SV.su.uTime.value = now; SV.au.uTime.value = now;
+  const night = 1 - day, lit = SV.cu.uLit.value, dk = SV.cu.uDark.value;
+  lit.setRGB(1, 1, 1).lerp(hor, .25 + .35 * night).lerp(tmpC.setRGB(1, .62, .4), Math.min(1, dusk * 1.1)).multiplyScalar(.2 + .8 * Math.max(day, dusk * .9) + .12 * moonLit * night);
+  dk.copy(lit).multiplyScalar(.58 + .12 * day).lerp(tmpC.setRGB(.55, .4, .6), dusk * .35);
+  if (rainAmt > 0) { lit.lerp(tmpC.setRGB(.42, .45, .5), rainAmt * .7); dk.lerp(tmpC.setRGB(.24, .26, .3), rainAmt * .75); }
+  SV.cu.uA.value = .88 + rainAmt * .1;
+  SV.stars.position.copy(cp); SV.su.uA.value = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
+  SV.aurora.position.copy(cp); const nightIdx = Math.floor((game.day || 0)), str = .55 + .45 * hash3(nightIdx, 3, 7, 41) + (SZN.cold > .5 ? .2 : 0);
+  SV.au.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt) * Math.min(1.15, str); SV.aurora.visible = SV.au.uA.value > .01;
+}
