@@ -10,20 +10,20 @@ const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#d0773a', 
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
-  uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
+  uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
-const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;';
+const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;';
 const SWAY = `vec3 sway(vec3 p,float fi,float t,float v){vec3 o=vec3(0.0);if(uSwayOn<.5)return o;
 if(fi>5.5&&fi<6.5){if(abs(t-uTorchT)<.5||abs(t-uFireT)<.5)return o;float h=clamp(v,0.0,1.0);h*=h;float ph=p.x*.37+p.z*.29;
 if(abs(t-uSeaT)<.5){o.xz=vec2(sin(uTime*.9+ph)*.7+sin(uTime*1.7+ph*1.9)*.3,cos(uTime*.8+ph*1.3)*.6)*.16*h;return o;}
 float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float rw=sin(dot(p.xz,uWindDir)*.32-uTime*(1.1+uWind*2.6))*.5+.5;float w=uWind*(.45+.35*g+.55*rw*rw);float s=sin(uTime*(1.6+uWind)+ph)*.6+sin(uTime*(2.9+uWind*2.0)+ph*1.7)*.3;
-o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;o.y=-length(o.xz)*.3;return o;}
+o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;vec3 dp=p-uPlayer;float pd=length(dp.xz);if(pd<1.5&&dp.y>-.6&&dp.y<1.8){float pf=(1.5-pd)/1.5;o.xz+=dp.xz/max(pd,.05)*pf*.5*h;o.y-=pf*.22*h;}o.y-=length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
 const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[8];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;varying vec3 vNb;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
@@ -33,31 +33,34 @@ float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant
 vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
 vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=ltc*bl*1.12*ao;
-vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
+vNb=n*(1.0-plant);vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
 vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)*smoothstep(-.05,.2,uSunDir.y);
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
+// PC only: per-pixel relief from the texture's own light and dark, lit by the sun's direction
+const BUMPGL = `if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95){float h0=dot(c.rgb,vec3(.3,.59,.11));float hu=dot(texture2D(map,(o+fract(fu+vec2(.03125,0.0)))/16.0).rgb,vec3(.3,.59,.11));float hv=dot(texture2D(map,(o+fract(fu+vec2(0.0,.03125)))/16.0).rgb,vec3(.3,.59,.11));vec3 bT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 bB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);vec3 bn=normalize(vNb-(bT*(hu-h0)+bB*(hv-h0))*2.6*(1.0-k));bmp=clamp(1.0+dot(bn-vNb,uSunDir)*2.2,.55,1.5);}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uOreT[13];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[7];uniform vec3 uOreC[7];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;varying vec3 vNb;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
 float s=mix(mix(sTap(c,p.z),sTap(c+vec2(px,0),p.z),f.x),mix(sTap(c+vec2(0,px),p.z),sTap(c+vec2(px,px),p.z),f.x),f.y);
 vec2 e=min(p.xy,1.0-p.xy);float edge=smoothstep(0.0,.06,min(e.x,e.y));return mix(1.0,s,edge*uShadowOn);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
-void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;
+void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;
 if(uWater>.5){c=texture2D(map,vUv);}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
 if(c.a<.5)discard;
+${PCQ ? BUMPGL : ''}
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
 if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
-vec3 L=max(vAmb+vSun*sh,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;float a=1.0;
+vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;float a=1.0;
 if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vWp.x*1.7+uTime*1.3)*.05+sin(vWp.z*2.3-uTime*.9)*.04,1.0,cos(vWp.z*1.9+uTime*1.1)*.05+cos(vWp.x*2.6+uTime*.7)*.04));
 float fr=.04+.96*pow(1.0-max(dot(-vd,n),0.0),5.0);vec3 refl=mix(uFog,uSkyTop,clamp(reflect(vd,n).y*2.0,0.0,1.0))*(.35+.65*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 float sp=pow(max(dot(reflect(vd,n),uSunDir),0.0),90.0)*sh*step(.001,vSun.r+vSun.g);
@@ -94,7 +97,7 @@ function initRenderer() {
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
   shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
-  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
+  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT, uPlayer: UNI.uPlayer }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
   matShM = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 0 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
   UNI.uShadowMap.value = shadowRT.texture;
   hemi = new THREE.AmbientLight(0xffffff, .62); dirL = new THREE.DirectionalLight(0xffffff, .55); dirL.position.set(.4, 1, .3); scene.add(hemi, dirL);

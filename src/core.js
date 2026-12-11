@@ -545,6 +545,21 @@ function buildArt() {
   drawTile('brick', (x, y, r) => { const b = brickAt(x, y, 8, 16); if (b.lx === 0 || b.ly === 0) return jit(hexRGB('#c8c0b2'), r, .06); let c = sh(jit(hexRGB('#a24a32'), r, .12), .88 + hash3(b.id, 2, 2, 3) * .24); if (b.ly === 1) c = sh(c, 1.12); if (b.ly === 7) c = sh(c, .8); return c; }, true);
   drawTile('sand', (x, y, r) => { let c = jit(SAND, r, .08); const rp = Math.sin(x * .38 + N2(x, y, 6) * 3 + y * .9); if (rp > .82) c = sh(c, .9); if (r() < .03) c = sh(c, 1.12); return c; }, true);
   drawTile('gravel', (x, y, r) => { const v = voronoi(31, 16, x / 2, y / 2); let c = jit(hexRGB(['#8a857f', '#6b6763', '#a39d94', '#7a6f66'][v.id % 4]), r, .14); if (v.d < .6) c = hexRGB('#45413d'); else if (v.d > 2) c = sh(c, 1.08); return c; }, true);
+  // ---- realistic natural blocks: each tile lit from the upper left so relief reads the same way on every block ----
+  const lit = (c, v) => sh(c, 1 + v); // v > 0 catches light, v < 0 falls in shadow
+  const rockReal = (base, seed, vein) => (x, y, r) => { let c = jit(hexRGB(base), r, .07); const lay = N2(x * .35 + seed, y * 1.4, 5), m = N2(x * 1.1, y * 1.1 + seed, 2.2);
+    c = lit(c, lay * .12 + m * .09); const sl = N2(x * .6 + 1, y * .6 + seed + 1, 3) - N2(x * .6, y * .6 + seed, 3); c = lit(c, -sl * .35); if (Math.abs(N2(x * .9 + seed * 3, y * .9, 3.5)) < .03 * vein) c = sh(c, .62);
+    if (r() < .03) c = sh(c, r() < .5 ? 1.12 : .85); return c; };
+  drawTile('stone', rockReal('#85827c', 7, 1), true);
+  drawTile('sand', (x, y, r) => { let c = jit(SAND, r, .1); const rp = Math.sin(x * .42 + y * .95 + N2(x, y, 5) * 2.4); c = lit(c, rp * .07 + N2(x * 3, y * 3, 1) * .06); if (r() < .04) c = jit(hexRGB(r() < .5 ? '#f2e4b4' : '#a8946a'), r, .1); return c; }, true);
+  drawTile('sandstone', (x, y, r) => { const band = Math.floor((y + N2(x, 0, 6) * 2.5) / 6), ly = (y + N2(x, 0, 6) * 2.5) - band * 6; let c = jit(hexRGB(['#d6bd7e', '#cdb171', '#dcc58a'][((band % 3) + 3) % 3]), r, .07);
+    c = lit(c, N2(x * 2, y * 2, 1.5) * .06); if (ly < .8) c = sh(c, 1.12); else if (ly > 5.2) c = sh(c, .78); return c; }, true);
+  drawTile('clay', (x, y, r) => { let c = jit(hexRGB('#9ba6b2'), r, .05); c = lit(c, N2(x * .6, y * .6, 4) * .1 + N2(x * 2, y * 2, 1.3) * .04); if (N2(x * 1.5 + 9, y * 1.5, 3) > .6) c = sh(c, .86); return c; }, true);
+  drawTile('snow', (x, y, r) => { let c = jit(hexRGB('#eef3f8'), r, .03); c = lit(c, N2(x * .5, y * .5, 5) * .04); if (N2(x * .5, y * .5, 5) < -.45) c = [c[0] * .96, c[1] * .98, c[2]]; if (r() < .012) c = [255, 255, 255]; return c; }, true);
+  drawTile('log_side', (x, y, r) => { const fx = x + N2(x * .1, y * .09, 3) * 3, fur = Math.abs(Math.sin(fx * .62)); let c = jit(BARK, r, .1); c = lit(c, (fur - .6) * .5 + N2(x, y * .3, 2) * .08); if (fur < .18) c = sh(c, .55);
+    if (hash3(x >> 1, y >> 2, 3, 9) < .04) c = jit(hexRGB('#5c6b34'), r, .2); return c; }, true);
+  drawTile('log_top', (x, y, r) => { const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy) + N2(x, y, 4) * .8; if (d > 14.5) return lit(jit(BARK, r, .12), -.15); if (d > 13.3) return jit(hexRGB('#8a6a43'), r, .08);
+    let c = jit(hexRGB('#c49a62'), r, .05); const ring = Math.sin(d * 1.25); c = sh(c, .92 + ring * .1 - d * .006); if (ring > .8) c = sh(c, .74); if (Math.abs(Math.atan2(dy, dx) - .7) < .05 && d > 4) c = sh(c, .62); return c; }, true);
   for (let s = 0; s < 4; s++) drawTile('crack' + s, (x, y) => crackAt(200 + s, x, y, 2 + s * 3) ? [20, 15, 10, 220] : [0, 0, 0, 0]);
 }
 

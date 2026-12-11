@@ -480,7 +480,7 @@ function frame(now) {
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), lt = s => { const d = s && ITEMS[s.id]; return d && d.block !== undefined ? BLOCKS[d.block].light : 0; }, hl = Math.max(it && it.block !== undefined ? BLOCKS[it.block].light : 0, lt(P.off)); UNI.uMin.value = P.fx.night ? .45 : .03;
-  UNI.uHeld.value = hl && !P.spectator ? hl / 15 : 0; UNI.uHeldPos.value.copy(camPos);
+  UNI.uHeld.value = hl && !P.spectator ? hl / 15 : 0; UNI.uHeldPos.value.copy(camPos); UNI.uPlayer.value.set(P.pos.x, P.dead || P.spectator ? -999 : P.pos.y, P.pos.z);
   $('water').classList.toggle('hide', !inWater);
   const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
