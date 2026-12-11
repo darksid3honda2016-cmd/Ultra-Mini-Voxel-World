@@ -5780,8 +5780,8 @@ function initRenderer() {
   const glowTex = (s, fn, post) => spriteTex((x) => { const im = x.createImageData(s, s); for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const r = Math.hypot(i + .5 - s / 2, j + .5 - s / 2) / (s / 2), c = fn(r), o = (j * s + i) * 4; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = Math.round(Math.max(0, Math.min(1, c[3])) * 255); } x.putImageData(im, 0, 0); if (post) post(x, s); }, s);
   const mixc = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
   sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(128, r => r < .28 ? mixc([255, 251, 232, 1], [255, 233, 160, 1], r / .28) : r < .36 ? mixc([255, 233, 160, 1], [255, 205, 120, .5], (r - .28) / .08) : r < 1 ? [255, 190, 100, .5 * Math.pow(1 - (r - .36) / .64, 2)] : [255, 190, 100, 0]), depthWrite: false, fog: false }));
-  moonS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(128, r => r < .4 ? [230, 235, 245, 1] : r < 1 ? [205, 215, 255, .25 * Math.pow(1 - (r - .4) / .6, 2)] : [205, 215, 255, 0], (x, s) => { x.fillStyle = '#c5ccd9'; for (const [a, b, r] of [[-.05, -.06, .05], [.07, .03, .04], [-.02, .08, .03]]) { x.beginPath(); x.arc(s / 2 + a * s, s / 2 + b * s, r * s, 0, 7); x.fill(); } }), depthWrite: false, fog: false }));
-  sunS.scale.setScalar(90); moonS.scale.setScalar(70); sunS.renderOrder = moonS.renderOrder = -9; scene.add(sunS, moonS);
+  moonS = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTexInit(), depthWrite: false, fog: false, transparent: true }));
+  sunS.scale.setScalar(90); moonS.scale.setScalar(76); sunS.renderOrder = moonS.renderOrder = -9; scene.add(sunS, moonS);
   const sg = new THREE.BufferGeometry(), sp = []; const rr = mulberry32(5); for (let i = 0; i < 700; i++) { const u = rr() * 2 - 1, th = rr() * 6.283, y = Math.abs(u), q = Math.sqrt(1 - y * y); sp.push(Math.cos(th) * q * 450, y * 450, Math.sin(th) * q * 450); }
   sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false })); stars.renderOrder = -9; scene.add(stars);
@@ -5826,6 +5826,40 @@ function onResize() { const w = innerWidth, h = innerHeight; renderer.setSize(w,
 const C = (h) => new THREE.Color(h);
 const SKY = { dayTop: C('#4f93d8'), dayHor: C('#bcdcef'), duskHor: C('#f08a4a'), duskTop: C('#4a5a90'), nightTop: C('#05070f'), nightHor: C('#141a30'), rainTop: C('#5b6670'), rainHor: C('#8a949c') };
 const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
+// Moon: a lit sphere drawn on a canvas, with dark seas, craters with bright rims, a soft halo and
+// phases on an 8 day cycle. The surface is worked out once; the lighting is redrawn when the phase moves.
+const MOON = { S: 192, R: .36, alb: null, cv: null, tex: null, step: -1, lit: 1 };
+function moonTexInit() {
+  const S = MOON.S, nz = makeNoise(31), rr = mulberry32(77), a = new Float32Array(S * S), R = MOON.R * S;
+  const cr = []; for (let k = 0; k < 55; k++) { const q = Math.sqrt(rr()) * .95, t = rr() * 6.283; cr.push([Math.cos(t) * q, Math.sin(t) * q, .02 + Math.pow(rr(), 3) * .16]); }
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const x = (i + .5 - S / 2) / R, y = (j + .5 - S / 2) / R; if (x * x + y * y > 1.1) continue;
+    const m = nz.fbm2(x * 1.3 + 3, y * 1.3 - 2, 3); let v = .8 - sstep(.0, .35, m) * .3 + nz.fbm2(x * 9, y * 9, 2) * .07;
+    for (const [cx, cy, cr0] of cr) { const d = Math.hypot(x - cx, y - cy) / cr0; if (d < 1.25) v += d < .8 ? -.07 * (1 - d / .8) : .09 * (1 - Math.abs(d - 1) / .25); }
+    a[j * S + i] = clamp(v, .25, 1.05);
+  }
+  MOON.alb = a; MOON.cv = document.createElement('canvas'); MOON.cv.width = MOON.cv.height = S; MOON.tex = new THREE.CanvasTexture(MOON.cv);
+  moonDraw(.5); return MOON.tex;
+}
+function moonDraw(ph) {
+  // ph 0 = new, .5 = full; light comes from the side for a crescent and from the front when full
+  const S = MOON.S, R = MOON.R * S, x2 = MOON.cv.getContext('2d'), im = x2.createImageData(S, S), an = ph * 6.283, Lx = Math.sin(an), Lz = -Math.cos(an), lit = (1 - Math.cos(an)) / 2;
+  MOON.lit = lit;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const dx = (i + .5 - S / 2) / R, dy = (j + .5 - S / 2) / R, r = Math.hypot(dx, dy), o = (j * S + i) * 4;
+    if (r < 1) {
+      const nzv = Math.sqrt(1 - r * r), d = dx * Lx + nzv * Lz, sh = sstep(-.05, .07, d) * (.8 + .2 * Math.sqrt(Math.max(0, d))) * (.88 + .12 * nzv), al = MOON.alb[j * S + i];
+      const e = .055; im.data[o] = 255 * clamp(al * (sh * .93 + e * .6), 0, 1); im.data[o + 1] = 255 * clamp(al * (sh * .92 + e * .7), 0, 1); im.data[o + 2] = 255 * clamp(al * (sh * .86 + e), 0, 1);
+      im.data[o + 3] = 255 * clamp((1 - r) * R / 1.2, 0, 1);
+    } else { const h = .3 * lit * Math.pow(clamp(1 - (r - 1) / (S / 2 / R - 1), 0, 1), 2.2); im.data[o] = 200; im.data[o + 1] = 212; im.data[o + 2] = 255; im.data[o + 3] = 255 * h; }
+  }
+  x2.putImageData(im, 0, 0); MOON.tex.needsUpdate = true;
+}
+function moonPhaseTick() {
+  if (!MOON.tex || typeof game === 'undefined') return;
+  const ph = ((((game.day || 1) - 1 + (game.time || 0)) / 8) % 1 + 1) % 1, st = Math.floor(ph * 48);
+  if (st !== MOON.step) { MOON.step = st; moonDraw((st + .5) / 48); }
+}
 function updateSky(t, rainAmt, under, inWater, R) {
   const ang = t * Math.PI * 2, sunY = Math.sin(ang), day = sstep(-.14, .22, sunY), dusk = Math.pow(1 - Math.min(1, Math.abs(sunY) / .35), 2) * (Math.cos(ang) > -2 ? 1 : 0);
   const top = tmpC.copy(SKY.nightTop).lerp(SKY.dayTop, day).lerp(SKY.duskTop, dusk * .45);
@@ -5843,7 +5877,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   // light from the sun by day and the moon by night, fading through the horizon
   const moon = sunY < 0, ld = UNI.uSunDir.value.copy(sd); if (moon) ld.negate();
   const el = ld.y, up = sstep(.02, .2, el), sc = UNI.uSunCol.value;
-  if (moon) sc.setRGB(.42, .52, .85).multiplyScalar(.34 * up); else sc.setRGB(.92, .86, .74).lerp(tmpC.setRGB(1, .58, .32), Math.min(1, dusk * 1.2)).multiplyScalar(up * (1 - dusk * .2));
+  if (moon) sc.setRGB(.42, .52, .85).multiplyScalar(.34 * up * (.35 + .65 * MOON.lit)); else sc.setRGB(.92, .86, .74).lerp(tmpC.setRGB(1, .58, .32), Math.min(1, dusk * 1.2)).multiplyScalar(up * (1 - dusk * .2));
   sc.multiplyScalar(1 - rainAmt * .85); if (under > 0) sc.multiplyScalar(1 - under);
   UNI.uShadowOn.value = up * (1 - rainAmt * .8) * (moon ? .7 : 1);
   UNI.uShadowBias.value = .00035 + .0012 * (1 - el);
@@ -5851,7 +5885,9 @@ function updateSky(t, rainAmt, under, inWater, R) {
   hemi.color.copy(sl); dirL.color.copy(sc); dirL.position.copy(ld);
   sky.position.copy(cp); stars.position.copy(cp); clouds.position.set(cp.x, 96, cp.z);
   sunS.position.copy(cp).addScaledVector(sd, 400); moonS.position.copy(cp).addScaledVector(sd, -400);
-  sunS.visible = sunY > -.2; moonS.visible = sunY < .2; sunS.material.opacity = 1 - rainAmt * .8; moonS.material.opacity = 1 - rainAmt;
+  // the sun is gone before the moon shows: the moon fades in only once the sun is well below the horizon
+  const sunA = clamp((sunY + .1) / .08, 0, 1), moonA = clamp((-sunY - .1) / .12, 0, 1); moonPhaseTick();
+  sunS.visible = sunA > 0; moonS.visible = moonA > 0; sunS.material.opacity = sunA * (1 - rainAmt * .8); moonS.material.opacity = moonA * (1 - rainAmt);
   stars.material.opacity = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
   clouds.material.color.copy(hor).lerp(tmpC.setRGB(1, 1, 1), .55 * day); clouds.material.opacity = .55 + rainAmt * .4;
   clouds.material.map.offset.x = (performance.now() / 1000) * .0016 - cp.x / 1400 * 4; clouds.material.map.offset.y = cp.z / 1400 * 4;
