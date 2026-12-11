@@ -6,6 +6,9 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
+// grass density: Off, Low, Medium, High, Ultra (blade tufts per grass block)
+const GRASS_N = [0, 1, 3, 5, 8], grassLvl = () => { const v = settings.grass; return v >= 0 && v <= 4 ? v : MOBILE ? 1 : PCQ ? 3 : 2; };
+function setGrass(v) { settings.grass = +v; saveSettings(); for (const id of ['tGrass', 'sGrass']) if ($(id)) $(id).value = settings.grass; if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }
 const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
@@ -384,7 +387,8 @@ function setupMenus() {
   $('bCont').onclick = () => { audioInit(); const lw = latestWorld(); if (lw) loadWorld(lw.id); };
   $('bWorlds').onclick = () => { renderWorldList(); showMenu('worlds'); };
   $('bWorldsBack').onclick = () => showMenu('title');
-  $('bSet').onclick = () => { $('tDay').value = settings.dayLen; $('tSeason').value = settings.seasonLen; $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
+  $('bSet').onclick = () => { $('tDay').value = settings.dayLen; $('tSeason').value = settings.seasonLen; $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; $('tGrass').value = grassLvl(); showMenu('settings'); };
+  $('tGrass').onchange = () => setGrass($('tGrass').value); $('sGrass').onchange = () => setGrass($('sGrass').value);
   $('bSetBack').onclick = () => showMenu('title');
   $('tVol').oninput = () => { settings.vol = +$('tVol').value; AU.vol = settings.vol; $('sVol').value = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   $('tSens').oninput = () => { settings.sens = +$('tSens').value; saveSettings(); };
@@ -414,7 +418,7 @@ function setupMenus() {
     if (!p) return; audioInit(); loadWorld(p.dataset.play);
   });
   $('bResume').onclick = resume; $('bSave').onclick = () => saveGame(false); $('bQuit').onclick = () => toTitle(true);
-  $('sVol').value = settings.vol; AU.vol = settings.vol;
+  $('sVol').value = settings.vol; AU.vol = settings.vol; $('sGrass').value = grassLvl();
   $('sMus').value = settings.mus; AU.musVol = settings.mus;
   $('sMus').oninput = () => { settings.mus = +$('sMus').value; AU.musVol = settings.mus; if (AU.mus) AU.mus.gain.value = settings.mus; saveSettings(); };
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };

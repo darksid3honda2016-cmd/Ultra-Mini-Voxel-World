@@ -604,6 +604,13 @@ function meshChunk(w, c, lod = 0) {
   // micro-voxel leaves: each open leaf face becomes a grid of little cubes, some pushed out, some sunk in, a few missing.
   // PC 3x3 per face, desktop 2x2; the phone and far chunks keep the flat face.
   const MVN = lod ? 0 : PCQ ? 3 : MOBILE ? 0 : 2, FI = [[0, 1], [2, 3], [4, 5]];
+  // a darker, solid leaf layer just inside each open leaf face, so gaps in the cut-out leaves show deep shaded foliage
+  // instead of sky (the canopy reads as dense clumps, not paper); full-detail chunks only
+  const LBK = meshChunk.LBK || (meshChunk.LBK = { [B.leaves]: tile('dense_leaves'), [B.jungle_leaves]: tile('dense_leaves'), [B.pine_leaves]: tile('pine_foliage'), [B.autumn_leaves]: tile('autumn_orange'), [B.snow_leaves]: tile('snowy_foliage'), [B.cosmic_leaves]: tile('cosmic_moss') });
+  const leafBack = (x, y, z, id) => { const t = LBK[id]; if (t === undefined) return;
+    for (let f = 0; f < 6; f++) { const D = FACES[f].d, nb = BLOCKS[g(x + D[0], y + D[1], z + D[2])]; if ((nb.opaque && nb.shape === 'cube') || nb.leafy) continue;
+      const NA = D[0] ? 0 : D[1] ? 1 : 2, sg = D[NA], b0 = [0, 0, 0], b1 = [1, 1, 1]; b0[NA] = sg > 0 ? .66 : .33; b1[NA] = sg > 0 ? .67 : .34;
+      face(x, y, z, b0, b1, t, f, light(x + D[0], y + D[1], z + D[2]), .5); } };
   const mLeaf = (x, y, z, b) => { const N = MVN, sz = 1 / N, t = b.faces[0], wx = ox + x, wz = oz + z;
     for (let f = 0; f < 6; f++) { const D = FACES[f].d, nb = BLOCKS[g(x + D[0], y + D[1], z + D[2])]; if ((nb.opaque && nb.shape === 'cube') || nb.leafy) continue;
       const lt = light(x + D[0], y + D[1], z + D[2]), NA = D[0] ? 0 : D[1] ? 1 : 2, A0 = NA === 0 ? 1 : 0, A1 = NA === 2 ? 1 : 2, sg = D[NA];
@@ -631,7 +638,7 @@ function meshChunk(w, c, lod = 0) {
   const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
   for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
-    if (MVN && b.leafy) { mLeaf(x, y, z, b); continue; }
+    if (b.leafy && !lod) { leafBack(x, y, z, id); if (MVN) { mLeaf(x, y, z, b); continue; } }
     if (b.shape === 'cube') {
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = g(nx, ny, nz), nb = BLOCKS[nid];
@@ -746,7 +753,7 @@ function meshChunk(w, c, lod = 0) {
   }
   // Living turf (near chunks only): wind-blown grass tufts on open grass.
   if (!lod) {
-    const tufts = PCQ ? 5 : MOBILE ? 1 : 3, TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
+    const tufts = GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
     const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
@@ -788,7 +795,7 @@ function meshChunk(w, c, lod = 0) {
           for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
             quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } }
         // turf hangs over open sides: a drooping fringe of blades whose tips sway
-        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
+        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!tufts || g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
           const ex = wx + .5 + sx * .53, ez = wz + .5 + sz * .53, bx = sx * .07, bz = sz * .07, px = sz * .5, pz = sx * .5, top = y + 1.04, bot = y + 1 - (PCQ ? .5 : .38);
           const pos = [[ex - px, top, ez - pz], [ex + px, top, ez + pz], [ex + px + bx, bot, ez + pz + bz], [ex - px + bx, bot, ez - pz + bz]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           quad(pos, uv, ls, false, false, TR, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, TR, 6); } }

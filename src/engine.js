@@ -9,7 +9,7 @@ const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ?
 const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#e08a3a', '#ff9a4a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#5ee87c', '#3cff6a'], ['amethyst_ore', '#b07cff', '#c58aff'], ['gold_ore', '#ffd04a', '#ffc832'], ['silver_ore', '#e6eef6', '#dff2ff'], ['stardust_ore', '#a070ff', '#c08aff'], ['voidheart_ore', '#6ad8ff', '#5ae8ff'], ['voidsteel_ore', '#8a5cf0', '#b46cff'], ['magma', '#ffa53a', '#ff6a1a']];
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 const OREN = ORE_GLOW.length + CRYS.length + GEMS.length;
-const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
+const UNI = { uEdge: { value: 200 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
@@ -40,7 +40,7 @@ vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 // PC only: per-pixel relief from the texture's own light and dark, lit by the sun's direction
 const BUMPGL = `if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95){float h0=dot(c.rgb,vec3(.3,.59,.11));float hu=dot(texture2D(map,(o+fract(fu+vec2(.03125,0.0)))/16.0).rgb,vec3(.3,.59,.11));float hv=dot(texture2D(map,(o+fract(fu+vec2(0.0,.03125)))/16.0).rgb,vec3(.3,.59,.11));vec3 bT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 bB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);vec3 bn=normalize(vNb-(bT*(hu-h0)+bB*(hv-h0))*2.6*(1.0-k));bmp=clamp(1.0+dot(bn-vNb,uSunDir)*2.2,.55,1.5);}`;
 const FS = `#include <packing>
-uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
+uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uOreT[${OREN}];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;varying vec3 vNb;
@@ -85,7 +85,8 @@ col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*s
 if(uWater<.5){float ot=floor(vT+.5);float og=0.0;for(int i=0;i<${OREN};i++){if(abs(ot-uOreT[i])<.5)og=1.0;}if(og>.5){vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;}}
 if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){col=mix(col,lavaCol(vWp,normalize(vNb+vec3(0.0,.001,0.0))),.94);}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
-float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
+float eD=smoothstep(uEdge*.82,uEdge*.98,length(vWp.xz-cameraPosition.xz));if(eD>0.0&&eD>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=uFog;
 gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
 // depth-only material for the shadow pass (terrain keeps its cut-out leaves and plants)
 const SVS = `attribute float aT;varying vec2 vUv;varying float vT;void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
@@ -250,9 +251,8 @@ function updateSky(t, rainAmt, under, inWater, R) {
   sky.material.uniforms.top.value.copy(top); sky.material.uniforms.hor.value.copy(hor);
   const sl = UNI.uSky.value; sl.setRGB(.11, .13, .26).lerp(tmpC.setRGB(.4, .47, .62), day); sl.lerp(tmpC.setRGB(.62, .48, .46), dusk * .4 * day); sl.lerp(tmpC.setRGB(.66, .68, .72), rainAmt * day * .8);
   const fog = UNI.uFog.value; fog.copy(hor);
-  const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uFogNear.value = far * (PCQ ? .6 : .45); UNI.uFogFar.value = far;
-  if (rainAmt > 0) { UNI.uFogNear.value *= 1 - rainAmt * .5; UNI.uFogFar.value *= 1 - rainAmt * .25; }
-  if (under > 0) { fog.lerp(tmpC.setRGB(.03, .03, .035), under); UNI.uFogNear.value = lerp(UNI.uFogNear.value, 8, under); UNI.uFogFar.value = lerp(UNI.uFogFar.value, far * .7, under); }
+  const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uEdge.value = far; UNI.uFogNear.value = 1e5; UNI.uFogFar.value = 2e5; // no distance fog: the world's edge dissolves into the sky instead
+  if (under > 0) fog.lerp(tmpC.setRGB(.03, .03, .035), under);
   if (inWater === 2) { fog.setRGB(.85, .3, .06); UNI.uFogNear.value = .2; UNI.uFogFar.value = 3; } else if (inWater) { fog.setRGB(.08, .22, .38); UNI.uFogNear.value = 1; UNI.uFogFar.value = 22; }
   renderer.setClearColor(fog);
   const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, SZN.tilt).normalize();

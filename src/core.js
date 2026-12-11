@@ -731,15 +731,15 @@ function buildArt() {
       drawTile('packed_snow', (x, y, r) => { let c = jit(H('#e6edf4'), r, .04); if ((y + (hash3(x >> 3, 0, 9, 79) * 4 | 0)) % 8 === 0) c = sh(c, .9); return c; }, true);
       drawTile('moss_block', (x, y, r) => { const n = hash3(x >> 1, y >> 1, 6, 80); return jit(H(n < .3 ? '#3f7a26' : n < .8 ? '#4f8f2e' : '#6aa83a'), r, .14); }, true); }
     { // cosmic well: indigo bark with veins of light, blue and violet leaves, glowing moss and flora, faceted crystal
-      const vein = (x, y) => { const v = Math.abs(Math.sin(x * .55 + Math.sin(y * .23) * 2.4 + N2(x * .2, y * .2, 7) * 3)); return v < .1 ? 1 : v < .2 ? .45 : 0; };
-      drawTile('cosmic_bark', (x, y, r) => { const fx = x + N2(x * .1, y * .09, 9) * 3, fur = Math.abs(Math.sin(fx * .6)); let c = jit(H('#2a2050'), r, .1); c = lit(c, (fur - .6) * .4); const v = vein(x, y); return v ? mix(c, H(v > .5 ? '#7ae8ff' : '#9a6cff'), .55 + v * .4) : c; }, true);
+      const vein = (x, y) => { const v = Math.abs(Math.sin(x * .55 + Math.sin(y * .23) * 2.4 + N2(x * .2, y * .2, 7) * 3)); return v < .06 ? 1 : v < .12 ? .45 : 0; };
+      drawTile('cosmic_bark', (x, y, r) => { const fx = x + N2(x * .1, y * .09, 9) * 3, fur = Math.abs(Math.sin(fx * .6)); let c = jit(mix(H('#4a3024'), H('#3a2848'), N2(x * .07, y * .05, 4) * .5 + .5), r, .1); c = lit(c, (fur - .55) * .55); const v = vein(x, y); return v ? mix(c, H(v > .5 ? '#7ae8ff' : '#9a6cff'), .55 + v * .4) : c; }, true);
       glowTile('cosmic_bark', (x, y) => { const v = vein(x, y); return v ? (v > .5 ? [90, 200, 255] : [110, 60, 200]) : null; }, true);
       const CL = leafHi('#5a6cf0', 81, false);
       drawTile('cosmic_leaves', (x, y, r) => { const c = CL(x, y, r); if (c.length === 4 && c[3] === 0) return c; const k = hash3(x >> 2, y >> 2, 2, 81); return k < .4 ? [c[0] * 1.25, c[1] * .55, c[2] * 1.1] : k < .55 ? [c[0] * .5, c[1] * 1.3, c[2] * 1.15] : c; }, true);
       glowTile('cosmic_leaves', (x, y) => { const c = CL(x, y, () => .5); return c.length === 4 ? null : hash3(x, y, 3, 82) < .07 ? [200, 160, 255] : [c[0] * .1, c[1] * .1, c[2] * .16]; }, true);
       const speck = (x, y) => hash3(x, y, 4, 83) < .05;
-      drawTile('cosmic_moss', (x, y, r) => speck(x, y) ? H(hash3(x, y, 5, 83) < .5 ? '#9af0ff' : '#e0a0ff') : jit(H(hash3(x >> 1, y >> 1, 6, 83) < .5 ? '#2a3a7a' : '#3a2a6a'), r, .14), true);
-      glowTile('cosmic_moss', (x, y) => speck(x, y) ? (hash3(x, y, 5, 83) < .5 ? [120, 220, 255] : [210, 120, 255]) : [16, 12, 40], true);
+      drawTile('cosmic_moss', (x, y, r) => speck(x, y) ? H(hash3(x, y, 5, 83) < .5 ? '#9af0ff' : '#e0a0ff') : jit(H(hash3(x >> 1, y >> 1, 6, 83) < .5 ? '#1e3a44' : '#2c2452'), r, .14), true);
+      glowTile('cosmic_moss', (x, y) => speck(x, y) ? (hash3(x, y, 5, 83) < .5 ? [120, 220, 255] : [210, 120, 255]) : [6, 5, 16], true);
       drawTile('cosmic_moss_side', (x, y, r) => y < 7 + hash3(x, 0, 7, 84) * 5 ? (speck(x, y) ? H('#9af0ff') : jit(H('#2e3276'), r, .14)) : jit(H('#5a4030'), r, .12), true);
       glowTile('cosmic_moss_side', (x, y) => y < 7 + hash3(x, 0, 7, 84) * 5 && speck(x, y) ? [120, 220, 255] : null, true);
       const vine = (x, y) => { for (const [cx, w] of [[9, 1.4], [21, 1.2]]) { const xx = cx + Math.sin(y * .35 + cx) * 2.5; if (Math.abs(x + .5 - xx) < w) return 1; if (Math.abs(x + .5 - xx - 2) < 1.5 && (y + cx) % 7 === 0) return 2; } return 0; };
@@ -753,8 +753,8 @@ function buildArt() {
       glowTile('cosmic_fern', (x, y) => fern(x, y) === 2 ? [40, 90, 200] : null, true);
       for (const [nm, a, b, g] of [['astral_crystal', '#38d8ff', '#e8fcff', [80, 200, 255]], ['void_crystal', '#8a4cff', '#f0e0ff', [150, 80, 255]]]) {
         const facet = (x, y) => { const q = hash3(((x + y * .5) / 7) | 0, (y / 9) | 0, 3, 87); const e = (x + y * .5) % 7 < 1 || y % 9 < 1; return e ? 2 : q < .5 ? 1 : 0; };
-        drawTile(nm, (x, y, r) => { const f = facet(x, y); return f === 2 ? H(b) : jit(sh(H(a), f ? 1.15 : .8), r, .06); }, true);
-        glowTile(nm, (x, y) => { const f = facet(x, y); return f === 2 ? [255, 255, 255] : g.map(v => v * (f ? .9 : .55)); }, true); } }
+        drawTile(nm, (x, y, r) => { const f = facet(x, y); return f === 2 ? H(b) : jit(sh(H(a), f ? 1.1 : .55), r, .06); }, true);
+        glowTile(nm, (x, y) => { const f = facet(x, y); return f === 2 ? [255, 255, 255] : g.map(v => v * (f ? .5 : .18)); }, true); } }
     drawTile('mushroom', (x, y, r) => { for (const [cx, cy, R] of [[11, 17, 6.5], [23, 22, 4.5]]) { const dx = x + .5 - cx, dy = y + .5 - cy;
         if (dy < 0 && dx * dx + dy * dy * 2.2 < R * R) return jit(hash3(x >> 1, y >> 1, 5, 91) < .18 ? H('#f6f0e4') : sh(H('#d0281e'), 1.1 + dy / R * .3), r, .06);
         if (dy >= 0 && Math.abs(dx) < R * .28 && y < 31) return jit(H('#efe4cc'), r, .06); } return [0, 0, 0, 0]; }, true);

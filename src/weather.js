@@ -190,7 +190,7 @@ p.z+=sin(u*9.0+t*.35+uv3.z*2.0)*14.0+sin(u*23.0-t*.6)*4.0*h;p.x+=sin(h*3.0+t*.5+
 float wave=.5+.5*sin(u*40.0-t*1.4+uv3.z*3.0);float rays=.55+.45*sin(u*170.0+t*.8+sin(u*30.0+t)*2.0);float fall=smoothstep(0.0,.12,h)*pow(1.0-h,1.6);
 vec3 g=vec3(.25,1.0,.55),pk=vec3(.85,.35,1.0),cy=vec3(.2,.75,1.0);vec3 c=mix(g,cy,smoothstep(.15,.5,h)*.5);c=mix(c,pk,smoothstep(.32,.8,h));
 vC=c*fall*(.35+.65*wave)*rays;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(uPx*${(G2 * 1.25).toFixed(2)}*${MOBILE ? 420 : 520}.0/max(1.0,-mv.z),1.0,24.0);}`,
-      fragmentShader: `uniform float uA;varying vec3 vC;void main(){vec2 q=abs(gl_PointCoord-.5);if(max(q.x,q.y)>.5)discard;gl_FragColor=vec4(vC*uA*${PCQ ? .75 : .9},1.0);}` }));
+      fragmentShader: `uniform float uA;varying vec3 vC;void main(){vec2 q=abs(gl_PointCoord-.5);if(max(q.x,q.y)>.5)discard;gl_FragColor=vec4(vC*uA*${PCQ ? 1.05 : 1.2},1.0);}` }));
     SV.aurora.frustumCulled = false; SV.aurora.renderOrder = -9; scene.add(SV.aurora);
     SV.ok = true;
   } catch (e) { SV.ok = false; }
@@ -205,8 +205,8 @@ function skyVox(cp, day, dusk, hor, rainAmt, moonLit) {
   lit.setRGB(1, 1, 1).lerp(hor, .25 + .35 * night).lerp(tmpC.setRGB(1, .62, .4), Math.min(1, dusk * 1.1)).multiplyScalar(.2 + .8 * Math.max(day, dusk * .9) + .12 * moonLit * night);
   dk.copy(lit).multiplyScalar(.58 + .12 * day).lerp(tmpC.setRGB(.55, .4, .6), dusk * .35);
   if (rainAmt > 0) { lit.lerp(tmpC.setRGB(.42, .45, .5), rainAmt * .7); dk.lerp(tmpC.setRGB(.24, .26, .3), rainAmt * .75); }
-  SV.cu.uA.value = .88 + rainAmt * .1;
+  SV.cu.uA.value = (.88 + rainAmt * .1) * (.5 + .5 * Math.max(day, rainAmt)); // thinner clouds on clear nights so the stars and aurora show
   SV.stars.position.copy(cp); SV.su.uA.value = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
-  SV.aurora.position.copy(cp); const nightIdx = Math.floor((game.day || 0)), str = .55 + .45 * hash3(nightIdx, 3, 7, 41) + (SZN.cold > .5 ? .2 : 0);
-  SV.au.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt) * Math.min(1.15, str); SV.aurora.visible = SV.au.uA.value > .01;
+  SV.aurora.position.copy(cp); const nightIdx = Math.floor((game.day || 0)), str = .75 + .35 * hash3(nightIdx, 3, 7, 41) + (SZN.cold > .5 ? .2 : 0);
+  SV.au.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt) * Math.min(1.3, str); SV.aurora.visible = SV.au.uA.value > .01;
 }

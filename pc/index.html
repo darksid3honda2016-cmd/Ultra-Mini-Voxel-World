@@ -303,6 +303,7 @@ body.pad #touch{display:none}
       <label class="f" for="tVol">Sound volume</label><input id="tVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
       <label class="f" for="tSens">Look sensitivity</label><input id="tSens" type="range" min="0.3" max="2.5" step="0.05" value="1" style="padding:0">
       <label class="f" for="tDist">View distance</label><select id="tDist"><option value="2">Short</option><option value="3">Medium (phones)</option><option value="4">Far</option><option value="6">Very far (strong PC)</option></select>
+      <label class="f" for="tGrass">Grass density</label><select id="tGrass"><option value="0">Off</option><option value="1">Low (phones)</option><option value="2">Medium</option><option value="3">High</option><option value="4">Ultra (strong PC)</option></select>
       <label class="f" for="tDay">One full day and night lasts</label><select id="tDay"></select>
       <label class="f" for="tSeason">Each season lasts</label><select id="tSeason"></select>
       <p class="note">Spring, summer, fall and winter follow each other. Time keeps going while you're away, up to 8 in-game days. View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
@@ -422,6 +423,7 @@ body.pad #touch{display:none}
       <button class="btn" id="bPHelp">Controls</button>
       <label class="f" for="sVol">Sound volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
       <label class="f" for="sMus">Music volume</label><input id="sMus" type="range" min="0" max="1" step="0.05" value="0.5" style="padding:0">
+      <label class="f" for="sGrass">Grass density</label><select id="sGrass"><option value="0">Off</option><option value="1">Low (phones)</option><option value="2">Medium</option><option value="3">High</option><option value="4">Ultra (strong PC)</option></select>
       <label class="f" for="sDay">One full day and night lasts</label><select id="sDay"></select>
       <label class="f" for="sSeason">Each season lasts</label><select id="sSeason"></select>
       <label class="f" for="sDist">View distance</label><select id="sDist"><option value="2">Short</option><option value="3">Medium</option><option value="4">Far</option><option value="6">Very far</option></select>
@@ -5322,15 +5324,15 @@ function buildArt() {
       drawTile('packed_snow', (x, y, r) => { let c = jit(H('#e6edf4'), r, .04); if ((y + (hash3(x >> 3, 0, 9, 79) * 4 | 0)) % 8 === 0) c = sh(c, .9); return c; }, true);
       drawTile('moss_block', (x, y, r) => { const n = hash3(x >> 1, y >> 1, 6, 80); return jit(H(n < .3 ? '#3f7a26' : n < .8 ? '#4f8f2e' : '#6aa83a'), r, .14); }, true); }
     { // cosmic well: indigo bark with veins of light, blue and violet leaves, glowing moss and flora, faceted crystal
-      const vein = (x, y) => { const v = Math.abs(Math.sin(x * .55 + Math.sin(y * .23) * 2.4 + N2(x * .2, y * .2, 7) * 3)); return v < .1 ? 1 : v < .2 ? .45 : 0; };
-      drawTile('cosmic_bark', (x, y, r) => { const fx = x + N2(x * .1, y * .09, 9) * 3, fur = Math.abs(Math.sin(fx * .6)); let c = jit(H('#2a2050'), r, .1); c = lit(c, (fur - .6) * .4); const v = vein(x, y); return v ? mix(c, H(v > .5 ? '#7ae8ff' : '#9a6cff'), .55 + v * .4) : c; }, true);
+      const vein = (x, y) => { const v = Math.abs(Math.sin(x * .55 + Math.sin(y * .23) * 2.4 + N2(x * .2, y * .2, 7) * 3)); return v < .06 ? 1 : v < .12 ? .45 : 0; };
+      drawTile('cosmic_bark', (x, y, r) => { const fx = x + N2(x * .1, y * .09, 9) * 3, fur = Math.abs(Math.sin(fx * .6)); let c = jit(mix(H('#4a3024'), H('#3a2848'), N2(x * .07, y * .05, 4) * .5 + .5), r, .1); c = lit(c, (fur - .55) * .55); const v = vein(x, y); return v ? mix(c, H(v > .5 ? '#7ae8ff' : '#9a6cff'), .55 + v * .4) : c; }, true);
       glowTile('cosmic_bark', (x, y) => { const v = vein(x, y); return v ? (v > .5 ? [90, 200, 255] : [110, 60, 200]) : null; }, true);
       const CL = leafHi('#5a6cf0', 81, false);
       drawTile('cosmic_leaves', (x, y, r) => { const c = CL(x, y, r); if (c.length === 4 && c[3] === 0) return c; const k = hash3(x >> 2, y >> 2, 2, 81); return k < .4 ? [c[0] * 1.25, c[1] * .55, c[2] * 1.1] : k < .55 ? [c[0] * .5, c[1] * 1.3, c[2] * 1.15] : c; }, true);
       glowTile('cosmic_leaves', (x, y) => { const c = CL(x, y, () => .5); return c.length === 4 ? null : hash3(x, y, 3, 82) < .07 ? [200, 160, 255] : [c[0] * .1, c[1] * .1, c[2] * .16]; }, true);
       const speck = (x, y) => hash3(x, y, 4, 83) < .05;
-      drawTile('cosmic_moss', (x, y, r) => speck(x, y) ? H(hash3(x, y, 5, 83) < .5 ? '#9af0ff' : '#e0a0ff') : jit(H(hash3(x >> 1, y >> 1, 6, 83) < .5 ? '#2a3a7a' : '#3a2a6a'), r, .14), true);
-      glowTile('cosmic_moss', (x, y) => speck(x, y) ? (hash3(x, y, 5, 83) < .5 ? [120, 220, 255] : [210, 120, 255]) : [16, 12, 40], true);
+      drawTile('cosmic_moss', (x, y, r) => speck(x, y) ? H(hash3(x, y, 5, 83) < .5 ? '#9af0ff' : '#e0a0ff') : jit(H(hash3(x >> 1, y >> 1, 6, 83) < .5 ? '#1e3a44' : '#2c2452'), r, .14), true);
+      glowTile('cosmic_moss', (x, y) => speck(x, y) ? (hash3(x, y, 5, 83) < .5 ? [120, 220, 255] : [210, 120, 255]) : [6, 5, 16], true);
       drawTile('cosmic_moss_side', (x, y, r) => y < 7 + hash3(x, 0, 7, 84) * 5 ? (speck(x, y) ? H('#9af0ff') : jit(H('#2e3276'), r, .14)) : jit(H('#5a4030'), r, .12), true);
       glowTile('cosmic_moss_side', (x, y) => y < 7 + hash3(x, 0, 7, 84) * 5 && speck(x, y) ? [120, 220, 255] : null, true);
       const vine = (x, y) => { for (const [cx, w] of [[9, 1.4], [21, 1.2]]) { const xx = cx + Math.sin(y * .35 + cx) * 2.5; if (Math.abs(x + .5 - xx) < w) return 1; if (Math.abs(x + .5 - xx - 2) < 1.5 && (y + cx) % 7 === 0) return 2; } return 0; };
@@ -5344,8 +5346,8 @@ function buildArt() {
       glowTile('cosmic_fern', (x, y) => fern(x, y) === 2 ? [40, 90, 200] : null, true);
       for (const [nm, a, b, g] of [['astral_crystal', '#38d8ff', '#e8fcff', [80, 200, 255]], ['void_crystal', '#8a4cff', '#f0e0ff', [150, 80, 255]]]) {
         const facet = (x, y) => { const q = hash3(((x + y * .5) / 7) | 0, (y / 9) | 0, 3, 87); const e = (x + y * .5) % 7 < 1 || y % 9 < 1; return e ? 2 : q < .5 ? 1 : 0; };
-        drawTile(nm, (x, y, r) => { const f = facet(x, y); return f === 2 ? H(b) : jit(sh(H(a), f ? 1.15 : .8), r, .06); }, true);
-        glowTile(nm, (x, y) => { const f = facet(x, y); return f === 2 ? [255, 255, 255] : g.map(v => v * (f ? .9 : .55)); }, true); } }
+        drawTile(nm, (x, y, r) => { const f = facet(x, y); return f === 2 ? H(b) : jit(sh(H(a), f ? 1.1 : .55), r, .06); }, true);
+        glowTile(nm, (x, y) => { const f = facet(x, y); return f === 2 ? [255, 255, 255] : g.map(v => v * (f ? .5 : .18)); }, true); } }
     drawTile('mushroom', (x, y, r) => { for (const [cx, cy, R] of [[11, 17, 6.5], [23, 22, 4.5]]) { const dx = x + .5 - cx, dy = y + .5 - cy;
         if (dy < 0 && dx * dx + dy * dy * 2.2 < R * R) return jit(hash3(x >> 1, y >> 1, 5, 91) < .18 ? H('#f6f0e4') : sh(H('#d0281e'), 1.1 + dy / R * .3), r, .06);
         if (dy >= 0 && Math.abs(dx) < R * .28 && y < 31) return jit(H('#efe4cc'), r, .06); } return [0, 0, 0, 0]; }, true);
@@ -6139,6 +6141,13 @@ function meshChunk(w, c, lod = 0) {
   // micro-voxel leaves: each open leaf face becomes a grid of little cubes, some pushed out, some sunk in, a few missing.
   // PC 3x3 per face, desktop 2x2; the phone and far chunks keep the flat face.
   const MVN = lod ? 0 : PCQ ? 3 : MOBILE ? 0 : 2, FI = [[0, 1], [2, 3], [4, 5]];
+  // a darker, solid leaf layer just inside each open leaf face, so gaps in the cut-out leaves show deep shaded foliage
+  // instead of sky (the canopy reads as dense clumps, not paper); full-detail chunks only
+  const LBK = meshChunk.LBK || (meshChunk.LBK = { [B.leaves]: tile('dense_leaves'), [B.jungle_leaves]: tile('dense_leaves'), [B.pine_leaves]: tile('pine_foliage'), [B.autumn_leaves]: tile('autumn_orange'), [B.snow_leaves]: tile('snowy_foliage'), [B.cosmic_leaves]: tile('cosmic_moss') });
+  const leafBack = (x, y, z, id) => { const t = LBK[id]; if (t === undefined) return;
+    for (let f = 0; f < 6; f++) { const D = FACES[f].d, nb = BLOCKS[g(x + D[0], y + D[1], z + D[2])]; if ((nb.opaque && nb.shape === 'cube') || nb.leafy) continue;
+      const NA = D[0] ? 0 : D[1] ? 1 : 2, sg = D[NA], b0 = [0, 0, 0], b1 = [1, 1, 1]; b0[NA] = sg > 0 ? .66 : .33; b1[NA] = sg > 0 ? .67 : .34;
+      face(x, y, z, b0, b1, t, f, light(x + D[0], y + D[1], z + D[2]), .5); } };
   const mLeaf = (x, y, z, b) => { const N = MVN, sz = 1 / N, t = b.faces[0], wx = ox + x, wz = oz + z;
     for (let f = 0; f < 6; f++) { const D = FACES[f].d, nb = BLOCKS[g(x + D[0], y + D[1], z + D[2])]; if ((nb.opaque && nb.shape === 'cube') || nb.leafy) continue;
       const lt = light(x + D[0], y + D[1], z + D[2]), NA = D[0] ? 0 : D[1] ? 1 : 2, A0 = NA === 0 ? 1 : 0, A1 = NA === 2 ? 1 : 2, sg = D[NA];
@@ -6166,7 +6175,7 @@ function meshChunk(w, c, lod = 0) {
   const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
   for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
-    if (MVN && b.leafy) { mLeaf(x, y, z, b); continue; }
+    if (b.leafy && !lod) { leafBack(x, y, z, id); if (MVN) { mLeaf(x, y, z, b); continue; } }
     if (b.shape === 'cube') {
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = g(nx, ny, nz), nb = BLOCKS[nid];
@@ -6281,7 +6290,7 @@ function meshChunk(w, c, lod = 0) {
   }
   // Living turf (near chunks only): wind-blown grass tufts on open grass.
   if (!lod) {
-    const tufts = PCQ ? 5 : MOBILE ? 1 : 3, TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
+    const tufts = GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
     const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
@@ -6323,7 +6332,7 @@ function meshChunk(w, c, lod = 0) {
           for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
             quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } }
         // turf hangs over open sides: a drooping fringe of blades whose tips sway
-        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
+        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!tufts || g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
           const ex = wx + .5 + sx * .53, ez = wz + .5 + sz * .53, bx = sx * .07, bz = sz * .07, px = sz * .5, pz = sx * .5, top = y + 1.04, bot = y + 1 - (PCQ ? .5 : .38);
           const pos = [[ex - px, top, ez - pz], [ex + px, top, ez + pz], [ex + px + bx, bot, ez + pz + bz], [ex - px + bx, bot, ez - pz + bz]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           quad(pos, uv, ls, false, false, TR, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, TR, 6); } }
@@ -6343,7 +6352,7 @@ const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ?
 const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#e08a3a', '#ff9a4a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#5ee87c', '#3cff6a'], ['amethyst_ore', '#b07cff', '#c58aff'], ['gold_ore', '#ffd04a', '#ffc832'], ['silver_ore', '#e6eef6', '#dff2ff'], ['stardust_ore', '#a070ff', '#c08aff'], ['voidheart_ore', '#6ad8ff', '#5ae8ff'], ['voidsteel_ore', '#8a5cf0', '#b46cff'], ['magma', '#ffa53a', '#ff6a1a']];
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 const OREN = ORE_GLOW.length + CRYS.length + GEMS.length;
-const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
+const UNI = { uEdge: { value: 200 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
@@ -6374,7 +6383,7 @@ vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 // PC only: per-pixel relief from the texture's own light and dark, lit by the sun's direction
 const BUMPGL = `if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95){float h0=dot(c.rgb,vec3(.3,.59,.11));float hu=dot(texture2D(map,(o+fract(fu+vec2(.03125,0.0)))/16.0).rgb,vec3(.3,.59,.11));float hv=dot(texture2D(map,(o+fract(fu+vec2(0.0,.03125)))/16.0).rgb,vec3(.3,.59,.11));vec3 bT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 bB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);vec3 bn=normalize(vNb-(bT*(hu-h0)+bB*(hv-h0))*2.6*(1.0-k));bmp=clamp(1.0+dot(bn-vNb,uSunDir)*2.2,.55,1.5);}`;
 const FS = `#include <packing>
-uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
+uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uOreT[${OREN}];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;varying vec3 vNb;
@@ -6419,7 +6428,8 @@ col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*s
 if(uWater<.5){float ot=floor(vT+.5);float og=0.0;for(int i=0;i<${OREN};i++){if(abs(ot-uOreT[i])<.5)og=1.0;}if(og>.5){vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;}}
 if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){col=mix(col,lavaCol(vWp,normalize(vNb+vec3(0.0,.001,0.0))),.94);}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
-float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
+float eD=smoothstep(uEdge*.82,uEdge*.98,length(vWp.xz-cameraPosition.xz));if(eD>0.0&&eD>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=uFog;
 gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
 // depth-only material for the shadow pass (terrain keeps its cut-out leaves and plants)
 const SVS = `attribute float aT;varying vec2 vUv;varying float vT;void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
@@ -6584,9 +6594,8 @@ function updateSky(t, rainAmt, under, inWater, R) {
   sky.material.uniforms.top.value.copy(top); sky.material.uniforms.hor.value.copy(hor);
   const sl = UNI.uSky.value; sl.setRGB(.11, .13, .26).lerp(tmpC.setRGB(.4, .47, .62), day); sl.lerp(tmpC.setRGB(.62, .48, .46), dusk * .4 * day); sl.lerp(tmpC.setRGB(.66, .68, .72), rainAmt * day * .8);
   const fog = UNI.uFog.value; fog.copy(hor);
-  const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uFogNear.value = far * (PCQ ? .6 : .45); UNI.uFogFar.value = far;
-  if (rainAmt > 0) { UNI.uFogNear.value *= 1 - rainAmt * .5; UNI.uFogFar.value *= 1 - rainAmt * .25; }
-  if (under > 0) { fog.lerp(tmpC.setRGB(.03, .03, .035), under); UNI.uFogNear.value = lerp(UNI.uFogNear.value, 8, under); UNI.uFogFar.value = lerp(UNI.uFogFar.value, far * .7, under); }
+  const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uEdge.value = far; UNI.uFogNear.value = 1e5; UNI.uFogFar.value = 2e5; // no distance fog: the world's edge dissolves into the sky instead
+  if (under > 0) fog.lerp(tmpC.setRGB(.03, .03, .035), under);
   if (inWater === 2) { fog.setRGB(.85, .3, .06); UNI.uFogNear.value = .2; UNI.uFogFar.value = 3; } else if (inWater) { fog.setRGB(.08, .22, .38); UNI.uFogNear.value = 1; UNI.uFogFar.value = 22; }
   renderer.setClearColor(fog);
   const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, SZN.tilt).normalize();
@@ -7030,7 +7039,7 @@ p.z+=sin(u*9.0+t*.35+uv3.z*2.0)*14.0+sin(u*23.0-t*.6)*4.0*h;p.x+=sin(h*3.0+t*.5+
 float wave=.5+.5*sin(u*40.0-t*1.4+uv3.z*3.0);float rays=.55+.45*sin(u*170.0+t*.8+sin(u*30.0+t)*2.0);float fall=smoothstep(0.0,.12,h)*pow(1.0-h,1.6);
 vec3 g=vec3(.25,1.0,.55),pk=vec3(.85,.35,1.0),cy=vec3(.2,.75,1.0);vec3 c=mix(g,cy,smoothstep(.15,.5,h)*.5);c=mix(c,pk,smoothstep(.32,.8,h));
 vC=c*fall*(.35+.65*wave)*rays;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(uPx*${(G2 * 1.25).toFixed(2)}*${MOBILE ? 420 : 520}.0/max(1.0,-mv.z),1.0,24.0);}`,
-      fragmentShader: `uniform float uA;varying vec3 vC;void main(){vec2 q=abs(gl_PointCoord-.5);if(max(q.x,q.y)>.5)discard;gl_FragColor=vec4(vC*uA*${PCQ ? .75 : .9},1.0);}` }));
+      fragmentShader: `uniform float uA;varying vec3 vC;void main(){vec2 q=abs(gl_PointCoord-.5);if(max(q.x,q.y)>.5)discard;gl_FragColor=vec4(vC*uA*${PCQ ? 1.05 : 1.2},1.0);}` }));
     SV.aurora.frustumCulled = false; SV.aurora.renderOrder = -9; scene.add(SV.aurora);
     SV.ok = true;
   } catch (e) { SV.ok = false; }
@@ -7045,10 +7054,10 @@ function skyVox(cp, day, dusk, hor, rainAmt, moonLit) {
   lit.setRGB(1, 1, 1).lerp(hor, .25 + .35 * night).lerp(tmpC.setRGB(1, .62, .4), Math.min(1, dusk * 1.1)).multiplyScalar(.2 + .8 * Math.max(day, dusk * .9) + .12 * moonLit * night);
   dk.copy(lit).multiplyScalar(.58 + .12 * day).lerp(tmpC.setRGB(.55, .4, .6), dusk * .35);
   if (rainAmt > 0) { lit.lerp(tmpC.setRGB(.42, .45, .5), rainAmt * .7); dk.lerp(tmpC.setRGB(.24, .26, .3), rainAmt * .75); }
-  SV.cu.uA.value = .88 + rainAmt * .1;
+  SV.cu.uA.value = (.88 + rainAmt * .1) * (.5 + .5 * Math.max(day, rainAmt)); // thinner clouds on clear nights so the stars and aurora show
   SV.stars.position.copy(cp); SV.su.uA.value = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
-  SV.aurora.position.copy(cp); const nightIdx = Math.floor((game.day || 0)), str = .55 + .45 * hash3(nightIdx, 3, 7, 41) + (SZN.cold > .5 ? .2 : 0);
-  SV.au.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt) * Math.min(1.15, str); SV.aurora.visible = SV.au.uA.value > .01;
+  SV.aurora.position.copy(cp); const nightIdx = Math.floor((game.day || 0)), str = .75 + .35 * hash3(nightIdx, 3, 7, 41) + (SZN.cold > .5 ? .2 : 0);
+  SV.au.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt) * Math.min(1.3, str); SV.aurora.visible = SV.au.uA.value > .01;
 }
 // ===== Player, physics, input, interaction, inventory, crafting =====
 const game = { w: null, state: 'title', mode: 'survival', rules: {}, R: MOBILE ? 2 : 3, time: .03, day: 1, rain: 0, rainT: 120, rainOn: false, dayLen: 600, meta: null, map: null, objIdx: 0, objState: {}, stats: { kills: 0 } };
@@ -10871,6 +10880,9 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
+// grass density: Off, Low, Medium, High, Ultra (blade tufts per grass block)
+const GRASS_N = [0, 1, 3, 5, 8], grassLvl = () => { const v = settings.grass; return v >= 0 && v <= 4 ? v : MOBILE ? 1 : PCQ ? 3 : 2; };
+function setGrass(v) { settings.grass = +v; saveSettings(); for (const id of ['tGrass', 'sGrass']) if ($(id)) $(id).value = settings.grass; if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }
 const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
@@ -11249,7 +11261,8 @@ function setupMenus() {
   $('bCont').onclick = () => { audioInit(); const lw = latestWorld(); if (lw) loadWorld(lw.id); };
   $('bWorlds').onclick = () => { renderWorldList(); showMenu('worlds'); };
   $('bWorldsBack').onclick = () => showMenu('title');
-  $('bSet').onclick = () => { $('tDay').value = settings.dayLen; $('tSeason').value = settings.seasonLen; $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
+  $('bSet').onclick = () => { $('tDay').value = settings.dayLen; $('tSeason').value = settings.seasonLen; $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; $('tGrass').value = grassLvl(); showMenu('settings'); };
+  $('tGrass').onchange = () => setGrass($('tGrass').value); $('sGrass').onchange = () => setGrass($('sGrass').value);
   $('bSetBack').onclick = () => showMenu('title');
   $('tVol').oninput = () => { settings.vol = +$('tVol').value; AU.vol = settings.vol; $('sVol').value = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   $('tSens').oninput = () => { settings.sens = +$('tSens').value; saveSettings(); };
@@ -11279,7 +11292,7 @@ function setupMenus() {
     if (!p) return; audioInit(); loadWorld(p.dataset.play);
   });
   $('bResume').onclick = resume; $('bSave').onclick = () => saveGame(false); $('bQuit').onclick = () => toTitle(true);
-  $('sVol').value = settings.vol; AU.vol = settings.vol;
+  $('sVol').value = settings.vol; AU.vol = settings.vol; $('sGrass').value = grassLvl();
   $('sMus').value = settings.mus; AU.musVol = settings.mus;
   $('sMus').oninput = () => { settings.mus = +$('sMus').value; AU.musVol = settings.mus; if (AU.mus) AU.mus.gain.value = settings.mus; saveSettings(); };
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
