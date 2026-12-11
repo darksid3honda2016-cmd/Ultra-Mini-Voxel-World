@@ -30,10 +30,11 @@ function wlVariant(e, v) {
   e.hp = Math.round(e.hp * V.hp);
 }
 const wlName = e => { const d = MOBDEF[e.type]; return (e.variant ? VARIANT[e.variant].n + ' ' + d.name.toLowerCase() : e.baby && YOUNG[e.type] ? YOUNG[e.type] : d.name); };
-// the elk: a bigger, darker deer
+// the elk: its own voxel model, or else a bigger, darker deer
 const _wlModel = mobModel;
 mobModel = function (type) {
   if (type !== 'elk') return _wlModel(type);
+  const own = typeof c3dMake === 'function' && c3dMake('elk'); if (own) return own;
   const r = _wlModel('deer'); (r.anim ? r.g.children[0] : r.g).scale.multiplyScalar(1.38);
   for (const m of r.mats) m.userData.base.multiply(new THREE.Color(.78, .62, .5)); return r;
 };

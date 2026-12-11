@@ -5,7 +5,8 @@ const C3D = {
   base: 'models/',
   // fit: target height in blocks (matches MOBDEF h), yaw: turn so the model faces -Z like the block models
   defs: {
-    deer: { fit: 1.45, yaw: Math.PI },
+    deer: { fit: 1.45, yaw: Math.PI }, // voxel deer, rigid block-part rig
+    elk: { fit: 2.0, yaw: Math.PI }, // voxel bull elk, rigid block-part rig
     boar: { fit: .95, yaw: Math.PI },
     wolf: { fit: 1.0, yaw: Math.PI },
     husk: { fit: 1.85, yaw: Math.PI, glow: 0xff7a30, atk: [1.4, 2.8], hop: .5 },
@@ -13,7 +14,9 @@ const C3D = {
     warden: { fit: 2.7, yaw: Math.PI, atk: [1.4, 2.8], hop: .5 },
     frog: { fit: 1.1, yaw: Math.PI, byLength: 1.7 }, // big enough to ride
     fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
-    hollowhorn: { fit: 2.8, yaw: Math.PI, glow: 0xb45cff, boss: true }, // four-legged horned boss, rigid block-part rig
+    hollowhorn: { fit: 3.0, yaw: Math.PI, glow: 0xff8a2a, boss: true }, // two-legged antlered forest giant, rigid block-part rig
+    trader: { fit: 1.85, yaw: Math.PI, glow: 0xffc060 }, // voxel wandering trader with a lit lantern
+    archer: { fit: 1.85, yaw: Math.PI }, // hand-built voxel raider archer with a bow
     raider: { fit: 2.2, yaw: Math.PI, glow: 0xff6a1a }, // the Rock Golem, rigid block-part rig
     stone_wolf: { fit: 2.0, yaw: Math.PI, glow: 0xffa040 },
   },
@@ -154,7 +157,7 @@ const _dq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THRE
 function c3dTurn(b, axis, ang) { // turn a bone by ang around a world axis, after the clip has posed it
   if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _ax.copy(axis).applyQuaternion(_pq.invert()); _dq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_dq);
 }
-const C3D_BIRDS = {}, C3D_UPRIGHT = { husk: 1, warden: 1, raider: 1 };
+const C3D_BIRDS = {}, C3D_UPRIGHT = { husk: 1, warden: 1, raider: 1, hollowhorn: 1, trader: 1, archer: 1 };
 function c3dDetail(e, dt, sp, d) {
   const a = e.anim, B = a.bones; if (!B.head) return;
   const pl = typeof P !== 'undefined' ? P : null, dx = pl ? pl.pos.x - e.pos.x : 99, dz = pl ? pl.pos.z - e.pos.z : 99, dist = Math.hypot(dx, dz);

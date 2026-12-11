@@ -1,9 +1,9 @@
 // ===== The crypts of the Hollowhorn =====
-// About half of the crypts are the lair of the Hollowhorn, a boss of my own design for this world: a four-legged beast of dark
-// layered stone with great hollow ivory horns, violet eyes, bare ribs, purple crystals on its back and floating crystal motes.
+// About half of the crypts are the lair of the Hollowhorn, a boss of my own design for this world: a two-legged forest giant of
+// dark blocky wood with an ivory skull face, great antlers, orange eyes, bone shoulder plates and a molten-orange core in its ribs.
 // The lair has a built entrance with two stone wolves (its hunting hounds) on pedestals, and a throne hall with a green rune
-// circle and green fire on its braziers. Its moves: it rears and slams the floor so a line of crystal spikes bursts up toward you;
-// it spits violet crystal pods that burst; below half health it roars and sends a ring of spikes out along the floor to jump.
+// circle and green fire on its braziers. Its moves: it smashes the floor so a line of roots bursts up toward you; it flings
+// glowing ember pods that burst; below half health it roars and sends a ring of roots out along the floor to jump.
 // Killing it puts out the hidden flame (the crypt's saved record), unseals its chest and drops its antler crown.
 // (The old G.O.A.T. crown stays defined so that a crown already in a saved inventory still loads.)
 { const { key, name, id, ...helm } = ITEMS[I.iron_head]; defI('goat_crown', 'Crown of the G.O.A.T.', Object.assign(helm, { armor: (helm.armor || 2) + 1, adur: (helm.adur || 200) * 2, weight: 1 })); }
@@ -11,7 +11,7 @@ CB_ICON.goat_crown = p => { p('#d8a830', [3, 7, 10, 5]); p('#f0c848', [3, 4, 2, 
 const GK = { fx: null, n: 420, i: 0, life: null, vel: null, col0: null, size: null, circles: new Map(), orbs: [], rings: [], told: {} };
 const _gkV = new THREE.Vector3(), _gkM = new THREE.Matrix4(), _gkQ = new THREE.Quaternion(), _gkS = new THREE.Vector3(), _gkC = new THREE.Color(), _gkP = new THREE.Vector3();
 const GK_HOT = new THREE.Color(.75, 1, .55), GK_COOL = new THREE.Color(.02, .32, .08);
-const GK_PAL = [[GK_COOL, GK_HOT], [new THREE.Color(.3, .06, 0), new THREE.Color(1, .82, .4)], [new THREE.Color(.12, .2, .03), new THREE.Color(.85, 1, .45)], [new THREE.Color(.2, .03, .4), new THREE.Color(.92, .75, 1)]]; // green fire, amber ember, moss spore
+const GK_PAL = [[GK_COOL, GK_HOT], [new THREE.Color(.3, .06, 0), new THREE.Color(1, .82, .4)], [new THREE.Color(.12, .2, .03), new THREE.Color(.85, 1, .45)], [new THREE.Color(.4, .08, 0), new THREE.Color(1, .72, .3)]]; // green fire, amber ember, moss spore
 // ----- glowing particles: soft round sparks drawn as camera-facing points (embers, green flame, spores), and a second
 // pool of soft dust and spore clouds drawn with normal blending; both share one small shader
 function gkPts(n, add) {
@@ -35,7 +35,7 @@ function gkPut(o, x, y, z, vx, vy, vz, size, life, drag, grav) {
   o.P[i3] = x; o.P[i3 + 1] = y; o.P[i3 + 2] = z; o.vel[i3] = vx; o.vel[i3 + 1] = vy; o.vel[i3 + 2] = vz;
   o.size[i] = size; o.life[i] = o.max[i] = life; o.drag[i] = drag; o.grav[i] = grav; o.A[i] = .001; o.live++; return i;
 }
-// a glowing spark; pal 0 green flame, 1 amber ember, 2 moss spore, 3 violet crystal
+// a glowing spark; pal 0 green flame, 1 amber ember, 2 moss spore, 3 molten core
 function gkFlame(x, y, z, vx, vy, vz, size, life, pal = 0) { const o = gkFx(), i = gkPut(o, x, y, z, vx, vy, vz, size * 2.4, life, .4, .8); o.pal[i] = pal; }
 // a soft puff of dust or spores that swells and fades
 function gkDust(x, y, z, vx, vy, vz, size, life, r, g, b, grow = 1.5, grav = -.4, drag = 2.2) { const o = gkDustFx(), i = gkPut(o, x, y, z, vx, vy, vz, size, life, drag, grav); o.grow[i] = grow; o.C[i * 3] = r; o.C[i * 3 + 1] = g; o.C[i * 3 + 2] = b; }
@@ -76,7 +76,7 @@ function gkDropCircle(id) { const o = GK.circles.get(id); if (!o) return; scene.
 // ----- the Hollowhorn
 { const { key, name, id, ...helm } = ITEMS[I.iron_head]; defI('antler_crown', 'Antler Crown of the Hollowhorn', Object.assign(helm, { armor: (helm.armor || 2) + 1, adur: (helm.adur || 200) * 2, weight: 1 })); }
 CB_ICON.antler_crown = p => { p('#e8e0c8', [5, 8, 6, 5]); p('#6a4a2a', [2, 2, 1, 5], [3, 5, 3, 1], [1, 3, 1, 1], [13, 2, 1, 5], [10, 5, 3, 1], [14, 3, 1, 1], [4, 3, 1, 2], [11, 3, 1, 2]); p('#ffb040', [6, 10, 1, 1], [9, 10, 1, 1]); p('#4a7a28', [5, 13, 6, 1]); };
-MOBDEF.hollowhorn = { name: 'The Hollowhorn', hp: 220, hw: .9, h: 2.8, speed: 2.1, run: 4, kind: 'hostile', dmg: 7, drops: [['antler_crown', 1, 1], ['iron_ingot', 4, 7], ['rare_pelt', 1, 2]], col: [0x2a2430, 0x8a40e0, 0xd8d0b8], snd: 55, boss: true };
+MOBDEF.hollowhorn = { name: 'The Hollowhorn', hp: 220, hw: .6, h: 3.0, speed: 2.1, run: 4, kind: 'hostile', dmg: 7, drops: [['antler_crown', 1, 1], ['iron_ingot', 4, 7], ['rare_pelt', 1, 2]], col: [0x2a1c12, 0xff8a2a, 0xd8d0b8], snd: 55, boss: true };
 const HH = { roots: [], spores: [], rings: [], decals: [], shocks: [], bosses: new Set(), L: 1, tex: {} };
 const _hhA = new THREE.Vector3(), _hhB = new THREE.Vector3(), _hhD = new THREE.Vector3(0, -1, 0), _hhQ = new THREE.Quaternion(), _hhUp = new THREE.Vector3(0, 1, 0);
 const hhR = (a, b) => a + Math.random() * (b - a);
@@ -89,14 +89,14 @@ function hhWave(x, pts) { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (le
 function hhBark() {
   if (HH.tex.bark) return HH.tex.bark;
   const [c, x] = hhCanvas(256, 64), [e, y] = hhCanvas(256, 64);
-  x.fillStyle = '#1c1826'; x.fillRect(0, 0, 256, 64); y.fillStyle = '#000'; y.fillRect(0, 0, 256, 64);
-  for (let i = 0; i < 90; i++) { const v = hhR(0, 64), s = hhR(-40, 256), l = hhR(30, 150), pts = []; for (let u = 0; u <= l; u += 12) pts.push([s + u, v + Math.sin(u * .05 + i) * 2.5]); const k = hhR(.6, 1.4); x.strokeStyle = `rgba(${62 * k | 0},${54 * k | 0},${84 * k | 0},${hhR(.25, .6)})`; x.lineWidth = hhR(1, 3); hhWave(x, pts); }
+  x.fillStyle = '#3a2514'; x.fillRect(0, 0, 256, 64); y.fillStyle = '#000'; y.fillRect(0, 0, 256, 64);
+  for (let i = 0; i < 90; i++) { const v = hhR(0, 64), s = hhR(-40, 256), l = hhR(30, 150), pts = []; for (let u = 0; u <= l; u += 12) pts.push([s + u, v + Math.sin(u * .05 + i) * 2.5]); const k = hhR(.6, 1.4); x.strokeStyle = `rgba(${90 * k | 0},${62 * k | 0},${34 * k | 0},${hhR(.25, .6)})`; x.lineWidth = hhR(1, 3); hhWave(x, pts); }
   for (let i = 0; i < 10; i++) {
     const v = hhR(0, 64), s = hhR(-30, 200), l = hhR(50, 170), pts = []; for (let u = 0; u <= l; u += 8) pts.push([s + u, v + Math.sin(u * .08 + i * 3) * 3 + hhR(-1, 1)]);
     x.strokeStyle = '#0f0803'; x.lineWidth = hhR(2.5, 4); hhWave(x, pts);
-    if (i % 2 === 0) { y.strokeStyle = '#c47aff'; y.lineWidth = 1.6; y.shadowColor = '#8a30ff'; y.shadowBlur = 6; hhWave(y, pts); x.strokeStyle = 'rgba(190,120,255,.55)'; x.lineWidth = 1; hhWave(x, pts); }
+    if (i % 2 === 0) { y.strokeStyle = '#ff9a3a'; y.lineWidth = 1.6; y.shadowColor = '#ff7010'; y.shadowBlur = 6; hhWave(y, pts); x.strokeStyle = 'rgba(255,140,50,.55)'; x.lineWidth = 1; hhWave(x, pts); }
   }
-  for (let i = 0; i < 26; i++) { const u = hhR(0, 55), v = hhR(0, 64), r = hhR(3, 9); x.fillStyle = `rgba(${110 + hhR(0, 40) | 0},${50 + hhR(0, 30) | 0},${190 + hhR(0, 50) | 0},${hhR(.35, .7)})`; x.beginPath(); x.arc(u, v, r, 0, 6.3); x.fill(); }
+  for (let i = 0; i < 26; i++) { const u = hhR(0, 55), v = hhR(0, 64), r = hhR(3, 9); x.fillStyle = `rgba(${70 + hhR(0, 40) | 0},${100 + hhR(0, 40) | 0},${30 + hhR(0, 20) | 0},${hhR(.35, .7)})`; x.beginPath(); x.arc(u, v, r, 0, 6.3); x.fill(); }
   return HH.tex.bark = [hhTex(c), hhTex(e)];
 }
 // ----- three twisted, tapering roots with two small side shoots each, built once and shared by every burst
@@ -112,10 +112,14 @@ function hhTube(pts, r0, seg, rad, flare) {
     for (let k = 0; k <= rad; k++) { const i = j * (rad + 1) + k; v.fromBufferAttribute(p, i).sub(c).multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z); } }
   g.computeVertexNormals(); return g;
 }
-function hhRootGeo(seed) { // a cluster of faceted crystal spikes: one tall, two short and leaning
-  const spike = (r, h, tx, tz, rx, rz, ry) => { const g = new THREE.ConeGeometry(r, h, 5, 1); g.translate(0, h / 2, 0); g.rotateY(ry); g.rotateX(rx); g.rotateZ(rz); g.translate(tx, 0, tz); return g; };
-  const r = mulberry32(Math.round(seed * 1000));
-  return hhMerge([spike(.24, 1.85, 0, 0, (r() - .5) * .2, (r() - .5) * .2, r() * 3), spike(.13, .9, .22, .05, .1, -.45, r() * 3), spike(.11, .7, -.16, .14, -.35, .3, r() * 3), spike(.08, .45, .02, -.22, .4, .1, r() * 3)]);
+function hhRootGeo(seed) {
+  const pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6, w = t * t; pts.push(new THREE.Vector3(Math.sin(seed + t * 3.1) * .16 * w + (k === 6 ? .22 : 0), t * 1.85, Math.cos(seed * 1.7 + t * 2.4) * .16 * w)); }
+  const main = hhTube(pts, .21, 16, 8, .14), parts = [main];
+  for (const [t, a] of [[.32, seed], [.58, seed + 2.6]]) {
+    const o = new THREE.CatmullRomCurve3(pts).getPointAt(t), d = new THREE.Vector3(Math.cos(a), .9, Math.sin(a)).normalize();
+    parts.push(hhTube([o.clone(), o.clone().addScaledVector(d, .22).add(new THREE.Vector3(0, .05, 0)), o.clone().addScaledVector(d, .48).add(new THREE.Vector3(.05, .14, 0))], .07, 6, 5, 0));
+  }
+  return hhMerge(parts);
 }
 function hhRootKit() {
   if (HH.rootGeo) return; HH.rootGeo = [hhRootGeo(.4), hhRootGeo(2.1), hhRootGeo(4.4)];
@@ -150,15 +154,15 @@ function hhDebrisTick(dt) {
   HD.m.material.color.setScalar(.35 + .65 * HH.L);
 }
 const HH_DIRT = [0x5a3c22, 0x4a3220, 0x6e6a62, 0x3a2a18];
-// ----- floating crystal motes: small violet cubes that drift up off its back, turning slowly, and fade out
+// ----- floating ember motes: small glowing orange cubes that drift up off its body, turning slowly, and fade out
 const HM = { m: null, n: 0, i: 0 };
 function hhMoteKit() {
   if (HM.m) return HM.m; const n = HM.n = typeof MOBILE !== 'undefined' && MOBILE ? 40 : 70;
   const m = HM.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }), n);
   m.frustumCulled = false; m.renderOrder = 7; HM.p = new Float32Array(n * 3); HM.v = new Float32Array(n); HM.ang = new Float32Array(n); HM.s = new Float32Array(n); HM.life = new Float32Array(n); HM.max = new Float32Array(n);
-  _gkM.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { m.setMatrixAt(i, _gkM); m.setColorAt(i, _gkC.setRGB(.7, .35, 1)); } scene.add(m); return m;
+  _gkM.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { m.setMatrixAt(i, _gkM); m.setColorAt(i, _gkC.setRGB(1, .55, .15)); } scene.add(m); return m;
 }
-function hhMote(x, y, z, s, life) { const m = hhMoteKit(), i = HM.i = (HM.i + 1) % HM.n; HM.p[i * 3] = x; HM.p[i * 3 + 1] = y; HM.p[i * 3 + 2] = z; HM.v[i] = hhR(.25, .6); HM.ang[i] = Math.random() * 6; HM.s[i] = s; HM.life[i] = HM.max[i] = life; const c = hhR(.75, 1); m.setColorAt(i, _gkC.setRGB(.62 * c, .3 * c, 1 * c)); m.instanceColor.needsUpdate = true; }
+function hhMote(x, y, z, s, life) { const m = hhMoteKit(), i = HM.i = (HM.i + 1) % HM.n; HM.p[i * 3] = x; HM.p[i * 3 + 1] = y; HM.p[i * 3 + 2] = z; HM.v[i] = hhR(.25, .6); HM.ang[i] = Math.random() * 6; HM.s[i] = s; HM.life[i] = HM.max[i] = life; const c = hhR(.75, 1); m.setColorAt(i, _gkC.setRGB(1 * c, (.42 + .2 * Math.random()) * c, .1 * c)); m.instanceColor.needsUpdate = true; }
 const _hmQ = new THREE.Quaternion(), _hmE = new THREE.Euler(), _hmP = new THREE.Vector3(), _hmS = new THREE.Vector3();
 function hhMotesTick(dt) {
   if (!HM.m) return; let any = false;
@@ -175,14 +179,14 @@ function hhPuffs(x, y, z, n, sp, size) { for (let k = 0; k < n; k++) { const a =
 // ----- cracks: a scorched, branching crack in the floor with embers glowing in it, fading out
 function hhCrackTex() {
   if (HH.tex.crack) return HH.tex.crack; const [c, x] = hhCanvas(256, 256);
-  hhGrad(x, 128, 128, 4, 70, [[0, 'rgba(14,8,22,.85)'], [1, 'rgba(14,8,22,0)']]); x.fillRect(0, 0, 256, 256);
+  hhGrad(x, 128, 128, 4, 70, [[0, 'rgba(20,10,4,.85)'], [1, 'rgba(20,10,4,0)']]); x.fillRect(0, 0, 256, 256);
   const lines = [];
   for (let b = 0; b < 9; b++) { let a = b / 9 * 6.283 + hhR(-.25, .25), r = 6, px = 128, py = 128; const L = hhR(75, 122), pts = [[px, py]];
     while (r < L) { r += hhR(7, 14); a += hhR(-.35, .35); px = 128 + Math.cos(a) * r; py = 128 + Math.sin(a) * r; pts.push([px, py]); if (Math.random() < .2) { const q = a + hhR(-.9, .9), l = hhR(14, 30); lines.push([[px, py], [px + Math.cos(q) * l * .5, py + Math.sin(q) * l * .5 + hhR(-3, 3)], [px + Math.cos(q) * l, py + Math.sin(q) * l]]); } }
     lines.push(pts); }
   x.lineCap = 'round'; x.lineJoin = 'round';
-  for (const p of lines) { x.strokeStyle = 'rgba(8,4,14,.92)'; x.lineWidth = p.length > 4 ? 5 : 3; hhWave(x, p); }
-  x.shadowColor = '#8a30ff'; x.shadowBlur = 8; for (const p of lines) { x.strokeStyle = 'rgba(200,140,255,.95)'; x.lineWidth = p.length > 4 ? 1.8 : 1; hhWave(x, p); }
+  for (const p of lines) { x.strokeStyle = 'rgba(12,6,2,.92)'; x.lineWidth = p.length > 4 ? 5 : 3; hhWave(x, p); }
+  x.shadowColor = '#ff6a10'; x.shadowBlur = 8; for (const p of lines) { x.strokeStyle = 'rgba(255,165,70,.95)'; x.lineWidth = p.length > 4 ? 1.8 : 1; hhWave(x, p); }
   return HH.tex.crack = new THREE.CanvasTexture(c);
 }
 function hhDecal(x, y, z, s, life) {
@@ -198,22 +202,22 @@ function hhDecals(dt) {
 // ----- glow sprites (the heart, the spore pods, burst flashes) and the slam's shockwave ring
 function hhGlowTex() {
   if (HH.tex.glow) return HH.tex.glow; const [c, x] = hhCanvas(128, 128);
-  hhGrad(x, 64, 64, 0, 64, [[0, 'rgba(255,255,255,1)'], [.18, 'rgba(240,235,255,.85)'], [.45, 'rgba(210,200,240,.32)'], [1, 'rgba(180,170,230,0)']]); x.fillRect(0, 0, 128, 128);
+  hhGrad(x, 64, 64, 0, 64, [[0, 'rgba(255,255,255,1)'], [.18, 'rgba(255,235,190,.85)'], [.45, 'rgba(255,170,80,.32)'], [1, 'rgba(255,120,30,0)']]); x.fillRect(0, 0, 128, 128);
   return HH.tex.glow = new THREE.CanvasTexture(c);
 }
 function hhSprite(col, s, depth = true) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: hhGlowTex(), color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: depth })); m.scale.setScalar(s); m.renderOrder = 7; scene.add(m); return m; }
 function hhRingTex() {
   if (HH.tex.ring) return HH.tex.ring; const [c, x] = hhCanvas(256, 256);
-  hhGrad(x, 128, 128, 40, 128, [[0, 'rgba(220,210,255,0)'], [.62, 'rgba(220,210,255,.15)'], [.86, 'rgba(250,245,255,.95)'], [.93, 'rgba(220,210,255,.5)'], [1, 'rgba(200,190,255,0)']]); x.fillRect(0, 0, 256, 256);
+  hhGrad(x, 128, 128, 40, 128, [[0, 'rgba(255,150,60,0)'], [.62, 'rgba(255,170,80,.15)'], [.86, 'rgba(255,225,160,.95)'], [.93, 'rgba(255,150,60,.5)'], [1, 'rgba(255,120,40,0)']]); x.fillRect(0, 0, 256, 256);
   return HH.tex.ring = new THREE.CanvasTexture(c);
 }
 // the slam: a ring of amber light and a wall of dust rolls out across the floor, chunks fly, the floor cracks, the camera shakes
 function hhShock(x, y, z, R, big) {
   if (!HH.ringGeo) { HH.ringGeo = new THREE.PlaneGeometry(2, 2); HH.ringGeo.rotateX(-Math.PI / 2); }
-  const m = new THREE.Mesh(HH.ringGeo, new THREE.MeshBasicMaterial({ map: hhRingTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xb874ff }));
-  m.position.set(x, y + .06, z); m.scale.setScalar(.2); m.renderOrder = 6; scene.add(m); HH.shocks.push({ m, t: 0, R, flash: big ? hhSprite(0xc080ff, .5, false) : null, x, y, z });
+  const m = new THREE.Mesh(HH.ringGeo, new THREE.MeshBasicMaterial({ map: hhRingTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb060 }));
+  m.position.set(x, y + .06, z); m.scale.setScalar(.2); m.renderOrder = 6; scene.add(m); HH.shocks.push({ m, t: 0, R, flash: big ? hhSprite(0xffa040, .5, false) : null, x, y, z });
   for (let k = 0; k < (big ? 30 : 16); k++) { const a = k / (big ? 30 : 16) * 6.283 + hhR(-.1, .1), v = hhR(4.5, 7), g = hhR(.24, .34); gkDust(x + Math.cos(a) * .6, y + .25, z + Math.sin(a) * .6, Math.cos(a) * v, hhR(.3, 1.2), Math.sin(a) * v, hhR(.5, .8), hhR(.9, 1.5), g * 1.2, g, g * .78, 2.2, -.3, 2.6); }
-  if (big) { hhBurstDebris(x, y, z, 12, 5, 7); hhDecal(x, y, z, 3.4, 4); for (let k = 0; k < 18; k++) { const a = Math.random() * 6.283, v = hhR(2, 5); gkFlame(x, y + .3, z, Math.cos(a) * v, hhR(1, 4), Math.sin(a) * v, hhR(.06, .12), hhR(.4, .9), 3); } }
+  if (big) { hhBurstDebris(x, y, z, 12, 5, 7); hhDecal(x, y, z, 3.4, 4); for (let k = 0; k < 18; k++) { const a = Math.random() * 6.283, v = hhR(2, 5); gkFlame(x, y + .3, z, Math.cos(a) * v, hhR(1, 4), Math.sin(a) * v, hhR(.06, .12), hhR(.4, .9), 1); } }
   const d = Math.hypot(P.pos.x - x, P.pos.z - z); game.shake = Math.max(game.shake || 0, (big ? .75 : .4) * Math.max(0, 1 - d / 22));
 }
 function hhShocks(dt) {
@@ -230,7 +234,7 @@ function hhRoot(x, y, z, dmg, small) {
   const s = (small ? .72 : 1) * hhR(.85, 1.15); m.position.set(x, gy - .15, z); m.rotation.set(hhR(-.22, .22), Math.random() * 6.3, hhR(-.22, .22)); m.scale.set(s, .01, s);
   HH.roots.push({ m, t: 0, x, y: gy, z, dmg, hit: false, s, small, crumbled: false, rx: m.rotation.x, rz: m.rotation.z });
   hhPuffs(x, gy, z, small ? 2 : 5, 1.6, .45); hhBurstDebris(x, gy, z, small ? 2 : 6, 2.2, 5.5);
-  for (let q = 0; q < (small ? 1 : 3); q++) gkFlame(x + hhR(-.3, .3), gy + .1, z + hhR(-.3, .3), hhR(-.8, .8), hhR(1, 2.5), hhR(-.8, .8), hhR(.06, .1), hhR(.4, .7), 3);
+  for (let q = 0; q < (small ? 1 : 3); q++) gkFlame(x + hhR(-.3, .3), gy + .1, z + hhR(-.3, .3), hhR(-.8, .8), hhR(1, 2.5), hhR(-.8, .8), hhR(.06, .1), hhR(.4, .7), 1);
   if (!small) hhDecal(x, gy, z, hhR(1.1, 1.6), 2.4);
 }
 function hhRoots(dt) {
@@ -251,7 +255,7 @@ function hhRootLine(e) {
   if (!HH.told) { HH.told = 1; toast('Roots burst from the floor toward you: step aside'); }
 }
 // below half health: a ring of roots runs out along the floor from its feet; jump it
-function hhRingStart(e) { HH.rings.push({ ring: true, x: e.pos.x, z: e.pos.z, y: e.pos.y + 1, r: .8, next: .8, hit: false }); hhShock(e.pos.x, e.pos.y, e.pos.z, 4, false); tone(48, 1.2, 'sawtooth', .08, 30); sfx('boom'); if (!HH.toldRing) { HH.toldRing = 1; toast('Jump over the ring of crystal spikes'); } }
+function hhRingStart(e) { HH.rings.push({ ring: true, x: e.pos.x, z: e.pos.z, y: e.pos.y + 1, r: .8, next: .8, hit: false }); hhShock(e.pos.x, e.pos.y, e.pos.z, 4, false); tone(48, 1.2, 'sawtooth', .08, 30); sfx('boom'); if (!HH.toldRing) { HH.toldRing = 1; toast('Jump over the ring of roots'); } }
 function hhRings(dt) {
   for (let i = HH.rings.length - 1; i >= 0; i--) {
     const r = HH.rings[i];
@@ -264,10 +268,10 @@ function hhRings(dt) {
 // ----- an amber spore pod: a husk of dark plates split by glowing veins, lobbed in an arc, bursting in a cloud of spores
 function hhPodKit() {
   if (HH.podGeo) return; HH.podGeo = new THREE.IcosahedronGeometry(.21, 2);
-  const [c, x] = hhCanvas(128, 64), [e, y] = hhCanvas(128, 64); x.fillStyle = '#1e1628'; x.fillRect(0, 0, 128, 64); y.fillStyle = '#000'; y.fillRect(0, 0, 128, 64);
-  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${60 + hhR(0, 40) | 0},${45 + hhR(0, 25) | 0},${90 + hhR(0, 30) | 0},.6)`; x.beginPath(); x.arc(hhR(0, 128), hhR(0, 64), hhR(3, 9), 0, 6.3); x.fill(); }
+  const [c, x] = hhCanvas(128, 64), [e, y] = hhCanvas(128, 64); x.fillStyle = '#2e1c0e'; x.fillRect(0, 0, 128, 64); y.fillStyle = '#000'; y.fillRect(0, 0, 128, 64);
+  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${70 + hhR(0, 40) | 0},${45 + hhR(0, 25) | 0},${22 + hhR(0, 12) | 0},.6)`; x.beginPath(); x.arc(hhR(0, 128), hhR(0, 64), hhR(3, 9), 0, 6.3); x.fill(); }
   for (let i = 0; i < 9; i++) { const pts = []; let px = hhR(0, 128), py = hhR(0, 64); for (let k = 0; k < 8; k++) { px += hhR(4, 12); py += hhR(-6, 6); pts.push([px, py]); }
-    x.strokeStyle = '#120802'; x.lineWidth = 3; hhWave(x, pts); for (const z of [x, y]) { z.strokeStyle = '#d090ff'; z.lineWidth = 1.3; z.shadowColor = '#9a40ff'; z.shadowBlur = 5; hhWave(z, pts); } }
+    x.strokeStyle = '#120802'; x.lineWidth = 3; hhWave(x, pts); for (const z of [x, y]) { z.strokeStyle = '#ffb050'; z.lineWidth = 1.3; z.shadowColor = '#ff7a1a'; z.shadowBlur = 5; hhWave(z, pts); } }
   HH.podMat = new THREE.MeshLambertMaterial({ map: hhTex(c), emissiveMap: hhTex(e), emissive: 0xffffff, emissiveIntensity: 1.6 });
 }
 function hhSporeThrow(e, n) {
@@ -276,14 +280,14 @@ function hhSporeThrow(e, n) {
     const a = (k - (n - 1) / 2) * .35, dx = P.pos.x - o.x, dz = P.pos.z - o.z, d = Math.hypot(dx, dz) || 1, t = Math.max(.7, d / 10);
     const ca = Math.cos(a), sa = Math.sin(a), vx = (dx * ca - dz * sa) / t, vz = (dx * sa + dz * ca) / t, vy = (P.pos.y + .5 - o.y) / t + 9 * t / 2;
     const m = new THREE.Mesh(HH.podGeo, HH.podMat); m.position.copy(o); scene.add(m);
-    HH.spores.push({ pos: o.clone(), vel: new THREE.Vector3(vx, vy, vz), life: 4, t: 0, m, glow: hhSprite(0xb060ff, .9), spin: new THREE.Vector3(hhR(-6, 6), hhR(-6, 6), hhR(-6, 6)) });
+    HH.spores.push({ pos: o.clone(), vel: new THREE.Vector3(vx, vy, vz), life: 4, t: 0, m, glow: hhSprite(0xff9a40, .9), spin: new THREE.Vector3(hhR(-6, 6), hhR(-6, 6), hhR(-6, 6)) });
   }
-  for (let k = 0; k < 8; k++) gkFlame(o.x, o.y, o.z, hhR(-1.5, 1.5), hhR(0, 2), hhR(-1.5, 1.5), hhR(.05, .09), hhR(.3, .6), 3);
+  for (let k = 0; k < 8; k++) gkFlame(o.x, o.y, o.z, hhR(-1.5, 1.5), hhR(0, 2), hhR(-1.5, 1.5), hhR(.05, .09), hhR(.3, .6), 1);
 }
 function hhSporeBurst(o) {
   sfx('boom'); tone(180, .35, 'triangle', .05, 60);
-  const fl = hhSprite(0xd090ff, .4, false); HH.shocks.push({ m: new THREE.Object3D(), t: 0, R: 0, flash: fl, x: o.pos.x, y: o.pos.y - .7, z: o.pos.z });
-  for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, u = Math.random(), sp = hhR(1.5, 4.5); gkFlame(o.pos.x, o.pos.y + .1, o.pos.z, Math.cos(a) * sp, u * 3, Math.sin(a) * sp, hhR(.05, .11), hhR(.4, .9), 3); }
+  const fl = hhSprite(0xffb050, .4, false); HH.shocks.push({ m: new THREE.Object3D(), t: 0, R: 0, flash: fl, x: o.pos.x, y: o.pos.y - .7, z: o.pos.z });
+  for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, u = Math.random(), sp = hhR(1.5, 4.5); gkFlame(o.pos.x, o.pos.y + .1, o.pos.z, Math.cos(a) * sp, u * 3, Math.sin(a) * sp, hhR(.05, .11), hhR(.4, .9), k % 4 ? 1 : 2); }
   for (let k = 0; k < 16; k++) { const a = Math.random() * 6.283, sp = hhR(1, 3), y = k % 3 === 0; gkDust(o.pos.x + hhR(-.2, .2), o.pos.y + hhR(0, .3), o.pos.z + hhR(-.2, .2), Math.cos(a) * sp, hhR(.3, 1.4), Math.sin(a) * sp, hhR(.45, .85), hhR(1.4, 2.4), y ? .78 : .55, y ? .55 : .62, y ? .22 : .2, 1.9, .12, 2.4); }
   for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, sp = hhR(2, 4); hhDebris(o.pos.x, o.pos.y + .1, o.pos.z, Math.cos(a) * sp, hhR(2, 5), Math.sin(a) * sp, hhR(.05, .09), hhR(.8, 1.3), 0x3a2412); }
   const w = game.w; let gy = Math.floor(o.pos.y); for (let k = 0; k < 3 && !isOpq(w.get(Math.floor(o.pos.x), gy - 1, Math.floor(o.pos.z))); k++) gy--;
@@ -297,7 +301,7 @@ function hhSpores(dt) {
     const o = HH.spores[i]; o.life -= dt; o.t += dt; o.vel.y -= 9 * dt; o.pos.addScaledVector(o.vel, dt);
     const pu = Math.sin(o.t * 14); o.m.position.copy(o.pos); o.m.rotation.x += o.spin.x * dt; o.m.rotation.y += o.spin.y * dt; o.m.rotation.z += o.spin.z * dt; o.m.scale.setScalar(1 + .09 * pu);
     o.glow.position.copy(o.pos); o.glow.scale.setScalar(.85 + .22 * pu); o.glow.material.opacity = .75 + .25 * pu;
-    if (Math.random() < .8) gkFlame(o.pos.x + hhR(-.12, .12), o.pos.y + hhR(-.12, .12), o.pos.z + hhR(-.12, .12), hhR(-.3, .3), .3, hhR(-.3, .3), hhR(.04, .07), hhR(.3, .5), 3);
+    if (Math.random() < .8) gkFlame(o.pos.x + hhR(-.12, .12), o.pos.y + hhR(-.12, .12), o.pos.z + hhR(-.12, .12), hhR(-.3, .3), .3, hhR(-.3, .3), hhR(.04, .07), hhR(.3, .5), 1);
     if (Math.random() < .5) gkDust(o.pos.x, o.pos.y, o.pos.z, hhR(-.2, .2), hhR(0, .3), hhR(-.2, .2), hhR(.14, .22), hhR(.5, .8), .62, .66, .24, 2.2, .1);
     const hitP = Math.abs(o.pos.x - P.pos.x) < .6 && Math.abs(o.pos.z - P.pos.z) < .6 && o.pos.y > P.pos.y - .2 && o.pos.y < P.pos.y + 2;
     if (hitP || o.life <= 0 || isOpq(w.get(Math.floor(o.pos.x), Math.floor(o.pos.y), Math.floor(o.pos.z)))) {
@@ -307,7 +311,7 @@ function hhSpores(dt) {
     }
   }
 }
-function gkHand(e) { if (e._hand === undefined) { e._hand = null; e.mesh.traverse(o => { if (!e._hand && o.isBone && /RightHand$/.test(o.name)) e._hand = o; }); } return e._hand; }
+function gkHand(e) { if (e._hand === undefined) { e._hand = null; e.mesh.traverse(o => { if (!e._hand && o.isBone && /RightHand$|^ArmR$/.test(o.name)) e._hand = o; }); } return e._hand; }
 function gkHandPos(e, v) { const h = gkHand(e) || (e.anim && e.anim.bones && e.anim.bones.head); if (h) return h.getWorldPosition(v); return v.set(e.pos.x, e.pos.y + 2.2, e.pos.z); }
 function hhFace(e) { e.yaw = Math.atan2(-(P.pos.x - e.pos.x), -(P.pos.z - e.pos.z)); }
 function hhSetup(e) { if (!e.hh) { e.hh = { act: -1, kind: '', slamT: 4, sporeT: 7, ringT: 8, hitCd: 0, phase: 1, done: false }; e.aggro = 999; } }
@@ -319,7 +323,7 @@ function hhStart(e, kind) {
 function hhBoss(e, dt) {
   const h = e.hh, d = MOBDEF.hollowhorn, dist = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), can = !P.dead && !P.spectator && (game.mode === 'creative' || R().damage && R().hostiles !== false);
   h.hitCd -= dt;
-  if (h.phase === 1 && e.hp < d.hp / 2) { h.phase = 2; toast('The Hollowhorn roars and its crystal heart blazes'); sfx('boom'); tone(45, 1.6, 'sawtooth', .08, 90); }
+  if (h.phase === 1 && e.hp < d.hp / 2) { h.phase = 2; toast('The Hollowhorn roars and its ember heart blazes'); sfx('boom'); tone(45, 1.6, 'sawtooth', .08, 90); }
   if (h.act >= 0) {
     h.act += dt; e.vel.x = e.vel.z = 0; hhFace(e); e.atkCd = 0;
     if (!h.done && h.act >= h.len * (h.kind === 'slam' ? .58 : .45)) { h.done = true; if (h.kind === 'slam') { hhRootLine(e); if (h.phase > 1) hhSporeThrow(e, 2); } else hhSporeThrow(e, h.phase > 1 ? 3 : 1); }
@@ -330,7 +334,7 @@ function hhBoss(e, dt) {
     else if (h.slamT <= 0 && dist > 2.5 && dist < 16 && cbSight(e)) { h.slamT = (h.phase > 1 ? 4.5 : 6.5) + Math.random() * 2; hhStart(e, 'slam'); }
     else if (h.sporeT <= 0 && dist > 4 && dist < 20 && cbSight(e)) { h.sporeT = (h.phase > 1 ? 4 : 6) + Math.random() * 2; hhStart(e, 'spore'); }
   }
-  // the crystal heart in its ribs: drifting violet sparks, and crystal motes that float up off its back
+  // the molten core in its chest: drifting orange sparks, and glowing ember cubes that float up off its body
   const F = e.hhF, chest = F && F.hp ? F.hp : _gkP.set(e.pos.x, e.pos.y + e.h * .62, e.pos.z), heat = (h.phase > 1 ? 2 : 1) * (F && F.beat > .5 ? 2.2 : 1);
   if (Math.random() < dt * 12 * heat) gkFlame(chest.x + hhR(-.15, .15), chest.y + hhR(-.15, .15), chest.z + hhR(-.15, .15), hhR(-.25, .25), hhR(.5, 1.1), hhR(-.25, .25), hhR(.035, .07), hhR(.6, 1.1), 3);
   if (Math.random() < dt * (h.phase > 1 ? 16 : 9)) { const a = Math.random() * 6.283, r = hhR(.2, .9); hhMote(e.pos.x + Math.cos(a) * r, e.pos.y + e.h * hhR(.55, .95), e.pos.z + Math.sin(a) * r, hhR(.05, .12), hhR(1.4, 2.6)); }
@@ -341,8 +345,8 @@ function hhBoss(e, dt) {
 // moss and loose roots hanging from its antlers, chin, arms and waist that swing with it, and an ember heart that beats
 // where things grow from, as points on the model's surface in its rest pose (it stands 3.3 tall, facing -z): each is pinned
 // to the nearest vertex and follows that vertex as the body moves
-const HH_STRANDS = []; // the old forest giant hung moss and roots here; the stone beast has none
-const HH_HEART = [0, 1.51, -1.07], HH_EYES = [[-.28, 1.49, -1.84], [.28, 1.49, -1.84]], HH_FEET = [[-.57, .03, -1.16], [.69, .03, -1.04], [-.74, .03, .62], [.37, .03, .53]];
+const HH_STRANDS = []; // the voxel giant's moss is part of its model
+const HH_HEART = [0, 1.59, -.3], HH_EYES = [[-.14, 2.25, -.25], [.14, 2.25, -.25]], HH_FEET = [[-.4, .03, -.1], [.4, .03, -.1]]; // two-legged: chest core, skull eyes, two feet
 const hhDn = a => a instanceof Int16Array ? 1 / 32767 : a instanceof Uint16Array ? 1 / 65535 : a instanceof Int8Array ? 1 / 127 : a instanceof Uint8Array ? 1 / 255 : 1;
 // find the rest-pose vertex nearest each point; returns pins that can be skinned on their own each frame
 function hhPins(e, pts) {
@@ -372,9 +376,9 @@ function hhBones(e) { if (!e.hhB) { const B = {}; e.mesh.traverse(o => { if (o.i
 function hhFxOf(e) {
   if (e.hhF) return e.hhF; const B = hhBones(e); hhStrandKit();
   const y0 = e.mesh.rotation.y; e.mesh.rotation.y = 0; const pins = hhPins(e, [HH_HEART, ...HH_EYES, ...HH_FEET, ...HH_STRANDS.map(s => s[0])]); e.mesh.rotation.y = y0; e.mesh.updateMatrixWorld(true);
-  const F = e.hhF = { vy: e.yaw, w: 0, sp: 0, t: Math.random() * 9, ra: 0, rv: 0, pa: 0, pv: 0, fy: [0, 0, 0, 0], fv: [0, 0, 0, 0], fc: [0, 0, 0, 0], dead: 0, str: [], heartPin: pins[0], heart: pins[0] ? hhSprite(0xa050ff, .8) : null, feet: pins.slice(3, 7),
-    eyes: [1, 2].map(k => pins[k] && { pin: pins[k], s: hhSprite(0xc58aff, .3) }).filter(Boolean) };
-  HH_STRANDS.forEach(([, len, kind], j) => { const pin = pins[j + 7]; if (!pin) return; const m = new THREE.Mesh(HH.strandGeo, HH.strandMat[kind]); m.frustumCulled = false; m.scale.set(kind ? .13 : .17, len, kind ? .13 : .17); scene.add(m);
+  const F = e.hhF = { vy: e.yaw, w: 0, sp: 0, t: Math.random() * 9, ra: 0, rv: 0, pa: 0, pv: 0, fy: [0, 0], fv: [0, 0], fc: [0, 0], dead: 0, str: [], heartPin: pins[0], heart: pins[0] ? hhSprite(0xff8a30, .8) : null, feet: pins.slice(3, 3 + HH_FEET.length),
+    eyes: [1, 2].map(k => pins[k] && { pin: pins[k], s: hhSprite(0xffa040, .22) }).filter(Boolean) };
+  HH_STRANDS.forEach(([, len, kind], j) => { const pin = pins[j + 3 + HH_FEET.length]; if (!pin) return; const m = new THREE.Mesh(HH.strandGeo, HH.strandMat[kind]); m.frustumCulled = false; m.scale.set(kind ? .13 : .17, len, kind ? .13 : .17); scene.add(m);
     F.str.push({ pin, len, m, T: new THREE.Vector3(), Tp: new THREE.Vector3(), init: false, tw: Math.random() * 3 }); });
   for (const m of HH.strandMat) if (!e.mats.includes(m)) e.mats.push(m);
   for (const m of e.mats) if (m.emissiveMap && m.userData.ei0 === undefined) m.userData.ei0 = m.emissiveIntensity;

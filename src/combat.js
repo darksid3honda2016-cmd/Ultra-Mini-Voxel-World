@@ -262,7 +262,21 @@ function cbMagma(e, dt) {
     gkFlame(e.pos.x + (Math.random() - .5) * .9, e.pos.y + e.h * (.35 + Math.random() * .45), e.pos.z + (Math.random() - .5) * .9, (Math.random() - .5) * .3, .5 + Math.random() * .7, (Math.random() - .5) * .3, .04 + Math.random() * .04, .6 + Math.random() * .5, 1);
 }
 const _cbModel = mobModel;
-mobModel = function (type) { return MOBDEF[type] && MOBDEF[type].human ? cbHuman(type) : _cbModel(type); };
+mobModel = function (type) {
+  if (!(MOBDEF[type] && MOBDEF[type].human)) return _cbModel(type);
+  const r = typeof c3dMake === 'function' && c3dMake(type); if (!r) return cbHuman(type);
+  if (type === 'trader') cbLantern(r); return r;
+};
+// the trader's lantern: a warm glow that flickers softly, on a marker the model carries where the lantern hangs
+let _cbGlowTex = null;
+function cbLantern(r) {
+  const lamp = r.g.getObjectByName('Lamp'); if (!lamp) return;
+  if (!_cbGlowTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.25, 'rgba(255,190,90,.55)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); _cbGlowTex = new THREE.CanvasTexture(c); }
+  const m = new THREE.SpriteMaterial({ map: _cbGlowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }), sp = new THREE.Sprite(m);
+  r.g.updateMatrixWorld(true); const ws = lamp.getWorldScale(new THREE.Vector3()).x || 1; sp.scale.setScalar(.75 / ws); lamp.add(sp);
+  const ph = Math.random() * 9; sp.onBeforeRender = () => { const t = performance.now() / 1000 + ph; m.opacity = .7 + .12 * Math.sin(t * 7.3) + .08 * Math.sin(t * 13.1); };
+}
 const _cbHurt = hurtMob;
 hurtMob = function (e, dmg, from) { if (MOBDEF[e.type].npc) { e.scared = true; e.flee = 40; if (CB.trader === e) cbCloseTrade(); } return _cbHurt(e, dmg, from); };
 // raider archers keep their distance and shoot, leading a moving target a little
@@ -283,7 +297,7 @@ function cbArcher(e, dt) {
     if (dist < 7) { tx = -ux; tz = -uz; spd = d.run; state = 'flee'; }
     else if (dist > 15) { tx = ux; tz = uz; spd = d.run; state = 'chase'; }
     else { if (!e.strafe || Math.random() < dt * .3) e.strafe = Math.random() < .5 ? 1 : -1; tx = -uz * e.strafe; tz = ux * e.strafe; spd = d.speed * .7; state = 'wander'; }
-    e.shootT = (e.shootT ?? 1.5) - dt; if (e.shootT <= 0 && dist < 22 && cbSight(e)) { e.shootT = 2.2 + Math.random(); cbMobShoot(e); }
+    const s0 = e.shootT ?? 1.5; e.shootT = s0 - dt; if (e.anim && typeof c3dOnce === 'function' && s0 > .7 && e.shootT <= .7 && dist < 22) c3dOnce(e, 'attack', 1); if (e.shootT <= 0 && dist < 22 && cbSight(e)) { e.shootT = 2.2 + Math.random(); cbMobShoot(e); }
   } else if (e.home && Math.hypot(e.pos.x - e.home[0], e.pos.z - e.home[2]) > 6) { const hx = e.home[0] - e.pos.x, hz = e.home[2] - e.pos.z, l = Math.hypot(hx, hz); tx = hx / l; tz = hz / l; spd = d.speed; state = 'wander'; }
   _xMove(e, dt, { tx, tz, spd, state, chase: state === 'chase' });
   if (can && dist < 26) e.yaw = Math.atan2(-toP.x, -toP.z);
