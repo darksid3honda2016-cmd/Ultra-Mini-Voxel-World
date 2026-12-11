@@ -58,7 +58,7 @@ class World {
   loaded(x, z) { return this.chunks.has(ck(Math.floor(x / CS), Math.floor(z / CS))); }
   topAt(x, z) { const c = this.chunkAt(x, z); if (!c) return -1; return c.hm[(x - c.cx * CS) + (z - c.cz * CS) * CS]; }
   skyAt(x, y, z) { const t = this.topAt(x, z); if (y > t) return 1; return Math.max(0, 1 - (t - y + 1) * .17); }
-  blockLightAt(x, y, z) { let m = 0; for (const e of this.lights.values()) { const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } return m; }
+  blockLightAt(x, y, z) { let m = 0; for (const e of this.lights.values()) { if (Math.abs(e.x - x) > e.s || Math.abs(e.z - z) > e.s || Math.abs(e.y - y) > e.s) continue; const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } return m; }
   set(x, y, z, id, opt = {}) {
     if (y < 0 || y >= WH) return false;
     const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.chunks.get(ck(cx, cz)); if (!c) return false;
