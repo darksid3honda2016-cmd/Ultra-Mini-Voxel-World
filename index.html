@@ -2197,6 +2197,10 @@ const C3D = {
     husk: { fit: 1.85, yaw: Math.PI, glow: 0xff7a30, atk: [1.4, 2.8], hop: .5 },
     crawler: { fit: .62, yaw: Math.PI, byLength: 1.5 },
     warden: { fit: 2.7, yaw: Math.PI, atk: [1.4, 2.8], hop: .5 },
+    frog: { fit: 1.1, yaw: Math.PI, byLength: 1.7 }, // big enough to ride
+    heron: { fit: 1.3, yaw: Math.PI },
+    owl: { fit: .6, yaw: Math.PI },
+    fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
   },
   src: {}, // type -> { scene, clips:{idle,walk,run,attack,death}, scale, offY }
   loading: false,
@@ -2240,12 +2244,14 @@ function c3dPrepare(type, gl) {
     // PC copy keeps the normal map (Phong); phone uses Lambert. Glowing eyes and cracks come from the emissive map.
     const pc = typeof UMV_EDITION !== 'undefined' && UMV_EDITION === 'pc';
     const mats = src.map(m => {
-      const o2 = { map: m.map || null, color: m.map ? 0xffffff : (m.color || new THREE.Color(0x888888)).getHex(), skinning: !!o.isSkinnedMesh, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, side: m.side };
+      const o2 = { map: m.map || null, color: m.map && !o.geometry.attributes.color ? 0xffffff : (m.color || new THREE.Color(0x888888)).getHex(), skinning: !!o.isSkinnedMesh, vertexColors: !!o.geometry.attributes.color, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, side: m.side };
       if (m.emissiveMap) { o2.emissiveMap = m.emissiveMap; o2.emissive = new THREE.Color(def.glow || 0xffffff); }
+      else if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) o2.emissive = m.emissive.clone(); // glowing cubes of a voxel model
       let n; if (pc && m.normalMap) { o2.normalMap = m.normalMap; o2.shininess = 8; o2.specular = new THREE.Color(0x151515); n = new THREE.MeshPhongMaterial(o2); } else n = new THREE.MeshLambertMaterial(o2);
       // the game draws without sRGB output, so textures are used as stored, like the block colours
       for (const t of [n.map, n.emissiveMap]) if (t) { t.encoding = THREE.LinearEncoding; t.needsUpdate = true; }
-      if (n.map) n.map.anisotropy = pc ? 8 : 2; n.userData.base = n.color.clone(); return n;
+      if (n.map && n.vertexColors) { n.map.magFilter = THREE.NearestFilter; } // cube tile of a voxel model keeps hard edges
+      if (n.map) n.map.anisotropy = pc ? 8 : 2; n.userData.base = n.color.clone(); if (m.userData && m.userData.lid) n.userData.lid = [...m.userData.lid]; return n;
     });
     o.material = Array.isArray(o.material) ? mats : mats[0];
   });
@@ -2295,7 +2301,9 @@ function c3dMake(type) {
   inner.add(model); inner.scale.setScalar(s.scale); inner.rotation.y = def.yaw; g.add(inner);
   const mixer = new THREE.AnimationMixer(model), act = {};
   for (const k in s.clips) { act[k] = mixer.clipAction(s.clips[k]); if (k === 'attack' || k === 'death') { act[k].setLoop(THREE.LoopOnce, 1); act[k].clampWhenFinished = true; } }
-  const anim = { mixer, act, cur: null, atkT: 0 };
+  const bone = n => model.getObjectByName(n) || null;
+  const anim = { mixer, act, cur: null, atkT: 0, type, bones: { head: bone('Head'), neck: bone('Neck1') || bone('Neck'), spine: bone('Spine1'), jaw: bone('Jaw'), tail: ['Tail1', 'Tail2', 'Tail3'].map(bone).filter(Boolean) }, eyes: mats.filter(m => m.userData.lid), dt: null };
+  for (const m of anim.eyes) m.userData.open = m.userData.base.clone();
   if (act.idle) { act.idle.play(); anim.cur = 'idle'; }
   return { g, parts: { legs: [] }, mats, anim };
 }
@@ -2318,6 +2326,59 @@ function c3dAnimate(e, dt, sp, d) {
     if (a.act.run) a.act.run.timeScale = clamp(sp / Math.max(1, d.run), .6, 1.5);
   }
   a.mixer.update(dt);
+  c3dDetail(e, dt, sp, d);
+}
+// ----- small lifelike motion on top of the clips: blinking, eyes and head that follow you or glance around,
+// breathing, tail sway and flicks, and a few idle habits (look around, sniff or preen, head shake, chew)
+const _dq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+function c3dTurn(b, axis, ang) { // turn a bone by ang around a world axis, after the clip has posed it
+  if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _ax.copy(axis).applyQuaternion(_pq.invert()); _dq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_dq);
+}
+const C3D_BIRDS = { heron: 1, owl: 1 }, C3D_UPRIGHT = { husk: 1, warden: 1 };
+function c3dDetail(e, dt, sp, d) {
+  const a = e.anim, B = a.bones; if (!B.head) return;
+  const pl = typeof P !== 'undefined' ? P : null, dx = pl ? pl.pos.x - e.pos.x : 99, dz = pl ? pl.pos.z - e.pos.z : 99, dist = Math.hypot(dx, dz);
+  if (dist > 32 || e.dying) return; // too far to see the detail
+  const S = a.dt || (a.dt = { t: Math.random() * 9, ly: 0, lp: 0, ty: 0, tp: 0, glance: 1 + Math.random() * 3, blink: 1 + Math.random() * 4, shut: 0, idle: 3 + Math.random() * 5, act: null, at: 0, flick: 2 + Math.random() * 5, fl: 0 });
+  S.t += dt; S.glance -= dt; S.blink -= dt; S.flick -= dt;
+  const bird = C3D_BIRDS[a.type], upright = C3D_UPRIGHT[a.type], lim = a.type === 'owl' ? 2.2 : bird ? 1.3 : upright ? .9 : 1.0;
+  // where to look: at you when you are close and in front, else a glance somewhere every few seconds
+  const rel = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - e.yaw), Math.cos(Math.atan2(-dx, -dz) - e.yaw));
+  if (e.state === 'flee' || sp > (d.run || 4) * .8) { S.ty = 0; S.tp = 0; }
+  else if (pl && dist < 11 && dist > e.hw + .6 && Math.abs(rel) < lim + .5) { S.ty = clamp(rel, -lim, lim); S.tp = clamp(Math.atan2(pl.pos.y + 1.5 - (e.pos.y + e.h * .85), dist), -.45, .45); }
+  else if (S.glance <= 0) { S.glance = 1.5 + Math.random() * 3; const r = Math.random(); S.ty = r < .3 ? 0 : (Math.random() * 2 - 1) * lim * .7; S.tp = (Math.random() * 2 - 1) * .2; }
+  // idle habits while standing still
+  let hy = 0, hp = 0, jaw = 0, tail = 0;
+  if (sp < .25 && e.state !== 'chase') {
+    S.idle -= dt;
+    if (!S.act && S.idle <= 0) { const opts = upright ? ['look', 'shake'] : bird ? ['look', 'preen', 'shake'] : ['look', 'sniff', 'shake', 'tail']; S.act = opts[Math.floor(Math.random() * opts.length)]; S.at = 0; S.idle = 4 + Math.random() * 6; }
+  } else S.act = null;
+  if (S.act) {
+    S.at += dt; const k = S.at;
+    if (S.act === 'look') { const u = k / 3; hy = Math.sin(u * Math.PI * 2) * lim * .8 * Math.sin(Math.min(1, u) * Math.PI); if (u >= 1) S.act = null; }
+    else if (S.act === 'sniff') { const u = k / 2.4; hp = -.55 * Math.sin(Math.min(1, u) * Math.PI); jaw = u > .25 && u < .8 ? .08 * (1 + Math.sin(k * 18)) : 0; hp += .04 * Math.sin(k * 14) * (u > .2 && u < .8); if (u >= 1) S.act = null; }
+    else if (S.act === 'preen') { const u = k / 2.2, w = Math.sin(Math.min(1, u) * Math.PI); hy = 1.5 * w * (S.side || (S.side = Math.random() < .5 ? -1 : 1)); hp = -.5 * w + .06 * Math.sin(k * 20) * w; if (u >= 1) { S.act = null; S.side = 0; } }
+    else if (S.act === 'shake') { const u = k / .7; hy = .35 * Math.sin(k * 26) * (1 - Math.min(1, u)); if (u >= 1) S.act = null; }
+    else if (S.act === 'tail') { const u = k / 1.2; tail = .5 * Math.sin(k * 16) * (1 - Math.min(1, u)); if (u >= 1) S.act = null; }
+  }
+  // follow the look target smoothly; an idle habit takes over the head while it plays
+  const kk = Math.min(1, dt * (S.act ? 3 : 5)); S.ly += ((S.act ? 0 : S.ty) - S.ly) * kk; S.lp += ((S.act ? 0 : S.tp) - S.lp) * kk;
+  const yaw = S.ly + hy, pitch = S.lp + hp;
+  _ax.set(Math.cos(e.yaw), 0, -Math.sin(e.yaw)); const right = _ax.clone();
+  c3dTurn(B.neck, _up, yaw * .4); c3dTurn(B.head, _up, yaw * .6);
+  c3dTurn(B.neck, right, pitch * .4); c3dTurn(B.head, right, pitch * .6);
+  // breathing: the chest rises and falls, faster after running
+  const br = Math.sin(S.t * (sp > 3 ? 7 : 2.4)) * (sp > 3 ? .03 : .022);
+  c3dTurn(B.spine, right, br); c3dTurn(B.neck, right, -br * .7);
+  if (B.jaw && jaw) c3dTurn(B.jaw, right, -jaw);
+  // tail: slow sway with a quick flick now and then
+  if (B.tail.length) { if (S.flick <= 0) { S.flick = 2 + Math.random() * 6; S.fl = .5; } S.fl = Math.max(0, S.fl - dt); const sway = .08 * Math.sin(S.t * 1.3) + tail + (S.fl > 0 ? .35 * Math.sin(S.fl * 30) * S.fl * 2 : 0); for (const b of B.tail) c3dTurn(b, _up, sway); }
+  // blinking: eye cubes take the colour of the skin around them for a moment, sometimes twice
+  if (a.eyes.length) {
+    if (S.blink <= 0) { S.shut = .13; S.blink = Math.random() < .2 ? .25 : 2 + Math.random() * 4.5; }
+    S.shut -= dt; const shut = S.shut > 0;
+    if (shut !== S.wasShut) { for (const m of a.eyes) { if (shut) m.userData.base.setRGB(m.userData.lid[0], m.userData.lid[1], m.userData.lid[2]); else m.userData.base.copy(m.userData.open); } S.wasShut = shut; }
+  }
 }
 // A short death animation before the body is removed; returns true when one was started.
 function c3dDie(e) {
@@ -2497,6 +2558,126 @@ function explode(cx, cy, cz, r) {
   if (Object.keys(drops).length) toast('Picked up blast debris');
   game.shake = .6;
 }
+// ===== Frog, heron, owl and fox: definitions, where they live, and the rideable frog =====
+// Loaded after mobs.js. Adds to MOBDEF and wraps a few game functions instead of editing them.
+Object.assign(MOBDEF, {
+  frog: { name: 'Giant frog', hp: 16, hw: .6, h: 1.1, speed: 2.2, run: 5.2, kind: 'passive', drops: [['raw_meat', 1, 2], ['hide', 0, 1]], col: [0x4f9a34, 0xe8d8a0, 0x101010], snd: 240, tameWith: 'berries' },
+  heron: { name: 'Heron', hp: 6, hw: .3, h: 1.3, speed: 1.6, run: 5.0, kind: 'passive', drops: [['raw_meat', 1, 1], ['fiber', 0, 2]], col: [0x2e5a88, 0xe8e8e8, 0xd08a30], snd: 620 },
+  owl: { name: 'Owl', hp: 5, hw: .25, h: .6, speed: 1.4, run: 4.4, kind: 'passive', drops: [['raw_meat', 0, 1], ['fiber', 0, 1]], col: [0x7a5a38, 0xd8c098, 0xffc020], snd: 380 },
+  fox: { name: 'Fox', hp: 8, hw: .3, h: .7, speed: 2.4, run: 6.6, kind: 'passive', drops: [['raw_meat', 1, 1], ['hide', 1, 1]], col: [0xd0601c, 0xf0f0f0, 0x1a1a1a], snd: 460 },
+});
+// a plain box shape while a model is still loading, so a new creature is never invisible
+const _xMobModel = mobModel;
+mobModel = function (type) {
+  const r = _xMobModel(type);
+  if (!r.anim && !r.g.children.length && MOBDEF[type]) { const d = MOBDEF[type], m = new THREE.MeshLambertMaterial({ color: d.col[0] }); m.userData.base = new THREE.Color(d.col[0]); const b = new THREE.Mesh(mobGeo, m); b.scale.set(d.hw * 2, d.h, d.hw * 2.4); b.position.y = d.h / 2; b.layers.enable(2); r.g.add(b); r.mats.push(m); }
+  return r;
+};
+// ----- where they live: frogs and herons by water, owls in woods at dusk and night, foxes in woods and fields by day
+let _xSpawnT = 3;
+const _xSpawnTick = spawnTick;
+spawnTick = function (dt) {
+  _xSpawnTick(dt);
+  _xSpawnT -= dt; if (_xSpawnT > 0) return; _xSpawnT = 2.2;
+  const w = game.w, cap = MOBILE ? 10 : 16; if (!w || mobs.filter(e => !e.persist).length >= cap) return;
+  const ang = Math.random() * 6.283, dist = 14 + Math.random() * 24, x = Math.floor(P.pos.x + Math.cos(ang) * dist), z = Math.floor(P.pos.z + Math.sin(ang) * dist);
+  if (!w.loaded(x, z)) return;
+  const y = w.topAt(x, z) + 1; if (y < 2 || !canStand(x, y, z)) return;
+  const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), night = game.dayF < .3, dusk = game.dayF < .4;
+  const count = t => mobs.filter(e => e.type === t && !e.tame).length;
+  let water = false; for (let dx = -3; dx <= 3 && !water; dx++) for (let dz = -3; dz <= 3; dz++) if (isLiquid(w.get(x + dx, y - 1, z + dz)) || isLiquid(w.get(x + dx, y - 2, z + dz))) { water = true; break; }
+  const soft = ground === B.grass || ground === B.sand || ground === B.dirt;
+  const opts = [];
+  if (water && soft && !night) { if (count('frog') < 2) opts.push('frog'); if (bio !== 'desert' && count('heron') < 2) opts.push('heron'); }
+  if ((bio === 'forest' || bio === 'taiga') && dusk && (ground === B.grass || ground === B.snow) && count('owl') < 2) opts.push('owl');
+  if (!night && (ground === B.grass || ground === B.snow) && (bio === 'forest' || bio === 'taiga' || bio === 'plains') && count('fox') < 2 && Math.random() < .5) opts.push('fox');
+  const t = opts[Math.floor(Math.random() * opts.length)];
+  if (t) spawnMob(t, x + .5, y, z + .5);
+};
+// ----- taming and riding the giant frog
+// Feed a wild frog berries (use them while looking at it) until it trusts you. Use a tame frog to climb on.
+// Riding: move as usual, jump for a big frog leap, crouch (C) or the down button, or use again, to climb off.
+const RIDE = { e: null, jumpWas: false };
+function _xHearts(e) { burst(e.pos.x, e.pos.y + e.h + .2, e.pos.z, [255, 90, 120], 8, 1.4, .1, .8); }
+function rideOff() { const e = RIDE.e; RIDE.e = null; if (!e) return; P.pos.set(e.pos.x + Math.cos(P.yaw) * (e.hw + .45), e.pos.y + .05, e.pos.z - Math.sin(P.yaw) * (e.hw + .45)); P.vel.set(0, 0, 0); P.peakY = P.pos.y; toast('You climb off the frog'); }
+function rideOn(e) { RIDE.e = e; e.vel.set(0, 0, 0); e.state = 'idle'; toast('Riding the frog. Jump to leap, crouch to climb off'); sfx('mob', MOBDEF.frog.snd); }
+const _xUseAction = useAction;
+useAction = function () {
+  if (RIDE.e) { rideOff(); return; }
+  const e = ix.ent, it = heldItem();
+  if (e && MOBDEF[e.type].tameWith && !P.spectator) {
+    if (e.tame) { rideOn(e); return; }
+    if (it && it.key === MOBDEF[e.type].tameWith) {
+      useHeld(); sfx('eat'); e.fed = (e.fed || 0) + 1; _xHearts(e);
+      if (game.mode === 'creative' || e.fed >= 3 || Math.random() < .3) { e.tame = true; e.persist = true; e.flee = 0; toast('The frog trusts you now. Use it again to ride'); }
+      else toast('The frog ate the ' + it.name.toLowerCase() + '. Feed it more');
+      return;
+    }
+    if (!(it && it.food)) { toast('Feed it ' + ITEMS[I[MOBDEF[e.type].tameWith]].name.toLowerCase() + ' to tame it'); return; }
+  }
+  return _xUseAction();
+};
+const _xInteract = interact;
+interact = function (dt) {
+  _xInteract(dt);
+  const e = ix.ent; if (e && MOBDEF[e.type].tameWith && !RIDE.e) $('hint').textContent = MOBDEF[e.type].name + (e.tame ? ' · Use: ride' : ' · Use with berries: tame');
+  if (RIDE.e) $('hint').textContent = 'Crouch or use: climb off';
+};
+// the frog you ride is not a target for your own swings
+const _xPickMob = pickMob;
+pickMob = function (o, d, maxT) { const r = RIDE.e; if (!r) return _xPickMob(o, d, maxT); const i = mobs.indexOf(r); if (i >= 0) mobs.splice(i, 1); const h = _xPickMob(o, d, maxT); if (i >= 0) mobs.splice(i, 0, r); return h; };
+const _xUpdatePlayer = updatePlayer;
+updatePlayer = function (dt) {
+  const e = RIDE.e;
+  if (e && (P.dead || !mobs.includes(e))) RIDE.e = null;
+  if (!RIDE.e) return _xUpdatePlayer(dt);
+  const w = game.w, d = MOBDEF[e.type];
+  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touch.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  const jump = keys.Space || touch.jump, down = keys.KeyC || touch.down;
+  if (down) { rideOff(); return false; }
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+  const sprint = keys.ShiftLeft || keys.ShiftRight || touch.sprint, spd = sprint ? 7.5 : 4.2;
+  const inW = isLiquid(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .3), Math.floor(e.pos.z)));
+  const tx = (fx * mz + rx * mx) * spd, tz = (fz * mz + rz * mx) * spd, k = Math.min(1, dt * (e.onGround || inW ? 9 : 1.5));
+  e.vel.x += (tx - e.vel.x) * k; e.vel.z += (tz - e.vel.z) * k;
+  if (inW) { e.vel.y += (1.5 - e.vel.y) * Math.min(1, dt * 4); if (jump) e.vel.y = 6; } // frogs swim
+  else { e.vel.y -= 24 * dt; if (jump && !RIDE.jumpWas && e.onGround) { e.vel.y = 11.5; e.vel.x += fx * 3; e.vel.z += fz * 3; sfx('mob', d.snd); } }
+  RIDE.jumpWas = jump;
+  moveBody(e, dt, false);
+  if (Math.hypot(tx, tz) > .1) { let dy = P.yaw - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 10); }
+  if (e.pos.y < -10) { rideOff(); return false; }
+  P.pos.set(e.pos.x, e.pos.y + e.h * .72, e.pos.z); P.vel.set(0, 0, 0); P.onGround = true; P.peakY = P.pos.y; P.inWater = false; P.headWater = false;
+  return Math.hypot(e.vel.x, e.vel.z) > .5;
+};
+// tame frogs follow you around and the ridden one is moved by you, not by its own mind
+const _xUpdateMobs = updateMobs;
+updateMobs = function (dt) {
+  const tame = mobs.filter(e => e.tame), keep = [];
+  for (const e of tame) { const i = mobs.indexOf(e); mobs.splice(i, 1); keep.push([i, e]); }
+  _xUpdateMobs(dt);
+  for (const [i, e] of keep.reverse()) mobs.splice(Math.min(i, mobs.length), 0, e);
+  const w = game.w;
+  for (const e of tame) {
+    const d = MOBDEF[e.type]; if (!w.loaded(Math.floor(e.pos.x), Math.floor(e.pos.z))) continue;
+    e.hurtT -= dt; e.atkCd -= dt; e.t -= dt;
+    if (e !== RIDE.e) {
+      const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, dist = Math.hypot(dx, dz);
+      let spd = 0; if (dist > 24) { e.pos.set(P.pos.x + Math.sin(P.yaw) * 2, P.pos.y + .2, P.pos.z + Math.cos(P.yaw) * 2) /* catch up behind you */; e.vel.set(0, 0, 0); } else if (dist > 4) spd = dist > 10 ? d.run : d.speed * 1.3;
+      const tx = spd ? dx / dist : 0, tz = spd ? dz / dist : 0;
+      if (spd) { const ty = Math.atan2(-tx, -tz); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 8); }
+      const k = Math.min(1, dt * (e.onGround ? 10 : 2)); e.vel.x += (tx * spd - e.vel.x) * k; e.vel.z += (tz * spd - e.vel.z) * k;
+      const inW = isLiquid(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .3), Math.floor(e.pos.z)));
+      if (inW) e.vel.y += (2 - e.vel.y) * Math.min(1, dt * 4); else e.vel.y -= 27 * dt;
+      const vx = e.vel.x, vz = e.vel.z; moveBody(e, dt, false);
+      if (e.onGround && spd && (Math.abs(e.vel.x) < .01 && Math.abs(vx) > .3 || Math.abs(e.vel.z) < .01 && Math.abs(vz) > .3)) e.vel.y = 9;
+      e.state = spd ? 'wander' : 'idle';
+    }
+    const sp = Math.hypot(e.vel.x, e.vel.z); e.walk += sp * dt * 2.4;
+    if (e.anim) c3dAnimate(e, dt, sp, d);
+    e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw;
+    const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); }
+  }
+};
 // ===== Floating item drops: what you break or harvest pops out as a small 3D item that hovers, spins and sparkles until you pick it up =====
 const DROPS = { list: [], geo: new Map(), mats: null, max: MOBILE ? 60 : 160, sp: null };
 const dropSolid = id => { const b = BLOCKS[id]; return id !== B.air && !b.liquid && b.shape !== 'cross' && b.shape !== 'none'; };

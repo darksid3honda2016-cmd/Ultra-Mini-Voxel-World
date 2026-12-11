@@ -11,6 +11,10 @@ const C3D = {
     husk: { fit: 1.85, yaw: Math.PI, glow: 0xff7a30, atk: [1.4, 2.8], hop: .5 },
     crawler: { fit: .62, yaw: Math.PI, byLength: 1.5 },
     warden: { fit: 2.7, yaw: Math.PI, atk: [1.4, 2.8], hop: .5 },
+    frog: { fit: 1.1, yaw: Math.PI, byLength: 1.7 }, // big enough to ride
+    heron: { fit: 1.3, yaw: Math.PI },
+    owl: { fit: .6, yaw: Math.PI },
+    fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
   },
   src: {}, // type -> { scene, clips:{idle,walk,run,attack,death}, scale, offY }
   loading: false,
@@ -54,12 +58,14 @@ function c3dPrepare(type, gl) {
     // PC copy keeps the normal map (Phong); phone uses Lambert. Glowing eyes and cracks come from the emissive map.
     const pc = typeof UMV_EDITION !== 'undefined' && UMV_EDITION === 'pc';
     const mats = src.map(m => {
-      const o2 = { map: m.map || null, color: m.map ? 0xffffff : (m.color || new THREE.Color(0x888888)).getHex(), skinning: !!o.isSkinnedMesh, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, side: m.side };
+      const o2 = { map: m.map || null, color: m.map && !o.geometry.attributes.color ? 0xffffff : (m.color || new THREE.Color(0x888888)).getHex(), skinning: !!o.isSkinnedMesh, vertexColors: !!o.geometry.attributes.color, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, side: m.side };
       if (m.emissiveMap) { o2.emissiveMap = m.emissiveMap; o2.emissive = new THREE.Color(def.glow || 0xffffff); }
+      else if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) o2.emissive = m.emissive.clone(); // glowing cubes of a voxel model
       let n; if (pc && m.normalMap) { o2.normalMap = m.normalMap; o2.shininess = 8; o2.specular = new THREE.Color(0x151515); n = new THREE.MeshPhongMaterial(o2); } else n = new THREE.MeshLambertMaterial(o2);
       // the game draws without sRGB output, so textures are used as stored, like the block colours
       for (const t of [n.map, n.emissiveMap]) if (t) { t.encoding = THREE.LinearEncoding; t.needsUpdate = true; }
-      if (n.map) n.map.anisotropy = pc ? 8 : 2; n.userData.base = n.color.clone(); return n;
+      if (n.map && n.vertexColors) { n.map.magFilter = THREE.NearestFilter; } // cube tile of a voxel model keeps hard edges
+      if (n.map) n.map.anisotropy = pc ? 8 : 2; n.userData.base = n.color.clone(); if (m.userData && m.userData.lid) n.userData.lid = [...m.userData.lid]; return n;
     });
     o.material = Array.isArray(o.material) ? mats : mats[0];
   });
@@ -109,7 +115,9 @@ function c3dMake(type) {
   inner.add(model); inner.scale.setScalar(s.scale); inner.rotation.y = def.yaw; g.add(inner);
   const mixer = new THREE.AnimationMixer(model), act = {};
   for (const k in s.clips) { act[k] = mixer.clipAction(s.clips[k]); if (k === 'attack' || k === 'death') { act[k].setLoop(THREE.LoopOnce, 1); act[k].clampWhenFinished = true; } }
-  const anim = { mixer, act, cur: null, atkT: 0 };
+  const bone = n => model.getObjectByName(n) || null;
+  const anim = { mixer, act, cur: null, atkT: 0, type, bones: { head: bone('Head'), neck: bone('Neck1') || bone('Neck'), spine: bone('Spine1'), jaw: bone('Jaw'), tail: ['Tail1', 'Tail2', 'Tail3'].map(bone).filter(Boolean) }, eyes: mats.filter(m => m.userData.lid), dt: null };
+  for (const m of anim.eyes) m.userData.open = m.userData.base.clone();
   if (act.idle) { act.idle.play(); anim.cur = 'idle'; }
   return { g, parts: { legs: [] }, mats, anim };
 }
@@ -132,6 +140,59 @@ function c3dAnimate(e, dt, sp, d) {
     if (a.act.run) a.act.run.timeScale = clamp(sp / Math.max(1, d.run), .6, 1.5);
   }
   a.mixer.update(dt);
+  c3dDetail(e, dt, sp, d);
+}
+// ----- small lifelike motion on top of the clips: blinking, eyes and head that follow you or glance around,
+// breathing, tail sway and flicks, and a few idle habits (look around, sniff or preen, head shake, chew)
+const _dq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+function c3dTurn(b, axis, ang) { // turn a bone by ang around a world axis, after the clip has posed it
+  if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _ax.copy(axis).applyQuaternion(_pq.invert()); _dq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_dq);
+}
+const C3D_BIRDS = { heron: 1, owl: 1 }, C3D_UPRIGHT = { husk: 1, warden: 1 };
+function c3dDetail(e, dt, sp, d) {
+  const a = e.anim, B = a.bones; if (!B.head) return;
+  const pl = typeof P !== 'undefined' ? P : null, dx = pl ? pl.pos.x - e.pos.x : 99, dz = pl ? pl.pos.z - e.pos.z : 99, dist = Math.hypot(dx, dz);
+  if (dist > 32 || e.dying) return; // too far to see the detail
+  const S = a.dt || (a.dt = { t: Math.random() * 9, ly: 0, lp: 0, ty: 0, tp: 0, glance: 1 + Math.random() * 3, blink: 1 + Math.random() * 4, shut: 0, idle: 3 + Math.random() * 5, act: null, at: 0, flick: 2 + Math.random() * 5, fl: 0 });
+  S.t += dt; S.glance -= dt; S.blink -= dt; S.flick -= dt;
+  const bird = C3D_BIRDS[a.type], upright = C3D_UPRIGHT[a.type], lim = a.type === 'owl' ? 2.2 : bird ? 1.3 : upright ? .9 : 1.0;
+  // where to look: at you when you are close and in front, else a glance somewhere every few seconds
+  const rel = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - e.yaw), Math.cos(Math.atan2(-dx, -dz) - e.yaw));
+  if (e.state === 'flee' || sp > (d.run || 4) * .8) { S.ty = 0; S.tp = 0; }
+  else if (pl && dist < 11 && dist > e.hw + .6 && Math.abs(rel) < lim + .5) { S.ty = clamp(rel, -lim, lim); S.tp = clamp(Math.atan2(pl.pos.y + 1.5 - (e.pos.y + e.h * .85), dist), -.45, .45); }
+  else if (S.glance <= 0) { S.glance = 1.5 + Math.random() * 3; const r = Math.random(); S.ty = r < .3 ? 0 : (Math.random() * 2 - 1) * lim * .7; S.tp = (Math.random() * 2 - 1) * .2; }
+  // idle habits while standing still
+  let hy = 0, hp = 0, jaw = 0, tail = 0;
+  if (sp < .25 && e.state !== 'chase') {
+    S.idle -= dt;
+    if (!S.act && S.idle <= 0) { const opts = upright ? ['look', 'shake'] : bird ? ['look', 'preen', 'shake'] : ['look', 'sniff', 'shake', 'tail']; S.act = opts[Math.floor(Math.random() * opts.length)]; S.at = 0; S.idle = 4 + Math.random() * 6; }
+  } else S.act = null;
+  if (S.act) {
+    S.at += dt; const k = S.at;
+    if (S.act === 'look') { const u = k / 3; hy = Math.sin(u * Math.PI * 2) * lim * .8 * Math.sin(Math.min(1, u) * Math.PI); if (u >= 1) S.act = null; }
+    else if (S.act === 'sniff') { const u = k / 2.4; hp = -.55 * Math.sin(Math.min(1, u) * Math.PI); jaw = u > .25 && u < .8 ? .08 * (1 + Math.sin(k * 18)) : 0; hp += .04 * Math.sin(k * 14) * (u > .2 && u < .8); if (u >= 1) S.act = null; }
+    else if (S.act === 'preen') { const u = k / 2.2, w = Math.sin(Math.min(1, u) * Math.PI); hy = 1.5 * w * (S.side || (S.side = Math.random() < .5 ? -1 : 1)); hp = -.5 * w + .06 * Math.sin(k * 20) * w; if (u >= 1) { S.act = null; S.side = 0; } }
+    else if (S.act === 'shake') { const u = k / .7; hy = .35 * Math.sin(k * 26) * (1 - Math.min(1, u)); if (u >= 1) S.act = null; }
+    else if (S.act === 'tail') { const u = k / 1.2; tail = .5 * Math.sin(k * 16) * (1 - Math.min(1, u)); if (u >= 1) S.act = null; }
+  }
+  // follow the look target smoothly; an idle habit takes over the head while it plays
+  const kk = Math.min(1, dt * (S.act ? 3 : 5)); S.ly += ((S.act ? 0 : S.ty) - S.ly) * kk; S.lp += ((S.act ? 0 : S.tp) - S.lp) * kk;
+  const yaw = S.ly + hy, pitch = S.lp + hp;
+  _ax.set(Math.cos(e.yaw), 0, -Math.sin(e.yaw)); const right = _ax.clone();
+  c3dTurn(B.neck, _up, yaw * .4); c3dTurn(B.head, _up, yaw * .6);
+  c3dTurn(B.neck, right, pitch * .4); c3dTurn(B.head, right, pitch * .6);
+  // breathing: the chest rises and falls, faster after running
+  const br = Math.sin(S.t * (sp > 3 ? 7 : 2.4)) * (sp > 3 ? .03 : .022);
+  c3dTurn(B.spine, right, br); c3dTurn(B.neck, right, -br * .7);
+  if (B.jaw && jaw) c3dTurn(B.jaw, right, -jaw);
+  // tail: slow sway with a quick flick now and then
+  if (B.tail.length) { if (S.flick <= 0) { S.flick = 2 + Math.random() * 6; S.fl = .5; } S.fl = Math.max(0, S.fl - dt); const sway = .08 * Math.sin(S.t * 1.3) + tail + (S.fl > 0 ? .35 * Math.sin(S.fl * 30) * S.fl * 2 : 0); for (const b of B.tail) c3dTurn(b, _up, sway); }
+  // blinking: eye cubes take the colour of the skin around them for a moment, sometimes twice
+  if (a.eyes.length) {
+    if (S.blink <= 0) { S.shut = .13; S.blink = Math.random() < .2 ? .25 : 2 + Math.random() * 4.5; }
+    S.shut -= dt; const shut = S.shut > 0;
+    if (shut !== S.wasShut) { for (const m of a.eyes) { if (shut) m.userData.base.setRGB(m.userData.lid[0], m.userData.lid[1], m.userData.lid[2]); else m.userData.base.copy(m.userData.open); } S.wasShut = shut; }
+  }
 }
 // A short death animation before the body is removed; returns true when one was started.
 function c3dDie(e) {
