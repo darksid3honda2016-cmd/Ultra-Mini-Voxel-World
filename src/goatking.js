@@ -1,26 +1,28 @@
-// ===== The G.O.A.T. King: a crypt boss of the player's own design =====
-// A black goat king in gold-trimmed armour and a crown, who rules about half of the crypts from a throne hall with a
-// green rune circle and green-fire braziers. Green flame licks around him all the time. His power move: he summons a
-// ball of green flame in his hand and hurls it. Below half health he hurls three at once and sends out rings of green
-// fire along the floor that you jump over. Killing him puts out his hidden flame (the crypt's saved record), unseals
-// his chest and drops his crown, which you can wear.
+// ===== The crypts of the Hollowhorn =====
+// About half of the crypts are the lair of the Hollowhorn, a boss of my own design for this world: a towering forest giant of
+// dark bark and roots, hung with moss, with an elk-skull face, great antlers and an amber ember burning in its open ribcage.
+// The lair has a built entrance with two stone wolves (its hunting hounds) on pedestals, and a throne hall with a green rune
+// circle and green fire on its braziers. Its moves: it leaps and slams the floor so a line of roots bursts up toward you; it
+// flings amber spore pods that burst; below half health it roars and sends a ring of roots out along the floor to jump.
+// Killing it puts out the hidden flame (the crypt's saved record), unseals its chest and drops its antler crown.
+// (The old G.O.A.T. crown stays defined so that a crown already in a saved inventory still loads.)
 { const { key, name, id, ...helm } = ITEMS[I.iron_head]; defI('goat_crown', 'Crown of the G.O.A.T.', Object.assign(helm, { armor: (helm.armor || 2) + 1, adur: (helm.adur || 200) * 2, weight: 1 })); }
 CB_ICON.goat_crown = p => { p('#d8a830', [3, 7, 10, 5]); p('#f0c848', [3, 4, 2, 3], [7, 3, 2, 4], [11, 4, 2, 3]); p('#5cff6a', [7, 8, 2, 2], [4, 9, 1, 1], [11, 9, 1, 1]); p('#8a6418', [3, 11, 10, 1]); };
-MOBDEF.goat_king = { name: 'G.O.A.T. King', hp: 200, hw: .5, h: 2.6, speed: 2.3, run: 4.4, kind: 'hostile', dmg: 6, drops: [['goat_crown', 1, 1], ['iron_ingot', 4, 7], ['rare_pelt', 1, 2]], col: [0x1a1a1c, 0x141416, 0x2a2a2a], snd: 70, boss: true };
 const GK = { fx: null, n: 420, i: 0, life: null, vel: null, col0: null, size: null, circles: new Map(), orbs: [], rings: [], told: {} };
 const _gkV = new THREE.Vector3(), _gkM = new THREE.Matrix4(), _gkQ = new THREE.Quaternion(), _gkS = new THREE.Vector3(), _gkC = new THREE.Color(), _gkP = new THREE.Vector3();
 const GK_HOT = new THREE.Color(.75, 1, .55), GK_COOL = new THREE.Color(.02, .32, .08);
+const GK_PAL = [[GK_COOL, GK_HOT], [new THREE.Color(.3, .06, 0), new THREE.Color(1, .82, .4)], [new THREE.Color(.12, .2, .03), new THREE.Color(.85, 1, .45)]]; // green fire, amber ember, moss spore
 // ----- green flame: one pool of small glowing cubes shared by the aura, the braziers, the orbs and the rings
 function gkFx() {
   if (GK.fx) return GK.fx;
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }), GK.n);
-  m.frustumCulled = false; m.renderOrder = 5; GK.life = new Float32Array(GK.n); GK.max = new Float32Array(GK.n); GK.pos = new Float32Array(GK.n * 3); GK.vel = new Float32Array(GK.n * 3); GK.size = new Float32Array(GK.n);
+  m.frustumCulled = false; m.renderOrder = 5; GK.life = new Float32Array(GK.n); GK.max = new Float32Array(GK.n); GK.pos = new Float32Array(GK.n * 3); GK.vel = new Float32Array(GK.n * 3); GK.size = new Float32Array(GK.n); GK.pal = new Uint8Array(GK.n);
   _gkM.makeScale(0, 0, 0); for (let i = 0; i < GK.n; i++) { m.setMatrixAt(i, _gkM); m.setColorAt(i, GK_HOT); }
   scene.add(m); return GK.fx = m;
 }
-function gkFlame(x, y, z, vx, vy, vz, size, life) {
+function gkFlame(x, y, z, vx, vy, vz, size, life, pal = 0) {
   gkFx(); const i = GK.i = (GK.i + 1) % GK.n;
-  GK.pos[i * 3] = x; GK.pos[i * 3 + 1] = y; GK.pos[i * 3 + 2] = z; GK.vel[i * 3] = vx; GK.vel[i * 3 + 1] = vy; GK.vel[i * 3 + 2] = vz; GK.size[i] = size; GK.life[i] = GK.max[i] = life;
+  GK.pos[i * 3] = x; GK.pos[i * 3 + 1] = y; GK.pos[i * 3 + 2] = z; GK.vel[i * 3] = vx; GK.vel[i * 3 + 1] = vy; GK.vel[i * 3 + 2] = vz; GK.size[i] = size; GK.life[i] = GK.max[i] = life; GK.pal[i] = pal;
 }
 function gkFxTick(dt) {
   const m = GK.fx; if (!m) return; let any = false;
@@ -28,7 +30,7 @@ function gkFxTick(dt) {
     if (GK.life[i] <= 0) continue; any = true; GK.life[i] -= dt; const k = Math.max(0, GK.life[i] / GK.max[i]);
     GK.vel[i * 3 + 1] += dt * .8; for (let a = 0; a < 3; a++) GK.pos[i * 3 + a] += GK.vel[i * 3 + a] * dt;
     const s = GK.life[i] > 0 ? GK.size[i] * (.35 + .65 * k) : 0; _gkS.set(s, s, s); _gkP.set(GK.pos[i * 3], GK.pos[i * 3 + 1], GK.pos[i * 3 + 2]);
-    _gkQ.setFromAxisAngle(_gkV.set(0, 1, 0), i + k * 2); m.setMatrixAt(i, _gkM.compose(_gkP, _gkQ, _gkS)); m.setColorAt(i, _gkC.copy(GK_COOL).lerp(GK_HOT, k * k));
+    _gkQ.setFromAxisAngle(_gkV.set(0, 1, 0), i + k * 2); m.setMatrixAt(i, _gkM.compose(_gkP, _gkQ, _gkS)); m.setColorAt(i, _gkC.copy(GK_PAL[GK.pal[i]][0]).lerp(GK_PAL[GK.pal[i]][1], k * k));
   }
   if (any || m.visible) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
@@ -52,105 +54,121 @@ function gkCircle(site) {
   o = { m, t: 0 }; GK.circles.set(site.id, o); return o;
 }
 function gkDropCircle(id) { const o = GK.circles.get(id); if (!o) return; scene.remove(o.m); o.m.material.dispose(); o.m.geometry.dispose(); GK.circles.delete(id); }
-// ----- the king himself
-function gkHand(e) { if (e._hand === undefined) { e._hand = null; e.mesh.traverse(o => { if (!e._hand && o.isBone && /RightHand$/.test(o.name)) e._hand = o; }); } return e._hand; }
-function gkHandPos(e, v) { const h = gkHand(e); if (h) return h.getWorldPosition(v); return v.set(e.pos.x - Math.cos(e.yaw) * .6, e.pos.y + 1.6, e.pos.z + Math.sin(e.yaw) * .6); }
-function gkSetup(e) {
-  if (e.gk) return; e.gk = { cast: -1, castT: 3.5, ringT: 8, hitCd: 0, phase: 1, thrown: false, fan: 1 }; e.aggro = 999;
-  if (e.anim) for (const m of e.anim.eyes || []) { m.userData.base.setRGB(.45, 1, .5); m.userData.open = m.userData.base.clone(); if (m.emissive) m.emissive.setRGB(.25, .9, .3); }
+// ----- the Hollowhorn
+{ const { key, name, id, ...helm } = ITEMS[I.iron_head]; defI('antler_crown', 'Antler Crown of the Hollowhorn', Object.assign(helm, { armor: (helm.armor || 2) + 1, adur: (helm.adur || 200) * 2, weight: 1 })); }
+CB_ICON.antler_crown = p => { p('#e8e0c8', [5, 8, 6, 5]); p('#6a4a2a', [2, 2, 1, 5], [3, 5, 3, 1], [1, 3, 1, 1], [13, 2, 1, 5], [10, 5, 3, 1], [14, 3, 1, 1], [4, 3, 1, 2], [11, 3, 1, 2]); p('#ffb040', [6, 10, 1, 1], [9, 10, 1, 1]); p('#4a7a28', [5, 13, 6, 1]); };
+MOBDEF.hollowhorn = { name: 'The Hollowhorn', hp: 220, hw: .55, h: 3.3, speed: 2.1, run: 4, kind: 'hostile', dmg: 7, drops: [['antler_crown', 1, 1], ['iron_ingot', 4, 7], ['rare_pelt', 1, 2]], col: [0x2a1c12, 0x3a5a20, 0xd8d0b8], snd: 55, boss: true };
+const HH = { roots: [], spores: [], rings: [], geo: null, mat: null };
+function hhRootMesh() {
+  if (!HH.geo) { HH.geo = new THREE.ConeGeometry(.22, 1.7, 5); HH.geo.translate(0, .85, 0); HH.mat = new THREE.MeshLambertMaterial({ color: 0x4a3018, emissive: 0x2a0e00 }); }
+  const m = new THREE.Mesh(HH.geo, HH.mat); m.frustumCulled = false; scene.add(m); return m;
 }
-function gkFace(e) { e.yaw = Math.atan2(-(P.pos.x - e.pos.x), -(P.pos.z - e.pos.z)); }
-function gkCastStart(e) {
-  const g = e.gk; g.cast = 0; g.thrown = false; g.fan = g.phase > 1 ? 3 : 1; g.len = typeof c3dOnce === 'function' && e.anim ? c3dOnce(e, 'cast', 1.7) || 1.7 : 1.7;
-  tone(110, 1, 'sawtooth', .05, 330); tone(220, .9, 'sine', .04, 660, .1);
+// a root bursts up through the floor at x,z, standing on the first solid block below y
+function hhRoot(x, y, z, dmg) {
+  const w = game.w; let gy = Math.floor(y); for (let k = 0; k < 4 && !isOpq(w.get(Math.floor(x), gy - 1, Math.floor(z))); k++) gy--;
+  if (isOpq(w.get(Math.floor(x), gy, Math.floor(z)))) return;
+  const m = hhRootMesh(); m.position.set(x, gy, z); m.rotation.set((Math.random() - .5) * .5, Math.random() * 6.3, (Math.random() - .5) * .5); m.scale.set(1, .01, 1);
+  HH.roots.push({ m, t: 0, x, y: gy, z, dmg, hit: false });
+  for (let q = 0; q < 5; q++) gkFlame(x + (Math.random() - .5) * .6, gy + .1, z + (Math.random() - .5) * .6, (Math.random() - .5) * 1.5, 1 + Math.random() * 1.5, (Math.random() - .5) * 1.5, .12 + Math.random() * .1, .5, q < 2 ? 1 : 2);
 }
-function gkThrow(e) {
-  const g = e.gk, o = gkHandPos(e, new THREE.Vector3()); g.thrown = true; tone(520, .35, 'triangle', .06, 140);
-  const tgt = _gkV.set(P.pos.x, P.pos.y + 1, P.pos.z), dist = o.distanceTo(tgt), sp = 13; tgt.addScaledVector(P.vel, dist / sp * .5);
-  const base = tgt.clone().sub(o).normalize();
-  for (let k = 0; k < g.fan; k++) {
-    const a = (k - (g.fan - 1) / 2) * .32, v = base.clone().applyAxisAngle(_gkS.set(0, 1, 0), a).multiplyScalar(sp);
-    GK.orbs.push({ pos: o.clone(), vel: v, life: 4, home: k === (g.fan - 1) / 2 ? .7 : 0, owner: e });
+function hhRoots(dt) {
+  for (let i = HH.roots.length - 1; i >= 0; i--) {
+    const r = HH.roots[i]; r.t += dt; const up = Math.min(1, r.t / .12), down = Math.max(0, (r.t - .9) / .35), s = Math.max(.01, up * (1 - down));
+    r.m.scale.set(.6 + .4 * s, s * (1 + .1 * Math.sin(r.t * 30) * (1 - up)), .6 + .4 * s);
+    if (!r.hit && r.t < .3 && !P.dead && Math.abs(P.pos.x - r.x) < .75 && Math.abs(P.pos.z - r.z) < .75 && P.pos.y < r.y + 1.4 && P.pos.y > r.y - 1) { r.hit = true; damage(r.dmg, 'mob', new THREE.Vector3(r.x, r.y, r.z)); P.vel.y = Math.max(P.vel.y, 6); }
+    if (r.t > 1.25) { scene.remove(r.m); HH.roots.splice(i, 1); }
   }
 }
-function gkBoom(p, owner) {
-  sfx('boom'); for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, s = 2 + Math.random() * 4; gkFlame(p.x, p.y, p.z, Math.cos(a) * s * Math.sqrt(1 - u * u), u * s + 1, Math.sin(a) * s * Math.sqrt(1 - u * u), .16 + Math.random() * .14, .4 + Math.random() * .4); }
-  const d = Math.hypot(P.pos.x - p.x, P.pos.y + .9 - p.y, P.pos.z - p.z); if (d < 2.4 && !P.dead) damage(d < 1.1 ? 7 : 4, 'mob', p.clone());
+// the line of roots it sends toward you when it lands from its leap
+function hhRootLine(e) {
+  const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1, n = Math.min(14, Math.ceil(d) + 3);
+  for (let k = 1; k <= n; k++) HH.rings.push({ delay: k * .07, x: e.pos.x + dx / d * k * 1.05, y: e.pos.y + 1, z: e.pos.z + dz / d * k * 1.05, line: true });
+  sfx('boom'); tone(55, .8, 'sawtooth', .07, 35);
+  if (!HH.told) { HH.told = 1; toast('Roots burst from the floor toward you: step aside'); }
 }
-function gkOrbs(dt) {
+// below half health: a ring of roots runs out along the floor from its feet; jump it
+function hhRingStart(e) { HH.rings.push({ ring: true, x: e.pos.x, z: e.pos.z, y: e.pos.y + 1, r: .8, next: .8, hit: false }); tone(48, 1.2, 'sawtooth', .08, 30); sfx('boom'); if (!HH.toldRing) { HH.toldRing = 1; toast('Jump over the ring of roots'); } }
+function hhRings(dt) {
+  for (let i = HH.rings.length - 1; i >= 0; i--) {
+    const r = HH.rings[i];
+    if (r.line) { r.delay -= dt; if (r.delay <= 0) { hhRoot(r.x, r.y, r.z, 6); HH.rings.splice(i, 1); } continue; }
+    r.r += dt * 5.5;
+    while (r.next < r.r) { const n = Math.ceil(r.next * 2.2); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r.next; hhRoot(r.x + Math.cos(a) * r.next, r.y, r.z + Math.sin(a) * r.next, 5); } r.next += .9; }
+    if (r.r > 10) HH.rings.splice(i, 1);
+  }
+}
+// an amber spore pod: lobbed in an arc, bursts on landing in a cloud of embers and spores
+function hhSporeThrow(e, n) {
+  const o = gkHandPos(e, new THREE.Vector3()); tone(300, .3, 'triangle', .05, 120);
+  for (let k = 0; k < n; k++) {
+    const a = (k - (n - 1) / 2) * .35, dx = P.pos.x - o.x, dz = P.pos.z - o.z, d = Math.hypot(dx, dz) || 1, t = Math.max(.7, d / 10);
+    const ca = Math.cos(a), sa = Math.sin(a), vx = (dx * ca - dz * sa) / t, vz = (dx * sa + dz * ca) / t, vy = (P.pos.y + .5 - o.y) / t + 9 * t / 2;
+    HH.spores.push({ pos: o.clone(), vel: new THREE.Vector3(vx, vy, vz), life: 4 });
+  }
+}
+function hhSpores(dt) {
   const w = game.w;
-  for (let i = GK.orbs.length - 1; i >= 0; i--) {
-    const o = GK.orbs[i]; o.life -= dt;
-    if (o.home > 0) { o.home -= dt; const want = _gkV.set(P.pos.x - o.pos.x, P.pos.y + 1 - o.pos.y, P.pos.z - o.pos.z).normalize().multiplyScalar(o.vel.length()); o.vel.lerp(want, Math.min(1, dt * 2.2)); }
-    o.pos.addScaledVector(o.vel, dt);
-    for (let k = 0; k < 3; k++) gkFlame(o.pos.x + (Math.random() - .5) * .35, o.pos.y + (Math.random() - .5) * .35, o.pos.z + (Math.random() - .5) * .35, (Math.random() - .5) * .6, .3, (Math.random() - .5) * .6, .2 + Math.random() * .12, .3 + Math.random() * .2);
-    gkFlame(o.pos.x, o.pos.y, o.pos.z, 0, 0, 0, .42, .06);
+  for (let i = HH.spores.length - 1; i >= 0; i--) {
+    const o = HH.spores[i]; o.life -= dt; o.vel.y -= 9 * dt; o.pos.addScaledVector(o.vel, dt);
+    gkFlame(o.pos.x, o.pos.y, o.pos.z, 0, 0, 0, .34, .06, 1);
+    if (Math.random() < .7) gkFlame(o.pos.x + (Math.random() - .5) * .3, o.pos.y + (Math.random() - .5) * .3, o.pos.z + (Math.random() - .5) * .3, (Math.random() - .5) * .4, .2, (Math.random() - .5) * .4, .14, .4, 2);
     const hitP = Math.abs(o.pos.x - P.pos.x) < .6 && Math.abs(o.pos.z - P.pos.z) < .6 && o.pos.y > P.pos.y - .2 && o.pos.y < P.pos.y + 2;
-    if (hitP || o.life <= 0 || isOpq(w.get(Math.floor(o.pos.x), Math.floor(o.pos.y), Math.floor(o.pos.z)))) { gkBoom(o.pos, o.owner); GK.orbs.splice(i, 1); }
+    if (hitP || o.life <= 0 || isOpq(w.get(Math.floor(o.pos.x), Math.floor(o.pos.y), Math.floor(o.pos.z)))) {
+      sfx('boom'); for (let k = 0; k < 24; k++) { const a = Math.random() * 6.283, u = Math.random(), sp = 1.5 + Math.random() * 3; gkFlame(o.pos.x, o.pos.y + .2, o.pos.z, Math.cos(a) * sp, u * 2.5, Math.sin(a) * sp, .14 + Math.random() * .14, .5 + Math.random() * .5, k % 3 ? 2 : 1); }
+      const d = Math.hypot(P.pos.x - o.pos.x, P.pos.y + .9 - o.pos.y, P.pos.z - o.pos.z); if (d < 2.3 && !P.dead) damage(d < 1.1 ? 6 : 3, 'mob', o.pos.clone());
+      HH.spores.splice(i, 1);
+    }
   }
 }
-// a ring of green fire runs out along the floor from his feet: jump it
-function gkRingStart(e) {
-  GK.rings.push({ x: e.pos.x, z: e.pos.z, y: e.pos.y, r: .8, hit: false }); tone(70, 1, 'sawtooth', .07, 40); sfx('boom');
-  if (!GK.told.ring) { GK.told.ring = 1; toast('Jump over the ring of green fire'); }
+function gkHand(e) { if (e._hand === undefined) { e._hand = null; e.mesh.traverse(o => { if (!e._hand && o.isBone && /RightHand$/.test(o.name)) e._hand = o; }); } return e._hand; }
+function gkHandPos(e, v) { const h = gkHand(e); if (h) return h.getWorldPosition(v); return v.set(e.pos.x, e.pos.y + 2.2, e.pos.z); }
+function hhFace(e) { e.yaw = Math.atan2(-(P.pos.x - e.pos.x), -(P.pos.z - e.pos.z)); }
+function hhSetup(e) { if (!e.hh) { e.hh = { act: -1, kind: '', slamT: 4, sporeT: 7, ringT: 8, hitCd: 0, phase: 1, done: false }; e.aggro = 999; } }
+function hhStart(e, kind) {
+  const h = e.hh; h.act = 0; h.kind = kind; h.done = false;
+  h.len = kind === 'slam' ? (typeof c3dOnce === 'function' && e.anim ? c3dOnce(e, 'cast', 2.4) || 2.4 : 2.4) : (typeof c3dOnce === 'function' && e.anim ? c3dOnce(e, 'attack', 1) || 1 : 1);
+  if (kind === 'slam') { tone(80, .9, 'sawtooth', .06, 160); sfx('mob', 55); }
 }
-function gkRings(dt) {
-  for (let i = GK.rings.length - 1; i >= 0; i--) {
-    const r = GK.rings[i]; r.r += dt * 6.5; const n = Math.ceil(r.r * 3.2);
-    for (let k = 0; k < n; k++) if (Math.random() < .45) { const a = Math.random() * 6.283; gkFlame(r.x + Math.cos(a) * r.r, r.y + .15, r.z + Math.sin(a) * r.r, 0, 1.4 + Math.random(), 0, .18 + Math.random() * .1, .35); }
-    const d = Math.hypot(P.pos.x - r.x, P.pos.z - r.z);
-    if (!r.hit && Math.abs(d - r.r) < .6 && P.pos.y < r.y + .7 && !P.dead) { r.hit = true; damage(5, 'mob', new THREE.Vector3(r.x, r.y, r.z)); }
-    if (r.r > 11) GK.rings.splice(i, 1);
-  }
-}
-function gkAura(e, dt) {
-  const k = e.gk.phase > 1 ? 1.6 : 1, n = Math.random() < dt * 40 * k ? 2 : 1;
-  for (let q = 0; q < n; q++) {
-    const a = Math.random() * 6.283, r = .45 + Math.random() * .45, y = Math.random() * e.h * .85;
-    gkFlame(e.pos.x + Math.cos(a) * r, e.pos.y + y, e.pos.z + Math.sin(a) * r, Math.cos(a) * .2, .7 + Math.random() * .9, Math.sin(a) * .2, .08 + Math.random() * .08, .45 + Math.random() * .5);
-  }
-  if (e.gk.cast >= 0 && !e.gk.thrown) { // the orb gathers in his hand
-    const h = gkHandPos(e, _gkP), g = Math.min(1, e.gk.cast / (e.gk.len * .55));
-    for (let q = 0; q < 3; q++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, rr = .5 * (1.2 - g); gkFlame(h.x + Math.cos(a) * rr, h.y + u * rr, h.z + Math.sin(a) * rr, -Math.cos(a) * rr * 2, -u * rr * 2 + .2, -Math.sin(a) * rr * 2, .1 + g * .12, .25); }
-    gkFlame(h.x, h.y, h.z, 0, 0, 0, .12 + g * .32, .05);
-  }
-}
-function gkKing(e, dt) {
-  const g = e.gk, d = MOBDEF.goat_king, dist = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), can = !P.dead && !P.spectator && (game.mode === 'creative' || R().damage && R().hostiles !== false);
-  g.hitCd -= dt;
-  if (g.phase === 1 && e.hp < d.hp / 2) { g.phase = 2; toast("The G.O.A.T. King's green fire burns hotter"); sfx('boom'); tone(60, 1.4, 'sawtooth', .07, 120); }
-  if (g.cast >= 0) {
-    g.cast += dt; e.vel.x = e.vel.z = 0; gkFace(e); e.atkCd = 0;
-    if (!g.thrown && g.cast >= g.len * .55) gkThrow(e);
-    if (g.cast >= g.len) { g.cast = -1; g.castT = (g.phase > 1 ? 3.2 : 5) + Math.random() * 2; }
+function hhBoss(e, dt) {
+  const h = e.hh, d = MOBDEF.hollowhorn, dist = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), can = !P.dead && !P.spectator && (game.mode === 'creative' || R().damage && R().hostiles !== false);
+  h.hitCd -= dt;
+  if (h.phase === 1 && e.hp < d.hp / 2) { h.phase = 2; toast('The Hollowhorn roars and its ember heart blazes'); sfx('boom'); tone(45, 1.6, 'sawtooth', .08, 90); }
+  if (h.act >= 0) {
+    h.act += dt; e.vel.x = e.vel.z = 0; hhFace(e); e.atkCd = 0;
+    if (!h.done && h.act >= h.len * (h.kind === 'slam' ? .58 : .45)) { h.done = true; if (h.kind === 'slam') { hhRootLine(e); if (h.phase > 1) hhSporeThrow(e, 2); } else hhSporeThrow(e, h.phase > 1 ? 3 : 1); }
+    if (h.act >= h.len) { h.act = -1; }
   } else if (can) {
-    g.castT -= dt; g.ringT -= dt;
-    if (g.phase > 1 && g.ringT <= 0 && dist < 9) { g.ringT = 7 + Math.random() * 3; gkRingStart(e); if (e.anim && typeof c3dOnce === 'function') c3dOnce(e, 'attack', .9); }
-    else if (g.castT <= 0 && dist > 3.5 && dist < 22 && cbSight(e)) gkCastStart(e);
+    h.slamT -= dt; h.sporeT -= dt; h.ringT -= dt;
+    if (h.phase > 1 && h.ringT <= 0 && dist < 9) { h.ringT = 7 + Math.random() * 3; hhRingStart(e); if (e.anim && typeof c3dOnce === 'function') c3dOnce(e, 'attack', .9); }
+    else if (h.slamT <= 0 && dist > 2.5 && dist < 16 && cbSight(e)) { h.slamT = (h.phase > 1 ? 4.5 : 6.5) + Math.random() * 2; hhStart(e, 'slam'); }
+    else if (h.sporeT <= 0 && dist > 4 && dist < 20 && cbSight(e)) { h.sporeT = (h.phase > 1 ? 4 : 6) + Math.random() * 2; hhStart(e, 'spore'); }
   }
-  gkAura(e, dt);
-  // he carries his own green light: never darker than his flame
-  if (typeof mobLight === 'function') { const L = Math.max(mobLight(e), .7) * 1.25; for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L); if (e.hurtT > 0) m.color.lerp(_gkC.setRGB(1, .15, .1), .6); } }
+  // the ember in its chest: drifting amber sparks and falling moss
+  const chest = _gkP.set(e.pos.x, e.pos.y + e.h * .62, e.pos.z), heat = h.phase > 1 ? 2 : 1;
+  if (Math.random() < dt * 14 * heat) gkFlame(chest.x + (Math.random() - .5) * .4, chest.y + (Math.random() - .5) * .4, chest.z + (Math.random() - .5) * .4, (Math.random() - .5) * .4, .6 + Math.random() * .6, (Math.random() - .5) * .4, .07 + Math.random() * .06, .6 + Math.random() * .5, 1);
+  if (Math.random() < dt * 5) gkFlame(e.pos.x + (Math.random() - .5) * 1.2, e.pos.y + e.h * (.3 + Math.random() * .6), e.pos.z + (Math.random() - .5) * 1.2, 0, -.9, 0, .06, 1.2, 2);
+  if (typeof mobLight === 'function') { const L = Math.max(mobLight(e), .55) * 1.15; for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L); if (e.hurtT > 0) m.color.lerp(_gkC.setRGB(1, .15, .1), .6); } }
 }
-const _gkHurt = hurtMob;
+const _hhHurt = hurtMob;
 hurtMob = function (e, dmg, from) {
-  const r = _gkHurt(e, dmg, from);
-  if (e.type === 'goat_king' && e.gk && e.hp > 0 && e.gk.cast < 0 && e.gk.hitCd <= 0 && dmg >= 4 && typeof c3dOnce === 'function') { e.gk.hitCd = 3; c3dOnce(e, 'hit', .7); }
+  const r = _hhHurt(e, dmg, from);
+  if (e.type === 'hollowhorn' && e.hh && e.hp > 0 && e.hh.act < 0 && e.hh.hitCd <= 0 && dmg >= 4 && typeof c3dOnce === 'function') { e.hh.hitCd = 3; c3dOnce(e, 'hit', .7); }
   return r;
 };
-const _gkModel = mobModel;
-mobModel = function (type) { if (type !== 'goat_king') return _gkModel(type); return (typeof c3dMake === 'function' && c3dMake(type)) || cbHuman(type); };
+const _hhModel = mobModel;
+mobModel = function (type) { if (type !== 'hollowhorn') return _hhModel(type); return (typeof c3dMake === 'function' && c3dMake(type)) || cbHuman(type); };
 const _gkUpdateMobs = updateMobs;
 updateMobs = function (dt) {
-  const casting = mobs.filter(e => e.gk && e.gk.cast >= 0);
-  for (const e of casting) mobs.splice(mobs.indexOf(e), 1); // he stands still while he casts, the clip carries him
+  for (const e of mobs.slice()) if (e.type === 'goat_king') removeMob(e); // never left over from an older version
+  const busy = mobs.filter(e => e.hh && e.hh.act >= 0);
+  for (const e of busy) mobs.splice(mobs.indexOf(e), 1); // it stands its ground while it acts, the clip carries it
   _gkUpdateMobs(dt);
-  for (const e of casting) if (e.hp > 0 && e.mesh.parent) { mobs.push(e); e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw; if (e.anim) { e.anim.atkT -= dt; e.anim.mixer.update(dt); } }
-  for (const e of mobs) if (e.type === 'goat_king') { gkSetup(e); gkKing(e, dt); }
+  for (const e of busy) if (e.hp > 0 && e.mesh.parent) { mobs.push(e); e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw; if (e.anim) { e.anim.atkT -= dt; e.anim.mixer.update(dt); } }
+  for (const e of mobs) if (e.type === 'hollowhorn') { hhSetup(e); hhBoss(e, dt); }
   if (!game.w) return;
-  gkSanctums(dt); gksTick(dt); gkOrbs(dt); gkRings(dt); gkFxTick(dt);
+  gkSanctums(dt); gksTick(dt); hhRings(dt); hhRoots(dt); hhSpores(dt); gkFxTick(dt);
 };
-// the throne halls: rune circle and green fire on the braziers while the king reigns
+// the throne halls and the entrance: rune circle and green fire on the braziers
 function gkSanctums(dt) {
   const w = game.w; if (!w._dg) return;
   for (const site of w._dg.values()) {
@@ -162,32 +180,19 @@ function gkSanctums(dt) {
   }
 }
 const _gkLoad = cbLoadData;
-cbLoadData = function (x) { _gkLoad(x); GK.orbs.length = 0; GK.rings.length = 0; for (const id of [...GK.circles.keys()]) gkDropCircle(id); if (GK.life) GK.life.fill(0); };
-// ===== The stone gargoyles at the stair mouth of the G.O.A.T. King's crypts =====
-// Two still statues of the king himself on pedestals, in weathered grey stone, holding his power-move pose. Nothing on them moves
-// but the eyes and the head: walk near and their eyes light green, and their heads turn slowly after you, within a limit, as you pass.
-// Leave or get behind them and the heads ease back to the front and the eyes go dark. The king's defeat puts them to sleep for good.
-const GKS = new Map(), _gksA = new THREE.Vector3(), _gksUp = new THREE.Vector3(0, 1, 0);
-const GKS_STONE = '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(.299, .587, .114)); vec3 st = vec3(.2 + l * .5, .2 + l * .49, .18 + l * .44) * (.72 + l * .5); diffuseColor.rgb = mix(diffuseColor.rgb, st, uStone); }';
+cbLoadData = function (x) { _gkLoad(x); HH.spores.length = 0; HH.rings.length = 0; for (const r of HH.roots) scene.remove(r.m); HH.roots.length = 0; for (const id of [...GK.circles.keys()]) gkDropCircle(id); if (GK.life) GK.life.fill(0); };
+// ===== The two stone wolves at the mouth of the Hollowhorn's crypts =====
+// Its hunting hounds, carved in weathered, moss-patched granite, sitting up on their pedestals either side of the path and
+// facing out across the forecourt. Nothing on them moves but the eyes and the head: walk near and their amber eyes light,
+// and their heads turn slowly after you, within a limit, as you pass. Leave or get behind them and they settle back.
+const GKS = new Map(), _gksA = new THREE.Vector3(), _gksUp = new THREE.Vector3(0, 1, 0), GKS_EYE = new THREE.Color(1, .62, .22);
 function gksMake(at, yaw) {
-  const o = typeof c3dMake === 'function' && c3dMake('goat_king'); if (!o) return null;
-  const st = { pos: new THREE.Vector3(...at), h: 2.6, base: yaw, o, wake: 0, awake: false, look: [0, 0] };
-  for (const m of o.mats) {
-    const eye = o.anim.eyes.includes(m); m.userData.stone = { value: eye ? 0 : 1 };
-    // stone everywhere; the model's own green glow is kept only on the eyes (a small box at the front of the face)
-    m.onBeforeCompile = sh => {
-      sh.uniforms.uStone = m.userData.stone;
-      sh.vertexShader = 'varying vec3 vGkP;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvGkP = position;');
-      sh.fragmentShader = 'uniform float uStone;\nvarying vec3 vGkP;\n' + sh.fragmentShader.replace('#include <color_fragment>', GKS_STONE)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= step(.62, vGkP.y) * step(vGkP.y, .73) * step(.48, vGkP.z) * step(abs(vGkP.x - .09), .16);');
-    };
-    m.customProgramCacheKey = () => 'gkstone'; m.needsUpdate = true; if (m.emissive) m.emissive.setRGB(0, 0, 0);
-  }
+  const o = typeof c3dMake === 'function' && c3dMake('stone_wolf'); if (!o) return null;
+  const st = { pos: new THREE.Vector3(...at), h: 2, base: yaw, o, wake: 0, awake: false, look: [0, 0] };
   o.g.position.copy(st.pos); o.g.rotation.y = yaw; scene.add(o.g);
-  // one still pose, taken once: the king raising his green fire
-  const a = o.anim; a.mixer.stopAllAction(); const pose = a.act.cast || a.act.idle;
-  if (pose) { pose.reset().play(); pose.time = (a.act.cast ? .3 : .2) * pose.getClip().duration; pose.paused = true; a.mixer.update(0); }
+  const a = o.anim; if (a.mixer.stopAllAction) a.mixer.stopAllAction(); a.mixer.update(0);
   o.g.updateMatrixWorld(true); st.qh = a.bones.head && a.bones.head.quaternion.clone(); st.qn = a.bones.neck && a.bones.neck.quaternion.clone();
+  for (const m of o.mats) if (m.emissive) m.emissive.setRGB(0, 0, 0);
   return st;
 }
 function gksDrop(id) { const l = GKS.get(id); if (!l) return; for (const st of l) { scene.remove(st.o.g); st.o.mats.forEach(m => m.dispose()); } GKS.delete(id); }
@@ -198,7 +203,7 @@ function gksTick(dt) {
     const near = Math.hypot(P.pos.x - site.sx, P.pos.z - site.sz) < 70;
     if (!near || !w.loaded(site.sx, site.sz)) { gksDrop(site.id); continue; }
     let l = GKS.get(site.id); if (!l) { l = site.statues.map(at => gksMake(at, Math.PI / 2)).filter(Boolean); if (!l.length) continue; GKS.set(site.id, l); }
-    const asleep = dgCleared(site);
+    const asleep = false;
     for (const st of l) gksOne(st, dt, asleep);
   }
 }
@@ -207,27 +212,24 @@ function gksOne(st, dt, asleep) {
   const toP = Math.atan2(-dx, -dz), rel = Math.atan2(Math.sin(toP - st.base), Math.cos(toP - st.base)); // where you are, from the way it faces
   const see = !P.dead && !P.spectator && !asleep && Math.abs(P.pos.y - st.pos.y) < 12;
   const want = see && (st.awake ? dist < 22 && Math.abs(rel) < 2 : dist < 15 && Math.abs(rel) < 1.6);
-  if (want !== st.awake) { st.awake = want; if (want) { tone(55, .9, 'sawtooth', .035, 40); if (!GK.told.guards) { GK.told.guards = 1; toast('The gargoyles\' eyes follow you'); } } }
+  if (want !== st.awake) { st.awake = want; if (want) { tone(55, .9, 'sawtooth', .035, 40); if (!GK.told.guards) { GK.told.guards = 1; toast('The stone wolves\' eyes follow you'); } } }
   st.wake += ((st.awake ? 1 : 0) - st.wake) * Math.min(1, dt * (st.awake ? 1.5 : .8));
   // the head eases toward you, never past .8 of a turn either way or .3 up and down, at a slow stone pace
-  const ty = st.awake ? Math.max(-.8, Math.min(.8, rel)) : 0, tp = st.awake ? Math.max(-.3, Math.min(.3, Math.atan2(P.pos.y + 1.6 - (st.pos.y + 2.4), Math.max(1, dist)))) : 0;
+  const ty = st.awake ? Math.max(-.8, Math.min(.8, rel)) : 0, tp = st.awake ? Math.max(-.3, Math.min(.3, Math.atan2(P.pos.y + 1.6 - (st.pos.y + 1.8), Math.max(1, dist)))) : 0;
   const ease = (cur, to) => { const d = to - cur, mx = .7 * dt; return cur + Math.max(-mx, Math.min(mx, d * Math.min(1, dt * 2.2))); };
   st.look[0] = ease(st.look[0], ty); st.look[1] = ease(st.look[1], tp);
   const B = a.bones; if (st.qh) B.head.quaternion.copy(st.qh); if (st.qn) B.neck.quaternion.copy(st.qn); o.g.updateMatrixWorld(true);
   const yaw = st.base + st.look[0]; _gksA.set(Math.cos(yaw), 0, -Math.sin(yaw));
-  if (typeof c3dTurn === 'function') { c3dTurn(B.neck, _gksUp, st.look[0] * .35); c3dTurn(B.head, _gksUp, st.look[0] * .65); o.g.updateMatrixWorld(true); c3dTurn(B.head, _gksA, st.look[1]); }
-  // weathered stone in the world's light; only the eyes glow
+  if (typeof c3dTurn === 'function' && B.head) { if (B.neck) c3dTurn(B.neck, _gksUp, st.look[0] * .35); c3dTurn(B.head, _gksUp, st.look[0] * (B.neck ? .65 : 1)); o.g.updateMatrixWorld(true); c3dTurn(B.head, _gksA, st.look[1]); }
+  // stone in the world's light; only the eyes (the model's own glow map) light up, amber
   const L = (typeof mobLight === 'function' ? Math.max(mobLight(st) || 0, .25) : 1) * 1.1;
-  for (const m of o.mats) {
-    if (a.eyes.includes(m)) { m.color.setRGB(.25 + .55 * st.wake, .45 + .55 * st.wake, .25 + .4 * st.wake); if (m.emissive) m.emissive.setRGB(.1 + .3 * st.wake, .35 + .65 * st.wake, .12 + .3 * st.wake); }
-    else { m.color.copy(m.userData.base).multiplyScalar(L); if (m.emissive) m.emissive.setRGB(.08 + .3 * st.wake, .3 + .7 * st.wake, .1 + .3 * st.wake); }
-  }
+  for (const m of o.mats) { m.color.copy(m.userData.base).multiplyScalar(L); if (m.emissive) m.emissive.copy(GKS_EYE).multiplyScalar(.04 + 1.1 * st.wake); }
   // you can't walk through a statue
-  if (dist < .75 && P.pos.y > st.pos.y - 1 && P.pos.y < st.pos.y + 2.6) { const k = (.75 - dist) / (dist || 1); P.pos.x += dx * k; P.pos.z += dz * k; }
+  if (dist < .75 && P.pos.y > st.pos.y - 1 && P.pos.y < st.pos.y + 2) { const k = (.75 - dist) / (dist || 1); P.pos.x += dx * k; P.pos.z += dz * k; }
 }
 const _gksLoad = cbLoadData;
 cbLoadData = function (x) { _gksLoad(x); for (const id of [...GKS.keys()]) gksDrop(id); };
-// ===== Creative mode: a pause-menu button that takes you to the nearest G.O.A.T. King crypt, for testing =====
+// ===== Creative mode: a pause-menu button that takes you to the nearest G.O.A.T. crypt, for testing =====
 // Each press goes to the next crypt out from where you are. You land on the field in front of the two guardians.
 function gkKingSites() {
   const w = game.w, rx0 = Math.floor(P.pos.x / DG.size), rz0 = Math.floor(P.pos.z / DG.size), out = [];
@@ -235,11 +237,11 @@ function gkKingSites() {
   return out.sort((p, q) => Math.hypot(p.sx - P.pos.x, p.sz - P.pos.z) - Math.hypot(q.sx - P.pos.x, q.sz - P.pos.z));
 }
 function gkGoKing() {
-  const all = gkKingSites(); if (!all.length) { toast('No G.O.A.T. King crypt within 1,600 blocks'); return; }
+  const all = gkKingSites(); if (!all.length) { toast('No G.O.A.T. crypt within 1,600 blocks'); return; }
   const fresh = all.filter(s => !GK.visited || !GK.visited.has(s.id)); if (!fresh.length) GK.visited.clear();
   const s = (fresh.length ? fresh : all)[0]; (GK.visited || (GK.visited = new Set())).add(s.id);
   const x = s.sx - 7 + .5, z = s.sz + .5;
-  $('pause').classList.add('hide'); game.state = 'loading'; $('loading').classList.remove('hide'); $('loadTxt').textContent = 'Travelling to a G.O.A.T. King crypt';
+  $('pause').classList.add('hide'); game.state = 'loading'; $('loading').classList.remove('hide'); $('loadTxt').textContent = 'Travelling to a G.O.A.T. crypt';
   P.pos.set(x, WH, z); P.vel.set(0, 0, 0);
   const step = () => {
     stream(x, z, 30); const p = streamDone(x, z); $('loading').querySelector('i').style.width = Math.round(p * 100) + '%';
@@ -254,6 +256,6 @@ function gkGoKing() {
 const _gkPause = pauseGame;
 pauseGame = function () {
   const r = _gkPause.apply(this, arguments); let b = $('bGoKing');
-  if (!b) { b = document.createElement('button'); b.className = 'btn'; b.id = 'bGoKing'; b.textContent = 'Go to a G.O.A.T. King crypt'; b.onclick = gkGoKing; const after = $('bResume'); after.parentNode.insertBefore(b, after.nextSibling); }
+  if (!b) { b = document.createElement('button'); b.className = 'btn'; b.id = 'bGoKing'; b.textContent = 'Go to a G.O.A.T. crypt'; b.onclick = gkGoKing; const after = $('bResume'); after.parentNode.insertBefore(b, after.nextSibling); }
   b.classList.toggle('hide', game.mode !== 'creative'); return r;
 };

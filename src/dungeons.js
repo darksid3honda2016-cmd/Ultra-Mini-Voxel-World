@@ -21,13 +21,13 @@ function dgBuild(w, sx, sz, h, id) {
   const L = [], put = (x, y, z, b) => { if (y > 1 && y < WH - 1) L.push([x, y, z, b]); };
   const brick = (x, y, z) => { const r = hash3(x, y, z, w.seed + 9); return r < .3 ? B.mossy_bricks : r < .45 ? B.cracked_bricks : B.stone_bricks; };
   const fy = Math.max(5, h - 18), D = h - fy; // hall floor, stair depth
-  // about half of the crypts are a throne hall of the G.O.A.T. King instead: bigger, with green-fire braziers and a rune circle,
+  // about half of the crypts are the lair of the Hollowhorn instead: bigger, with green-fire braziers and a rune circle,
   // and two stone guardians on pedestals at the stair mouth in place of the western pillars
   const king = hash3(sx, 7, sz, w.seed + 77) < .5, statues = [];
   const gate = [];
   if (king) {
     // a proper entrance: a level stone forecourt, a walled gatehouse over the stair with green-fire braziers,
-    // and the King's two stone statues on pedestals either side of the path, facing out across the forecourt
+    // and two stone wolves, the Hollowhorn's hounds, on pedestals either side of the path, facing out across the forecourt
     for (let x = sx - 8; x <= sx + 3; x++) for (let z = sz - 4; z <= sz + 5; z++) {
       const g0 = Math.max(w.column(x, z).h, h - 8); for (let y = g0; y < h; y++) put(x, y, z, B.stone_bricks);
       put(x, h, z, (z === sz || z === sz + 1) && x < sx ? B.stone_bricks : (x + z) % 2 ? B.stone_bricks : B.cracked_bricks);
@@ -105,7 +105,7 @@ const dgCleared = site => game.w.get(...site.altar) !== B.brazier_lit;
 const _dgOpenInv = openInv;
 openInv = function (ctx) {
   const site = ctx && ctx.chest && game.w._dgBoss && game.w._dgBoss.get(ctx.chest);
-  if (site && !dgCleared(site) && game.mode !== 'creative') { toast(site.king ? "The G.O.A.T. King's green seal holds this chest shut" : "The warden's seal holds this chest shut"); sfx('mob', 60); return; }
+  if (site && !dgCleared(site) && game.mode !== 'creative') { toast(site.king ? "The Hollowhorn's roots hold this chest shut" : "The warden's seal holds this chest shut"); sfx('mob', 60); return; }
   return _dgOpenInv(ctx);
 };
 const _dgRollLoot = rollLoot;
@@ -124,7 +124,7 @@ function dgTick(dt) {
   for (const site of w._dg.values()) {
     if (!site) continue;
     const dx = P.pos.x - site.hall[0], dz = P.pos.z - site.hall[2], far = Math.hypot(P.pos.x - site.sx, P.pos.z - site.sz);
-    if (far < 28 && !DG.toldNear.has(site.id) && !dgCleared(site)) { DG.toldNear.add(site.id); toast('Old stone pillars mark a crypt here'); }
+    if (far < 28 && !DG.toldNear.has(site.id) && !dgCleared(site)) { DG.toldNear.add(site.id); toast(site.king ? 'Two stone wolves guard a crypt here' : 'Old stone pillars mark a crypt here'); }
     if (!w.loaded(Math.floor(site.hall[0]), Math.floor(site.hall[2])) || dgCleared(site)) continue;
     if (!site.guards && far < 24 && R().hostiles !== false) {
       site.guards = true; const cx = site.sx + (site.h - site.fy) + 5;
@@ -132,9 +132,9 @@ function dgTick(dt) {
     }
     const boss = mobs.find(e => e.dg === site.id);
     if (!boss && Math.hypot(dx, dz) < (site.king ? 11 : 9) && Math.abs(P.pos.y - site.hall[1]) < 5 && (R().hostiles !== false || game.mode === 'creative')) { // bosses also rise in Creative, to test them (no damage there)
-      const e = spawnMob(site.king ? 'goat_king' : 'warden', site.hall[0] + (site.king ? 5.5 : 3.5), site.hall[1], site.hall[2] + .5); e.dg = site.id; e.aggro = 60;
+      const e = spawnMob(site.king ? 'hollowhorn' : 'warden', site.hall[0] + (site.king ? 5.5 : 3.5), site.hall[1], site.hall[2] + .5); e.dg = site.id; e.aggro = 60;
       if (site.king) e.yaw = Math.PI / 2;
-      toast(site.king ? 'The G.O.A.T. King rises from his throne' : 'The shrine warden wakes'); sfx('boom'); sfx('mob', 60);
+      toast(site.king ? 'The Hollowhorn tears itself free of the throne roots' : 'The shrine warden wakes'); sfx('boom'); sfx('mob', 60);
     }
     if (boss && Math.hypot(boss.pos.x - site.hall[0], boss.pos.z - site.hall[2]) > (site.king ? 8 : 7)) { boss.vel.x += (site.hall[0] - boss.pos.x) * .02; boss.vel.z += (site.hall[2] - boss.pos.z) * .02; } // it stays in its hall
   }
@@ -142,7 +142,7 @@ function dgTick(dt) {
 const _dgKillMob = killMob;
 killMob = function (e, byPlayer) {
   if (e.dg && game.w._dg) for (const site of game.w._dg.values()) if (site && site.id === e.dg && !dgCleared(site)) {
-    game.w.set(...site.altar, B.brazier); toast(site.king ? 'The G.O.A.T. King falls. His green fire dies and his chest is unsealed' : 'The warden falls. Its flame goes out and the chest is unsealed'); sfx('win');
+    game.w.set(...site.altar, B.brazier); toast(site.king ? 'The Hollowhorn falls. Its ember goes out and the roots release the chest' : 'The warden falls. Its flame goes out and the chest is unsealed'); sfx('win');
   }
   return _dgKillMob(e, byPlayer);
 };
