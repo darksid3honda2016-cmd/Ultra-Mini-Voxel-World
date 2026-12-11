@@ -262,7 +262,8 @@ function chisel(h, add) {
   } else {
     const bd = BLOCKS[tid];
     if (tid !== B.micro && !(bd.shape === 'cube' && bd.opaque && isFinite(bd.hard) && ![B.chest, B.workbench, B.kiln].includes(tid))) return toast('That block cannot be carved');
-    const mat = tid === B.micro ? at(w.getMicro(cx, cy, cz), b[0] + s / 2, b[1] + s / 2, b[2] + s / 2) : tid;
+    const reg = tid === B.micro ? octRegion(w.getMicro(cx, cy, cz) || 0, b[0], b[1], b[2], s) : tid; if (!octFill(reg)) return; // nothing left to carve there
+    let mat = 0; octEach(reg, id => { if (id && !mat) mat = id; });
     if (!w.setMicroBox(cx, cy, cz, b, 0)) return; sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], s < .02 ? 2 : 4, 1.5, Math.max(.015, Math.min(.05, s * .4)), .6);
   }
   wearTool();
