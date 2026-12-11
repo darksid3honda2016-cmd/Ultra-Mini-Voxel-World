@@ -171,10 +171,16 @@ const GKS = new Map(), _gksA = new THREE.Vector3(), _gksUp = new THREE.Vector3(0
 const GKS_STONE = '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(.299, .587, .114)); vec3 st = vec3(.2 + l * .5, .2 + l * .49, .18 + l * .44) * (.72 + l * .5); diffuseColor.rgb = mix(diffuseColor.rgb, st, uStone); }';
 function gksMake(at, yaw) {
   const o = typeof c3dMake === 'function' && c3dMake('goat_king'); if (!o) return null;
-  const st = { pos: new THREE.Vector3(...at), base: yaw, o, wake: 0, awake: false, look: [0, 0] };
+  const st = { pos: new THREE.Vector3(...at), h: 2.6, base: yaw, o, wake: 0, awake: false, look: [0, 0] };
   for (const m of o.mats) {
     const eye = o.anim.eyes.includes(m); m.userData.stone = { value: eye ? 0 : 1 };
-    m.onBeforeCompile = sh => { sh.uniforms.uStone = m.userData.stone; sh.fragmentShader = 'uniform float uStone;\n' + sh.fragmentShader.replace('#include <color_fragment>', GKS_STONE); };
+    // stone everywhere; the model's own green glow is kept only on the eyes (a small box at the front of the face)
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uStone = m.userData.stone;
+      sh.vertexShader = 'varying vec3 vGkP;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvGkP = transformed;');
+      sh.fragmentShader = 'uniform float uStone;\nvarying vec3 vGkP;\n' + sh.fragmentShader.replace('#include <color_fragment>', GKS_STONE)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= step(.68, vGkP.y) * step(vGkP.y, .88) * step(.5, vGkP.z) * step(abs(vGkP.x), .28);');
+    };
     m.customProgramCacheKey = () => 'gkstone'; m.needsUpdate = true; if (m.emissive) m.emissive.setRGB(0, 0, 0);
   }
   o.g.position.copy(st.pos); o.g.rotation.y = yaw; scene.add(o.g);
@@ -211,10 +217,10 @@ function gksOne(st, dt, asleep) {
   const yaw = st.base + st.look[0]; _gksA.set(Math.cos(yaw), 0, -Math.sin(yaw));
   if (typeof c3dTurn === 'function') { c3dTurn(B.neck, _gksUp, st.look[0] * .35); c3dTurn(B.head, _gksUp, st.look[0] * .65); o.g.updateMatrixWorld(true); c3dTurn(B.head, _gksA, st.look[1]); }
   // weathered stone in the world's light; only the eyes glow
-  const L = (typeof mobLight === 'function' ? mobLight(st) : 1) * 1.1;
+  const L = (typeof mobLight === 'function' ? Math.max(mobLight(st) || 0, .25) : 1) * 1.1;
   for (const m of o.mats) {
     if (a.eyes.includes(m)) { m.color.setRGB(.25 + .55 * st.wake, .45 + .55 * st.wake, .25 + .4 * st.wake); if (m.emissive) m.emissive.setRGB(.1 + .3 * st.wake, .35 + .65 * st.wake, .12 + .3 * st.wake); }
-    else m.color.copy(m.userData.base).multiplyScalar(L);
+    else { m.color.copy(m.userData.base).multiplyScalar(L); if (m.emissive) m.emissive.setRGB(.08 + .3 * st.wake, .3 + .7 * st.wake, .1 + .3 * st.wake); }
   }
   // you can't walk through a statue
   if (dist < .75 && P.pos.y > st.pos.y - 1 && P.pos.y < st.pos.y + 2.6) { const k = (.75 - dist) / (dist || 1); P.pos.x += dx * k; P.pos.z += dz * k; }
