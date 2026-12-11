@@ -536,7 +536,7 @@ function frame(now) {
   const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
   const camB = w.get(cx, cy, cz), inWater = isLiquid(camB) ? (BLOCKS[camB].lava ? 2 : 1) : 0;
-  updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
+  updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); farTick(w, camPos, s.day); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), lt = s => { const d = s && ITEMS[s.id]; return d && d.block !== undefined ? BLOCKS[d.block].light : 0; }, hl = Math.max(it && it.block !== undefined ? BLOCKS[it.block].light : 0, lt(P.off)); UNI.uMin.value = P.fx.night ? .45 : .03;

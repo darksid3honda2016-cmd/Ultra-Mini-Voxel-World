@@ -207,7 +207,7 @@ function renderFrame() {
 
 // ----- sky + time of day -----
 const C = (h) => new THREE.Color(h);
-const SKY = { dayTop: C('#4f93d8'), dayHor: C('#bcdcef'), duskHor: C('#f08a4a'), duskTop: C('#4a5a90'), nightTop: C('#05070f'), nightHor: C('#141a30'), rainTop: C('#5b6670'), rainHor: C('#8a949c') };
+const SKY = { dayTop: C('#4f93d8'), dayHor: C('#97c6ec'), duskHor: C('#e88a58'), duskTop: C('#4a5a90'), nightTop: C('#05070f'), nightHor: C('#141a30'), rainTop: C('#5b6670'), rainHor: C('#8a949c') };
 const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
 // Moon: a lit sphere drawn on a canvas, with dark seas, craters with bright rims, a soft halo and
 // phases on an 8 day cycle. The surface is worked out once; the lighting is redrawn when the phase moves.
