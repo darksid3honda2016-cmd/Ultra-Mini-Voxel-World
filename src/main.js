@@ -452,7 +452,7 @@ function updateHUD(dt) {
   if (w.layer) pills.push(`Deep layer ${w.layer} · ${w.layer * WH + SEA - Math.floor(P.pos.y)} blocks down`);
   if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
-  if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
+  if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (P.chiselMat ? ' · builds ' + BLOCKS[P.chiselMat].name : '') + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
   if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
   $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
   // compass

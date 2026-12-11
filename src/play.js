@@ -304,7 +304,7 @@ function place(h) {
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);
     objEvent('place', it.id);
   }
-  if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = bid; }
+  if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
   return placed > 0;
 }
 // Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 1.6 cm, 4 mm or 1 mm (press [ ] or tap its slot again)
@@ -321,7 +321,7 @@ function chisel(h, add) {
   if (!canEdit(cx, cy, cz, add)) return toast('This place is protected by the map rules');
   const tid = w.get(cx, cy, cz), at = (m, x, y, z) => m ? octGet(m, clamp(x, 0, .99999), clamp(y, 0, .99999), clamp(z, 0, .99999)) : 0;
   if (add) {
-    let mat = h.id; if (h.id === B.micro) { const k = Math.min(1e-4, s * .3); mat = at(w.getMicro(h.x, h.y, h.z), hp.x - h.n[0] * k - h.x, hp.y - h.n[1] * k - h.y, hp.z - h.n[2] * k - h.z); }
+    let mat = P.chiselMat || h.id; if (!P.chiselMat && h.id === B.micro) { const k = Math.min(1e-4, s * .3); mat = at(w.getMicro(h.x, h.y, h.z), hp.x - h.n[0] * k - h.x, hp.y - h.n[1] * k - h.y, hp.z - h.n[2] * k - h.z); }
     if (!mat || !BLOCKS[mat].opaque || BLOCKS[mat].shape !== 'cube') return;
     if (!(tid === B.air || tid === B.micro || isLiquid(tid))) return;
     if (!w.setMicroBox(cx, cy, cz, b, mat)) return; sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, Math.max(.02, s * .25), .5);
@@ -329,7 +329,7 @@ function chisel(h, add) {
     const bd = BLOCKS[tid];
     if (tid !== B.micro && !(bd.shape === 'cube' && bd.opaque && isFinite(bd.hard) && ![B.chest, B.workbench, B.kiln].includes(tid))) return toast('That block cannot be carved');
     const reg = tid === B.micro ? octRegion(w.getMicro(cx, cy, cz) || 0, b[0], b[1], b[2], s) : tid; if (!octFill(reg)) return; // nothing left to carve there
-    let mat = 0; octEach(reg, id => { if (id && !mat) mat = id; });
+    let mat = 0; octEach(reg, id => { if (id && !mat) mat = id; }); if (mat && BLOCKS[mat].opaque && BLOCKS[mat].shape === 'cube') P.chiselMat = mat; // what you chip off is what you build with
     if (!w.setMicroBox(cx, cy, cz, b, 0)) return; sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], s < .02 ? 2 : 4, 1.5, Math.max(.015, Math.min(.05, s * .4)), .6);
   }
   wearTool();

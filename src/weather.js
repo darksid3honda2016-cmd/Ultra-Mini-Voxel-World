@@ -42,6 +42,23 @@ function updateWeather(dt, w, cp, under) {
   if (rain > .7 && !snow && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
   if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
   WX.flash = Math.max(0, WX.flash - dt * 3.2);
+  leafFall(dt, w, cp);
+}
+// autumn trees shed leaves: a small pool of drifting leaf flecks near the player
+const LF = { n: 0 };
+function leafFall(dt, w, cp) {
+  if (!LF.n) { LF.n = PCQ ? 160 : MOBILE ? 40 : 90; const g = new THREE.BufferGeometry(); LF.p = new Float32Array(LF.n * 3).fill(-999); LF.c = new Float32Array(LF.n * 3); LF.v = new Float32Array(LF.n * 3); LF.t = new Float32Array(LF.n);
+    g.setAttribute('position', new THREE.BufferAttribute(LF.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(LF.c, 3));
+    LF.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: PCQ ? .11 : .14, vertexColors: true, sizeAttenuation: true, fog: true })); LF.pts.frustumCulled = false; scene.add(LF.pts); }
+  const P3 = LF.p, wd = UNI.uWindDir.value, wn = UNI.uWind.value; let free = -1;
+  for (let i = 0; i < LF.n; i++) { const j = i * 3; if (P3[j + 1] < -900) { free = i; continue; } LF.t[i] += dt; const s = Math.sin(LF.t[i] * 2.3 + i);
+    P3[j] += (wd.x * wn * .8 + s * .35) * dt; P3[j + 2] += (wd.y * wn * .8 + Math.cos(LF.t[i] * 1.7 + i) * .3) * dt; P3[j + 1] -= (.55 + s * .15) * dt;
+    const bx = Math.floor(P3[j]), bz = Math.floor(P3[j + 2]); if (LF.t[i] > 14 || (w.loaded(bx, bz) && BLOCKS[w.get(bx, Math.floor(P3[j + 1]), bz)].opaque)) P3[j + 1] = -999; }
+  for (let k = 0; k < (PCQ ? 6 : 3) && free >= 0; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 15, bx = Math.floor(cp.x + Math.sin(a) * r), bz = Math.floor(cp.z + Math.cos(a) * r); if (!w.loaded(bx, bz)) continue;
+    const ty = w.topAt(bx, bz); if (w.get(bx, ty, bz) !== B.autumn_leaves || ty < cp.y - 20) continue; const j = free * 3, q = Math.random(), C = q < .33 ? [.82, .2, .1] : q < .7 ? [.95, .48, .12] : [.96, .75, .2];
+    P3[j] = bx + Math.random(); P3[j + 1] = ty - .1; P3[j + 2] = bz + Math.random(); LF.c[j] = C[0]; LF.c[j + 1] = C[1]; LF.c[j + 2] = C[2]; LF.t[free] = 0; free = -1;
+    for (let i = 0; i < LF.n; i++) if (P3[i * 3 + 1] < -900) { free = i; break; } }
+  LF.pts.geometry.attributes.position.needsUpdate = true; LF.pts.geometry.attributes.color.needsUpdate = true;
 }
 // Call after updateSky: brightens the sky, fog and ambient light for the flash.
 function applyFlash(under) {

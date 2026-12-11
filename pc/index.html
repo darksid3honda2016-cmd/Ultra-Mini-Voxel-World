@@ -4766,6 +4766,14 @@ defB('gold_block', 'Gold block', { hard: 6, tool: 'pick', tier: 2 }); defB('silv
 for (const [k, n, w] of [['pearl_node', 'Cosmic pearl', 0], ['pearl_cluster', 'Cosmic pearl cluster', 0], ['pearl_node_w', 'Cosmic pearl', 1], ['pearl_cluster_w', 'Cosmic pearl cluster', 1]])
   defB(k, n, Object.assign({ solid: false, opaque: false, shape: 'pearl', cluster: k.includes('cluster'), hard: 1.8, tool: 'pick', tier: 1, light: 6, lightHue: 6, drop: 'cosmic_pearl', tex: 'crys_pearl' }, w ? { liquid: true, lvl: 0 } : {}));
 defB('pearl_lamp', 'Pearl lamp', { hard: 1.5, tool: 'pick', light: 15 });
+defB('autumn_leaves', 'Autumn leaves', { opaque: false, cutout: true, hard: .35, drop: null }); defB('snow_leaves', 'Snowy needles', { opaque: false, cutout: true, hard: .35, drop: null });
+defB('mushroom', 'Mushroom', Object.assign({}, plant)); defB('snow_cap', 'Snow', { solid: false, opaque: false, shape: 'mat', hard: .1, tex: 'snow', drop: 'snowball' });
+defB('xmas_tree', 'Christmas tree', { opaque: false, shape: 'xmas', hard: 1.2, tool: 'axe', light: 10, lightHue: 9, tex: 'xmas_needle' });
+// builder foliage and nature blocks: solid, so the chisel can carve and place them at every size down to 1 mm
+for (const [k, n] of [['dense_leaves', 'Dense leaves'], ['pine_foliage', 'Pine foliage'], ['autumn_red', 'Red autumn leaves'], ['autumn_orange', 'Orange autumn leaves'], ['autumn_gold', 'Gold autumn leaves'], ['snowy_foliage', 'Snowy foliage']]) defB(k, n, { hard: .4 });
+defB('moss_block', 'Moss block', { hard: .5, tool: 'shovel' }); defB('packed_snow', 'Packed snow', { hard: .6, tool: 'shovel' }); defB('bark_block', 'Bark block', { hard: 2.4, tool: 'axe', tex: 'log_side' });
+// leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
+for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]
 const GEMS = [['emerald', '#2fd25a', '#d8ffe2', '#0a5a22', '#3cff6a'], ['amethyst', '#9a52ff', '#f0deff', '#3a1478', '#b46cff'], ['gold', '#f0b52a', '#fff4b0', '#7a4a08', '#ffcc3a'], ['silver', '#c8d2dc', '#ffffff', '#5a6470', '#dff2ff'], ['bronze', '#c8702c', '#ffc890', '#5a2a0a', '#ff8a3a'], ['coal', '#1a1b20', '#8a9ab8', '#050506', '#3a4a6a'], ['stardust', '#7a4cff', '#f4e8ff', '#1a0a4a', '#9a6cff'], ['voidheart', '#3a7cff', '#e8fbff', '#0a0a3a', '#5ae8ff'], ['pearl', '#6a5aff', '#ffffff', '#1a0a4a', '#8ae0ff']];
 for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 8], ['amethyst_ore', 6, 6], ['gold_ore', 4.5, 9], ['silver_ore', 4.5, 3], ['stardust_ore', 7, 6], ['voidheart_ore', 8, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
@@ -4781,7 +4789,7 @@ ITEMS[B.air].hidden = true;
 for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
-defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
+defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('snowball', 'Snowball'); defI('hide', 'Hide'); defI('bone', 'Bone');
 defI('coal', 'Coal'); defI('copper_ingot', 'Copper ingot'); defI('iron_ingot', 'Iron ingot'); defI('moss_clump', 'Moss clump', { use: 'moss' });
 defI('ember_core', 'Ember core'); for (const c of CRYS) defI(c[0] + '_crystal', c[6] + ' crystal', { crys: c[0] }); defI('cooling_tonic', 'Cooling tonic', { use: 'fx', fx: 'cool', stack: 16 }); defI('relic', 'Shrine relic', { stack: 1 });
 defI('berries', 'Berries', { food: { hunger: 3, heal: 0 } });
@@ -4860,7 +4868,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'amethyst', 'amethyst_ore', 'gold_ore', 'silver_ore', 'stardust_ore', 'voidheart_ore', 'voidheart', 'pearl_node', 'pearl_cluster', 'pearl_node_w', 'pearl_cluster_w', 'pearl_lamp', 'cosmic_pearl', 'voidheart_pick', 'voidheart_sword', 'gold_block', 'silver_block', 'star_lamp', 'gold_ingot', 'silver_ingot', 'stardust', 'bucket', 'lava_bucket', 'water_bucket', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'amethyst', 'amethyst_ore', 'gold_ore', 'silver_ore', 'stardust_ore', 'voidheart_ore', 'voidheart', 'pearl_node', 'pearl_cluster', 'pearl_node_w', 'pearl_cluster_w', 'pearl_lamp', 'cosmic_pearl', 'autumn_leaves', 'snow_leaves', 'mushroom', 'snow_cap', 'xmas_tree', 'dense_leaves', 'pine_foliage', 'autumn_red', 'autumn_orange', 'autumn_gold', 'snowy_foliage', 'moss_block', 'packed_snow', 'bark_block', 'snowball', 'voidheart_pick', 'voidheart_sword', 'gold_block', 'silver_block', 'star_lamp', 'gold_ingot', 'silver_ingot', 'stardust', 'bucket', 'lava_bucket', 'water_bucket', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4900,7 +4908,7 @@ const RECIPES = [
   ['warming_draught', 2, [['ember_crystal', 1], ['water_vial', 1]], 'chem'], ['cooling_tonic', 2, [['frost_crystal', 1], ['water_vial', 1]], 'chem'], ['healing_salve', 2, [['verdant_crystal', 1], ['water_vial', 1]], 'chem'],
   ['stamina_tonic', 2, [['storm_crystal', 1], ['water_vial', 1]], 'chem'], ['night_tonic', 2, [['void_crystal', 1], ['water_vial', 1]], 'chem'],
   ['bucket', 1, [['iron_ingot', 3]], 'bench'],
-  ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']), ['lamp_void', 2, [['amethyst', 2], ['glass', 2]], 'bench'], ['gold_block', 1, [['gold_ingot', 4]], 'bench'], ['silver_block', 1, [['silver_ingot', 4]], 'bench'], ['star_lamp', 4, [['stardust', 1], ['glass', 4]], 'bench'], ['pearl_lamp', 2, [['cosmic_pearl', 1], ['silver_ingot', 2], ['glass', 1]], 'bench'], ['voidheart_pick', 1, [['voidheart', 2], ['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidheart_sword', 1, [['voidheart', 2], ['voidsteel_ingot', 2], ['stick', 1]], 'bench'],
+  ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']), ['lamp_void', 2, [['amethyst', 2], ['glass', 2]], 'bench'], ['gold_block', 1, [['gold_ingot', 4]], 'bench'], ['dense_leaves', 4, [['fiber', 4]], 'hand'], ['pine_foliage', 4, [['dense_leaves', 4], ['stick', 1]], 'hand'], ['autumn_red', 4, [['dense_leaves', 4], ['red_dye', 1]], 'hand'], ['autumn_gold', 4, [['dense_leaves', 4], ['yellow_dye', 1]], 'hand'], ['autumn_orange', 8, [['dense_leaves', 8], ['red_dye', 1], ['yellow_dye', 1]], 'hand'], ['snowy_foliage', 4, [['pine_foliage', 4], ['snowball', 1]], 'hand'], ['packed_snow', 1, [['snowball', 4]], 'hand'], ['moss_block', 1, [['moss_clump', 4]], 'hand'], ['bark_block', 4, [['log', 1]], 'hand'], ['silver_block', 1, [['silver_ingot', 4]], 'bench'], ['star_lamp', 4, [['stardust', 1], ['glass', 4]], 'bench'], ['pearl_lamp', 2, [['cosmic_pearl', 1], ['silver_ingot', 2], ['glass', 1]], 'bench'], ['voidheart_pick', 1, [['voidheart', 2], ['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidheart_sword', 1, [['voidheart', 2], ['voidsteel_ingot', 2], ['stick', 1]], 'bench'],
   ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
 ].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
@@ -4918,7 +4926,7 @@ function itemCat(it) {
   if (it.tool || it.armor || it.brush) return 'Tools';
   if (it.food || it.use) return 'Food';
   if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
-  if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'jungle_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
+  if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
   return 'Materials';
 }
 
@@ -5297,6 +5305,22 @@ function buildArt() {
       if (hash3(x, y, 5, 88) < .05) return [255, 255, 255]; if (cy < .14 && (sw > .2 || cy < .07)) return [255, 210, 90]; const k = ((u * 4 + v * 2 + (sw > 0 ? 1 : 0)) | 0) % 4, f = (1 - cy) * (sw > .5 ? 1 : .45);
       return [[60, 120, 255], [140, 70, 255], [230, 60, 190], [40, 210, 230]][k].map(c => c * f); }, true);
     drawTile('pearl_lamp', (x, y, r) => { if (x < 3 || y < 3 || x > 28 || y > 28) return jit(H((x + y) % 4 ? '#c8d0d8' : '#eef2f6'), r, .05); const d = Math.hypot(x - 15.5, y - 15.5); if (d < 4) return jit(H('#fff0a0'), r, .05); return jit(sh(H(['#5a3ae0', '#38d8ff', '#d040c0'][((((Math.atan2(y - 15.5, x - 15.5) + d * .4) * 1.5) | 0) % 3 + 3) % 3]), 1.1 - d * .02), r, .08); }, true);
+    // autumn, snowy and festive foliage, mushrooms, gift wrap and candy cane stripes
+    { const AL = leafHi('#d0682a', 74, false), SL = leafHi('#2f6440', 75, true), XL = leafHi('#1f5a2a', 76, true), op = c => c.length === 4 && c[3] === 0;
+      drawTile('autumn_leaves', (x, y, r) => { const c = AL(x, y, r); if (op(c)) return c; const k = hash3(x >> 2, y >> 2, 1, 74), T = k < .33 ? [1.15, .5, .4] : k < .7 ? [1, 1, 1] : [1.12, 1.18, .45]; return [Math.min(255, c[0] * T[0]), Math.min(255, c[1] * T[1]), Math.min(255, c[2] * T[2])]; }, true);
+      drawTile('snow_leaves', (x, y, r) => { const c = SL(x, y, r); if (op(c)) return c; return y < 11 + hash3(x, 0, 2, 75) * 7 && hash3(x >> 1, y >> 1, 3, 75) < .8 ? jit(H('#eef4fa'), r, .05) : c; }, true);
+      drawTile('xmas_needle', (x, y, r) => { const c = XL(x, y, r); return op(c) ? jit(H('#163f1e'), r, .1) : c; }, true); 
+      const solid = (L, bg, T) => (x, y, r) => { const c = L(x, y, r); const d = op(c) ? jit(H(bg), r, .12) : c; return T ? [Math.min(255, d[0] * T[0]), Math.min(255, d[1] * T[1]), Math.min(255, d[2] * T[2])] : d; }, GL = leafHi('#4a9a34', 77, false);
+      drawTile('dense_leaves', solid(GL, '#24521c'), true); drawTile('pine_foliage', solid(XL, '#163f1e', [1.05, 1.08, 1.1]), true);
+      drawTile('autumn_red', solid(AL, '#5a1c10', [1.12, .48, .38]), true); drawTile('autumn_orange', solid(AL, '#5e2a10'), true); drawTile('autumn_gold', solid(AL, '#5e4612', [1.1, 1.2, .42]), true);
+      drawTile('snowy_foliage', (x, y, r) => { const c = solid(SL, '#183a24')(x, y, r); return hash3(x >> 1, y >> 1, 4, 78) < .45 ? jit(H('#eef4fa'), r, .05) : c; }, true);
+      drawTile('packed_snow', (x, y, r) => { let c = jit(H('#e6edf4'), r, .04); if ((y + (hash3(x >> 3, 0, 9, 79) * 4 | 0)) % 8 === 0) c = sh(c, .9); return c; }, true);
+      drawTile('moss_block', (x, y, r) => { const n = hash3(x >> 1, y >> 1, 6, 80); return jit(H(n < .3 ? '#3f7a26' : n < .8 ? '#4f8f2e' : '#6aa83a'), r, .14); }, true); }
+    drawTile('mushroom', (x, y, r) => { for (const [cx, cy, R] of [[11, 17, 6.5], [23, 22, 4.5]]) { const dx = x + .5 - cx, dy = y + .5 - cy;
+        if (dy < 0 && dx * dx + dy * dy * 2.2 < R * R) return jit(hash3(x >> 1, y >> 1, 5, 91) < .18 ? H('#f6f0e4') : sh(H('#d0281e'), 1.1 + dy / R * .3), r, .06);
+        if (dy >= 0 && Math.abs(dx) < R * .28 && y < 31) return jit(H('#efe4cc'), r, .06); } return [0, 0, 0, 0]; }, true);
+    for (const [nm, c] of [['gift_red', '#c8202a'], ['gift_blue', '#2a4ac8']]) drawTile(nm, (x, y, r) => (x >> 1) === 7 || (y >> 1) === 7 || (x >> 1) === 8 || (y >> 1) === 8 ? jit(H('#f0c030'), r, .06) : jit(H(c), r, .08), true);
+    drawTile('candy', (x, y, r) => jit(((x + y) >> 2) % 2 ? H('#f6f4f0') : H('#d0202a'), r, .05), true);
     // polished metal blocks and the star lamp
     const plate = (base) => (x, y, r) => { const B = H(base), b = x % 16 === 0 || y % 16 === 0 ? 1.25 : x % 16 === 15 || y % 16 === 15 ? .6 : 1, gl = (x + y) % 23 < 3 ? 1.18 : 1; return jit(sh(B, b * gl), r, .04); };
     drawTile('gold_block', plate('#e8b830'), true); drawTile('silver_block', plate('#c8d0d8'), true);
@@ -5384,6 +5408,7 @@ function itemIcon(id) {
       else if (k === 'cosmic_pearl') p('#2a1a6a', [5, 3, 6, 10], [3, 5, 10, 6], [4, 4, 8, 8]), p('#5a3ae0', [5, 5, 6, 6], [4, 6, 8, 4]), p('#d040c0', [5, 9, 3, 2], [9, 5, 2, 2]), p('#38d8ff', [9, 8, 2, 2], [6, 5, 2, 1]), p('#ffd040', [7, 7, 2, 2]), p('#ffffff', [5, 4, 2, 1], [11, 10, 1, 1], [4, 9, 1, 1]);
       else if (k === 'voidheart') p('#1a1040', [4, 4, 8, 8]), p('#7a3cff', [5, 5, 6, 6]), p('#38d8ff', [6, 6, 4, 4]), p('#ffffff', [7, 7, 2, 2]), p('#ffc832', [3, 7, 1, 2], [12, 7, 1, 2]);
       else if (k === 'stardust') p('#5a3ad8', [4, 5, 8, 7], [6, 3, 4, 11]), p('#ff5ad8', [5, 6, 2, 2]), p('#ffd84a', [9, 9, 2, 2]), p('#7ae8ff', [8, 5, 1, 1], [6, 10, 1, 1]);
+      else if (k === 'snowball') p('#c8d4e0', [4, 5, 8, 7], [5, 4, 6, 9]), p('#f4f8fc', [5, 5, 6, 5], [6, 4, 4, 7]), p('#ffffff', [6, 5, 2, 2]);
       else if (k === 'glow_shard') p('#2fd25a', [6, 2, 4, 12], [4, 6, 8, 5]), p('#d4ffe0', [7, 4, 1, 6]);
       else if (k === 'relic') p('#3fd0c0', [6, 2, 4, 12], [4, 5, 8, 6]), p('#b8fff4', [7, 4, 1, 4]);
       else if (k === 'berries') p('#c8233a', [4, 7, 3, 3], [8, 8, 3, 3], [6, 4, 3, 3], [9, 4, 3, 3]), p('#3f7d2a', [7, 2, 2, 2]);
@@ -5411,7 +5436,7 @@ function itemIcon(id) {
   }
   iconCvs[id] = c; return iconCache[id] = c.toDataURL();
 }
-for (const k of ['mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'voidsteel_ore', 'glow_ore', 'tin_ore', 'stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'gold_ore', 'silver_ore', 'stardust_ore', 'amethyst_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
+for (const k of ['mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'voidsteel_ore', 'glow_ore', 'tin_ore', 'stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'autumn_leaves', 'snow_leaves', 'mushroom', 'coal_ore', 'copper_ore', 'iron_ore', 'gold_ore', 'silver_ore', 'stardust_ore', 'amethyst_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
 // ===== Octree storage for carved blocks =====
 // A carved block is an octree over its 1 m cube. A leaf is a block id (0 = air); a branch is an array of 8 children,
 // child index = x | y << 1 | z << 2. Only carved parts are split, so a block with one 1 mm notch costs about 80 nodes,
@@ -5678,7 +5703,12 @@ class World {
       if (s === B.grass || s === B.snow) {
         const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
-        if (inner && r < tc) { pine ? this.pineTree(st, lx, y + 1, lz, r2) : this.oakTree(st, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
+        if (inner && r < tc) { // autumn groves in some forests, snowy and bare trees on snow
+          const aut = forest && o.n2(wx / 90 + 300, wz / 90 - 120) > .05;
+          if (pine && s === B.snow && r2 < .35) this.bareTree(st, at, lx, y + 1, lz, r2); else if (pine) this.pineTree(st, lx, y + 1, lz, r2, s === B.snow ? B.snow_leaves : B.pine_leaves);
+          else this.oakTree(st, lx, y + 1, lz, r2, aut ? B.autumn_leaves : B.leaves);
+          if (aut) for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-2, 0]]) if (hash3(wx + dx, y, wz + dz, 15) < .45 && at(lx + dx, y + 1, lz + dz) === B.air && at(lx + dx, y, lz + dz) === B.grass) st(lx + dx, y + 1, lz + dz, B.mushroom);
+          st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
         if (s === B.snow) continue;
         if (forest && inner && r2 < .006) { const ax = r < .5, L = 3 + (r2 * 1000 | 0) % 2; let ok = true; for (let k = 0; k < L; k++) { const a = ax ? lx + k : lx, b = ax ? lz : lz + k; if (a >= CS || b >= CS || top[a + b * CS] !== y || at(a, y + 1, b) !== B.air) ok = false; } if (ok) { for (let k = 0; k < L; k++) st(ax ? lx + k : lx, y + 1, ax ? lz : lz + k, ax ? B.log_x : B.log_z); continue; } }
         const g = forest ? .32 : .22;
@@ -5823,7 +5853,7 @@ class World {
     const h = 4 + ((r * 3) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
     for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, lf, true); } }
-    if (vines || lf !== B.leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
+    if (vines || lf === B.jungle_leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
   }
   jungleTree(st, at, x, y, z, r) {
     const h = 9 + ((r * 5) | 0);
@@ -5832,11 +5862,19 @@ class World {
     const by = y + h - 5, bd = hash3(x, y, z, 12) < .5 ? 1 : -1; st(x + bd, by, z, B.log_x); st(x + bd * 2, by, z, B.log_x); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) st(x + bd * 2 + dx, by + 1, z + dz, B.jungle_leaves, true);
     for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2]]) { const n = 1 + ((hash3(x + dx, y, z + dz, 13) * 5) | 0); for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
   }
-  pineTree(st, x, y, z, r) {
+  pineTree(st, x, y, z, r, lf = B.pine_leaves) {
     const h = 6 + ((r * 4) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.pine_log);
-    for (let dy = 2; dy <= h; dy++) { const rad = dy === h ? 0 : Math.max(1, Math.round((h - dy) * .45)) - (dy % 2 ? 0 : 1); for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) + Math.abs(dz) > rad + 1) continue; st(x + dx, y + dy, z + dz, B.pine_leaves, true); } }
-    st(x, y + h, z, B.pine_leaves, true); st(x, y + h + 1, z, B.pine_leaves, true);
+    for (let dy = 2; dy <= h; dy++) { const rad = dy === h ? 0 : Math.max(1, Math.round((h - dy) * .45)) - (dy % 2 ? 0 : 1); for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) + Math.abs(dz) > rad + 1) continue; st(x + dx, y + dy, z + dz, lf, true); } }
+    st(x, y + h, z, lf, true); st(x, y + h + 1, z, lf, true);
+  }
+  // bare winter tree: snow-capped branches, frost crystals round the roots
+  bareTree(st, at, x, y, z, r) {
+    const h = 5 + ((r * 9) | 0) % 3;
+    for (let k = 0; k < h; k++) st(x, y + k, z, B.pine_log); st(x, y + h, z, B.snow_cap, true);
+    for (const [lv, dx, dz] of [[1, 1, 0], [2, -1, 0], [3, 0, 1], [1, 0, -1]]) { if (hash3(x + dx, y + lv, z + dz, 14) > .8) continue; const ax = dx ? B.log_x : B.log_z, by = y + h - lv;
+      st(x + dx, by, z + dz, ax, true); st(x + dx, by + 1, z + dz, B.snow_cap, true); st(x + 2 * dx, by + 1, z + 2 * dz, ax, true); st(x + 2 * dx, by + 2, z + 2 * dz, B.snow_cap, true); }
+    for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (hash3(x + dx, y, z + dz, 16) < .4 && at(x + dx, y, z + dz) === B.air) st(x + dx, y, z + dz, B.crystal_frost);
   }
   addStructure(list) { for (const s of list) { const key = ck(Math.floor(s[0] / CS), Math.floor(s[2] / CS)); if (!this.struct.has(key)) this.struct.set(key, []); this.struct.get(key).push(s); } }
   unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
@@ -5955,11 +5993,37 @@ function meshChunk(w, c, lod = 0) {
     };
     octEach(root, (id, cx, cy, cz, s) => { if (!id) return; for (let f = 0; f < 6; f++) { const D = FACES[f].d; emit(f, AXES[f], D, id, cx, cy, cz, s, nbNode(D, cx, cy, cz, s)); } });
   };
+  // micro-voxel leaves: each open leaf face becomes a grid of little cubes, some pushed out, some sunk in, a few missing.
+  // PC 3x3 per face, desktop 2x2; the phone and far chunks keep the flat face.
+  const MVN = lod ? 0 : PCQ ? 3 : MOBILE ? 0 : 2, FI = [[0, 1], [2, 3], [4, 5]];
+  const mLeaf = (x, y, z, b) => { const N = MVN, sz = 1 / N, t = b.faces[0], wx = ox + x, wz = oz + z;
+    for (let f = 0; f < 6; f++) { const D = FACES[f].d, nb = BLOCKS[g(x + D[0], y + D[1], z + D[2])]; if ((nb.opaque && nb.shape === 'cube') || nb.leafy) continue;
+      const lt = light(x + D[0], y + D[1], z + D[2]), NA = D[0] ? 0 : D[1] ? 1 : 2, A0 = NA === 0 ? 1 : 0, A1 = NA === 2 ? 1 : 2, sg = D[NA];
+      const dep = (i, j) => { if (i < 0 || j < 0 || i >= N || j >= N) return 0; const h = hash3(wx * 5 + i, y * 5 + j, wz * 5 + f, 211); return h < .16 ? -1 : h < .42 ? 1 : h < .47 ? 9 : 0; };
+      const pl = dp => sg > 0 ? 1 - dp * sz : dp * sz;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const dp = dep(i, j); if (dp === 9) continue; const p0 = pl(dp), p1 = sg > 0 ? p0 - sz : p0 + sz, b0 = [0, 0, 0], b1 = [0, 0, 0];
+        b0[NA] = Math.min(p0, p1); b1[NA] = Math.max(p0, p1); b0[A0] = i * sz; b1[A0] = (i + 1) * sz; b0[A1] = j * sz; b1[A1] = (j + 1) * sz;
+        face(x, y, z, b0, b1, t, f, lt, dp > 0 ? .62 : dp < 0 ? 1.06 : .88);
+        for (const [ax, di, dj, sd] of [[A0, 1, 0, 0], [A0, -1, 0, 1], [A1, 0, 1, 0], [A1, 0, -1, 1]]) { if (dp >= 0) continue; let nd = dep(i + di, j + dj); if (nd === 9) nd = 1; if (nd <= dp) continue;
+          const q = pl(nd), w0 = b0.slice(), w1 = b1.slice(); w0[NA] = Math.min(p0, q); w1[NA] = Math.max(p0, q); face(x, y, z, w0, w1, t, FI[ax][sd], lt, .7); } } } };
+  // the Christmas tree: a cone of needle micro-cubes with lights, baubles, candy canes, a gold star and gifts (built once per quality level)
+  const xmasBoxes = () => { const k = PCQ ? 0 : MOBILE ? 2 : 1; if (meshChunk.XM && meshChunk.XM[k]) return meshChunk.XM[k]; const s = [.1, .13, .19][k], L = [], rr = mulberry32(4242);
+    L.push([[.42, 0, .42], [.58, .3, .58], 'log_side']);
+    for (let h = .25; h < 2.15; h += s) { const R = .95 * (1 - (h - .25) / 2), n = Math.max(4, Math.round(6.283 * R / s)); if (R > .18) L.push([[.5 - R * .62, h, .5 - R * .62], [.5 + R * .62, h + s, .5 + R * .62], 'xmas_needle']);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283 + h * 3, q = rr(), cx = .5 + Math.sin(a) * R, cz = .5 + Math.cos(a) * R, hs = s * .55;
+        if (q < .1) { const e = s * .32; L.push([[cx - e, h + s * .2, cz - e], [cx + e, h + s * .2 + e * 2, cz + e], 'crys_stardust']); }
+        else if (q < .16) { const e = s * .5; L.push([[cx - e, h - e * .5, cz - e], [cx + e, h + e * 1.5, cz + e], rr() < .5 ? 'crys_ember' : 'crys_gold']); }
+        L.push([[cx - hs, h, cz - hs], [cx + hs, h + s * (q < .5 ? 1 : .8), cz + hs], 'xmas_needle']); } }
+    for (let c = 0; c < 4; c++) { const a = c * 1.57 + .7, R = .62, cx = .5 + Math.sin(a) * R, cz = .5 + Math.cos(a) * R, y0 = .7 + c * .3; L.push([[cx - .025, y0, cz - .025], [cx + .025, y0 + .22, cz + .025], 'candy'], [[cx - .025, y0 + .2, cz - .025], [cx + .08 * Math.sin(a), y0 + .25, cz + .08 * Math.cos(a)], 'candy']); }
+    L.push([[.47, 2.12, .47], [.53, 2.32, .53], 'crys_gold'], [[.4, 2.19, .47], [.6, 2.25, .53], 'crys_gold'], [[.47, 2.19, .4], [.53, 2.25, .6], 'crys_gold']);
+    for (const [x0, z0, w, hh, tn] of [[-.25, .62, .3, .24, 'gift_red'], [.78, .05, .26, .2, 'gift_blue'], [.62, .78, .22, .3, 'gift_red']]) L.push([[x0, 0, z0], [x0 + w, hh, z0 + w], tn]);
+    const out = L.map(([b0, b1, tn]) => [b0, b1, tile(tn)]); (meshChunk.XM = meshChunk.XM || [])[k] = out; return out; };
   // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
   GF_T.fill(-1);
   const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
   for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
+    if (MVN && b.leafy) { mLeaf(x, y, z, b); continue; }
     if (b.shape === 'cube') {
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = g(nx, ny, nz), nb = BLOCKS[nid];
@@ -5987,6 +6051,8 @@ function meshChunk(w, c, lod = 0) {
         for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / sc, pz / sc] : [(px + pz) / sc, py / sc]); ls.push([lt[0], lt[1], 1]); }
         quad(pos, uv, ls, false, !lv, lv ? b.faces[f] : 0, f);
       }
+    } else if (b.shape === 'xmas') { const lt = light(x, y, z);
+      for (const [b0, b1, t] of xmasBoxes()) for (let f = 0; f < 6; f++) if (f !== 3 || b0[1] > 0) face(x, y, z, b0, b1, t, f, lt, f === 2 ? 1 : .86);
     } else if (b.shape === 'pearl') { // cosmic pearl: galaxy-skinned spheres; a cluster adds smaller pearls with crystal shards between them
       const lt = light(x, y, z), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), t = b.faces[0], wx = ox + x, wz = oz + z, seg = lod ? 6 : PCQ ? 16 : MOBILE ? 8 : 12, rows = seg >> 1;
       const fO = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
@@ -6076,6 +6142,7 @@ function meshChunk(w, c, lod = 0) {
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
     const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
+    const BRN = PCQ ? 4 : MOBILE ? 0 : 3, RTN = PCQ ? 3 : 2, ICN = PCQ ? 3 : MOBILE ? 0 : 2;
     const COMMON = { [B.copper_ore]: 1, [B.coal_ore]: 1 }, gemRare = PCQ ? 3 : MOBILE ? 1 : 2, gemCom = PCQ ? 2 : MOBILE ? 0 : 1, gemL = PCQ ? .52 : .38; let gemN = 1;
     const nz = p => { const l = Math.hypot(p[0], p[1], p[2]) || 1; return [p[0] / l, p[1] / l, p[2] / l]; }, cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const fOf = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
@@ -6094,6 +6161,18 @@ function meshChunk(w, c, lod = 0) {
           spike(o, nz([D[0] + (U[0] * a + V[0] * b) * tl * 2, D[1] + (U[1] * a + V[1] * b) * tl * 2, D[2] + (U[2] * a + V[2] * b) * tl * 2]), (k ? .45 : .75) * gemL * (.6 + h3 * .6), (k ? .05 : .08) + h1 * .03, h2 * 1.05, ls, t); } } };
     for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
       const id = d[cidx(x, y, z)]; if (id === B.air) continue;
+      const bb = BLOCKS[id];
+      if (bb.bark && BRN) { const wx = ox + x, wz = oz + z, t = bb.faces[4];
+        for (const f of [0, 1, 4, 5]) { const D = FACES[f].d; if (BLOCKS[g(x + D[0], y, z + D[2])].opaque) continue; const lt = light(x + D[0], y, z + D[2]), NA = D[0] ? 0 : 2, A = NA ? 0 : 2, sg = D[NA];
+          for (let i = 0; i < BRN; i++) { if (hash3(wx * 4 + i, y, wz * 4 + f, 231) < .45) continue; const b0 = [0, 0, 0], b1 = [1, 1, 1], th = .04 + hash3(wx, y * 4 + i, wz, 232) * .05;
+            b0[A] = (i + .15) / BRN; b1[A] = (i + .85) / BRN; b0[NA] = sg > 0 ? 1 : -th; b1[NA] = sg > 0 ? 1 + th : 0; b0[1] = hash3(wx, y, wz + i, 233) * .3; b1[1] = 1 - hash3(wx + i, y, wz, 234) * .3;
+            for (let ff = 0; ff < 6; ff++) if (ff !== (sg > 0 ? FI[NA][1] : FI[NA][0])) face(x, y, z, b0, b1, t, ff, lt, ff === f ? .95 : .75); } }
+        if (g(x, y - 1, z) === B.roots) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (g(x + dx, y, z + dz) !== B.air || !BLOCKS[g(x + dx, y - 1, z + dz)].opaque) continue; const lt = light(x + dx, y, z + dz);
+          for (let k = 0; k < RTN; k++) { const o0 = .42 + k * .28, w2 = .13 - k * .025, hh = .32 - k * .1, px = dx ? .5 + dx * o0 : .5, pz = dz ? .5 + dz * o0 : .5;
+            const b0 = [px - (dx ? .16 : w2), 0, pz - (dz ? .16 : w2)], b1 = [px + (dx ? .16 : w2), hh, pz + (dz ? .16 : w2)]; for (let ff = 0; ff < 6; ff++) if (ff !== 3) face(x, y, z, b0, b1, t, ff, lt, ff === 2 ? .9 : .7); } } }
+      if (id === B.snow_leaves && ICN && g(x, y - 1, z) === B.air) { const lt = light(x, y - 1, z), wx = ox + x, wz = oz + z, it = tile('crys_frost');
+        for (let k = 0; k < ICN; k++) { const hx = hash3(wx, y, wz, 241 + k); if (hx < .35) continue; const cx = .2 + hash3(wx, y, wz, 251 + k) * .6, cz = .2 + hash3(wx, y, wz, 261 + k) * .6, L = .2 + hx * .35;
+          for (const [w2, y0, y1] of [[.06, -L * .5, 0], [.035, -L, -L * .5]]) for (let ff = 0; ff < 6; ff++) if (ff !== 2) face(x, y, z, [cx - w2, y0, cz - w2], [cx + w2, y1, cz + w2], it, ff, lt, .9); } }
       const gt = GT[id]; if (gt !== undefined) { gemN = COMMON[id] ? gemCom : gemRare; if (gemN) gemSpikes(x, y, z, id); continue; }
       if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
         for (let k = 0; k < tufts; k++) { const hx = hash3(wx, y, wz, 40 + k), hz = hash3(wx, y, wz, 50 + k), ha = hash3(wx, y, wz, 60 + k) * Math.PI, hh = hash3(wx, y, wz, 70 + k);
@@ -6658,6 +6737,23 @@ function updateWeather(dt, w, cp, under) {
   if (rain > .7 && !snow && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
   if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
   WX.flash = Math.max(0, WX.flash - dt * 3.2);
+  leafFall(dt, w, cp);
+}
+// autumn trees shed leaves: a small pool of drifting leaf flecks near the player
+const LF = { n: 0 };
+function leafFall(dt, w, cp) {
+  if (!LF.n) { LF.n = PCQ ? 160 : MOBILE ? 40 : 90; const g = new THREE.BufferGeometry(); LF.p = new Float32Array(LF.n * 3).fill(-999); LF.c = new Float32Array(LF.n * 3); LF.v = new Float32Array(LF.n * 3); LF.t = new Float32Array(LF.n);
+    g.setAttribute('position', new THREE.BufferAttribute(LF.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(LF.c, 3));
+    LF.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: PCQ ? .11 : .14, vertexColors: true, sizeAttenuation: true, fog: true })); LF.pts.frustumCulled = false; scene.add(LF.pts); }
+  const P3 = LF.p, wd = UNI.uWindDir.value, wn = UNI.uWind.value; let free = -1;
+  for (let i = 0; i < LF.n; i++) { const j = i * 3; if (P3[j + 1] < -900) { free = i; continue; } LF.t[i] += dt; const s = Math.sin(LF.t[i] * 2.3 + i);
+    P3[j] += (wd.x * wn * .8 + s * .35) * dt; P3[j + 2] += (wd.y * wn * .8 + Math.cos(LF.t[i] * 1.7 + i) * .3) * dt; P3[j + 1] -= (.55 + s * .15) * dt;
+    const bx = Math.floor(P3[j]), bz = Math.floor(P3[j + 2]); if (LF.t[i] > 14 || (w.loaded(bx, bz) && BLOCKS[w.get(bx, Math.floor(P3[j + 1]), bz)].opaque)) P3[j + 1] = -999; }
+  for (let k = 0; k < (PCQ ? 6 : 3) && free >= 0; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 15, bx = Math.floor(cp.x + Math.sin(a) * r), bz = Math.floor(cp.z + Math.cos(a) * r); if (!w.loaded(bx, bz)) continue;
+    const ty = w.topAt(bx, bz); if (w.get(bx, ty, bz) !== B.autumn_leaves || ty < cp.y - 20) continue; const j = free * 3, q = Math.random(), C = q < .33 ? [.82, .2, .1] : q < .7 ? [.95, .48, .12] : [.96, .75, .2];
+    P3[j] = bx + Math.random(); P3[j + 1] = ty - .1; P3[j + 2] = bz + Math.random(); LF.c[j] = C[0]; LF.c[j + 1] = C[1]; LF.c[j + 2] = C[2]; LF.t[free] = 0; free = -1;
+    for (let i = 0; i < LF.n; i++) if (P3[i * 3 + 1] < -900) { free = i; break; } }
+  LF.pts.geometry.attributes.position.needsUpdate = true; LF.pts.geometry.attributes.color.needsUpdate = true;
 }
 // Call after updateSky: brightens the sky, fog and ambient light for the flash.
 function applyFlash(under) {
@@ -7020,7 +7116,7 @@ function place(h) {
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);
     objEvent('place', it.id);
   }
-  if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = bid; }
+  if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
   return placed > 0;
 }
 // Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 1.6 cm, 4 mm or 1 mm (press [ ] or tap its slot again)
@@ -7037,7 +7133,7 @@ function chisel(h, add) {
   if (!canEdit(cx, cy, cz, add)) return toast('This place is protected by the map rules');
   const tid = w.get(cx, cy, cz), at = (m, x, y, z) => m ? octGet(m, clamp(x, 0, .99999), clamp(y, 0, .99999), clamp(z, 0, .99999)) : 0;
   if (add) {
-    let mat = h.id; if (h.id === B.micro) { const k = Math.min(1e-4, s * .3); mat = at(w.getMicro(h.x, h.y, h.z), hp.x - h.n[0] * k - h.x, hp.y - h.n[1] * k - h.y, hp.z - h.n[2] * k - h.z); }
+    let mat = P.chiselMat || h.id; if (!P.chiselMat && h.id === B.micro) { const k = Math.min(1e-4, s * .3); mat = at(w.getMicro(h.x, h.y, h.z), hp.x - h.n[0] * k - h.x, hp.y - h.n[1] * k - h.y, hp.z - h.n[2] * k - h.z); }
     if (!mat || !BLOCKS[mat].opaque || BLOCKS[mat].shape !== 'cube') return;
     if (!(tid === B.air || tid === B.micro || isLiquid(tid))) return;
     if (!w.setMicroBox(cx, cy, cz, b, mat)) return; sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, Math.max(.02, s * .25), .5);
@@ -7045,7 +7141,7 @@ function chisel(h, add) {
     const bd = BLOCKS[tid];
     if (tid !== B.micro && !(bd.shape === 'cube' && bd.opaque && isFinite(bd.hard) && ![B.chest, B.workbench, B.kiln].includes(tid))) return toast('That block cannot be carved');
     const reg = tid === B.micro ? octRegion(w.getMicro(cx, cy, cz) || 0, b[0], b[1], b[2], s) : tid; if (!octFill(reg)) return; // nothing left to carve there
-    let mat = 0; octEach(reg, id => { if (id && !mat) mat = id; });
+    let mat = 0; octEach(reg, id => { if (id && !mat) mat = id; }); if (mat && BLOCKS[mat].opaque && BLOCKS[mat].shape === 'cube') P.chiselMat = mat; // what you chip off is what you build with
     if (!w.setMicroBox(cx, cy, cz, b, 0)) return; sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], s < .02 ? 2 : 4, 1.5, Math.max(.015, Math.min(.05, s * .4)), .6);
   }
   wearTool();
@@ -10971,7 +11067,7 @@ function updateHUD(dt) {
   if (w.layer) pills.push(`Deep layer ${w.layer} · ${w.layer * WH + SEA - Math.floor(P.pos.y)} blocks down`);
   if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
-  if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
+  if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (P.chiselMat ? ' · builds ' + BLOCKS[P.chiselMat].name : '') + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
   if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
   $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
   // compass

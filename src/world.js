@@ -199,7 +199,12 @@ class World {
       if (s === B.grass || s === B.snow) {
         const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
-        if (inner && r < tc) { pine ? this.pineTree(st, lx, y + 1, lz, r2) : this.oakTree(st, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
+        if (inner && r < tc) { // autumn groves in some forests, snowy and bare trees on snow
+          const aut = forest && o.n2(wx / 90 + 300, wz / 90 - 120) > .05;
+          if (pine && s === B.snow && r2 < .35) this.bareTree(st, at, lx, y + 1, lz, r2); else if (pine) this.pineTree(st, lx, y + 1, lz, r2, s === B.snow ? B.snow_leaves : B.pine_leaves);
+          else this.oakTree(st, lx, y + 1, lz, r2, aut ? B.autumn_leaves : B.leaves);
+          if (aut) for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-2, 0]]) if (hash3(wx + dx, y, wz + dz, 15) < .45 && at(lx + dx, y + 1, lz + dz) === B.air && at(lx + dx, y, lz + dz) === B.grass) st(lx + dx, y + 1, lz + dz, B.mushroom);
+          st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
         if (s === B.snow) continue;
         if (forest && inner && r2 < .006) { const ax = r < .5, L = 3 + (r2 * 1000 | 0) % 2; let ok = true; for (let k = 0; k < L; k++) { const a = ax ? lx + k : lx, b = ax ? lz : lz + k; if (a >= CS || b >= CS || top[a + b * CS] !== y || at(a, y + 1, b) !== B.air) ok = false; } if (ok) { for (let k = 0; k < L; k++) st(ax ? lx + k : lx, y + 1, ax ? lz : lz + k, ax ? B.log_x : B.log_z); continue; } }
         const g = forest ? .32 : .22;
@@ -344,7 +349,7 @@ class World {
     const h = 4 + ((r * 3) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
     for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, lf, true); } }
-    if (vines || lf !== B.leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
+    if (vines || lf === B.jungle_leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
   }
   jungleTree(st, at, x, y, z, r) {
     const h = 9 + ((r * 5) | 0);
@@ -353,11 +358,19 @@ class World {
     const by = y + h - 5, bd = hash3(x, y, z, 12) < .5 ? 1 : -1; st(x + bd, by, z, B.log_x); st(x + bd * 2, by, z, B.log_x); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) st(x + bd * 2 + dx, by + 1, z + dz, B.jungle_leaves, true);
     for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2]]) { const n = 1 + ((hash3(x + dx, y, z + dz, 13) * 5) | 0); for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
   }
-  pineTree(st, x, y, z, r) {
+  pineTree(st, x, y, z, r, lf = B.pine_leaves) {
     const h = 6 + ((r * 4) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.pine_log);
-    for (let dy = 2; dy <= h; dy++) { const rad = dy === h ? 0 : Math.max(1, Math.round((h - dy) * .45)) - (dy % 2 ? 0 : 1); for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) + Math.abs(dz) > rad + 1) continue; st(x + dx, y + dy, z + dz, B.pine_leaves, true); } }
-    st(x, y + h, z, B.pine_leaves, true); st(x, y + h + 1, z, B.pine_leaves, true);
+    for (let dy = 2; dy <= h; dy++) { const rad = dy === h ? 0 : Math.max(1, Math.round((h - dy) * .45)) - (dy % 2 ? 0 : 1); for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) + Math.abs(dz) > rad + 1) continue; st(x + dx, y + dy, z + dz, lf, true); } }
+    st(x, y + h, z, lf, true); st(x, y + h + 1, z, lf, true);
+  }
+  // bare winter tree: snow-capped branches, frost crystals round the roots
+  bareTree(st, at, x, y, z, r) {
+    const h = 5 + ((r * 9) | 0) % 3;
+    for (let k = 0; k < h; k++) st(x, y + k, z, B.pine_log); st(x, y + h, z, B.snow_cap, true);
+    for (const [lv, dx, dz] of [[1, 1, 0], [2, -1, 0], [3, 0, 1], [1, 0, -1]]) { if (hash3(x + dx, y + lv, z + dz, 14) > .8) continue; const ax = dx ? B.log_x : B.log_z, by = y + h - lv;
+      st(x + dx, by, z + dz, ax, true); st(x + dx, by + 1, z + dz, B.snow_cap, true); st(x + 2 * dx, by + 1, z + 2 * dz, ax, true); st(x + 2 * dx, by + 2, z + 2 * dz, B.snow_cap, true); }
+    for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (hash3(x + dx, y, z + dz, 16) < .4 && at(x + dx, y, z + dz) === B.air) st(x + dx, y, z + dz, B.crystal_frost);
   }
   addStructure(list) { for (const s of list) { const key = ck(Math.floor(s[0] / CS), Math.floor(s[2] / CS)); if (!this.struct.has(key)) this.struct.set(key, []); this.struct.get(key).push(s); } }
   unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
@@ -476,11 +489,37 @@ function meshChunk(w, c, lod = 0) {
     };
     octEach(root, (id, cx, cy, cz, s) => { if (!id) return; for (let f = 0; f < 6; f++) { const D = FACES[f].d; emit(f, AXES[f], D, id, cx, cy, cz, s, nbNode(D, cx, cy, cz, s)); } });
   };
+  // micro-voxel leaves: each open leaf face becomes a grid of little cubes, some pushed out, some sunk in, a few missing.
+  // PC 3x3 per face, desktop 2x2; the phone and far chunks keep the flat face.
+  const MVN = lod ? 0 : PCQ ? 3 : MOBILE ? 0 : 2, FI = [[0, 1], [2, 3], [4, 5]];
+  const mLeaf = (x, y, z, b) => { const N = MVN, sz = 1 / N, t = b.faces[0], wx = ox + x, wz = oz + z;
+    for (let f = 0; f < 6; f++) { const D = FACES[f].d, nb = BLOCKS[g(x + D[0], y + D[1], z + D[2])]; if ((nb.opaque && nb.shape === 'cube') || nb.leafy) continue;
+      const lt = light(x + D[0], y + D[1], z + D[2]), NA = D[0] ? 0 : D[1] ? 1 : 2, A0 = NA === 0 ? 1 : 0, A1 = NA === 2 ? 1 : 2, sg = D[NA];
+      const dep = (i, j) => { if (i < 0 || j < 0 || i >= N || j >= N) return 0; const h = hash3(wx * 5 + i, y * 5 + j, wz * 5 + f, 211); return h < .16 ? -1 : h < .42 ? 1 : h < .47 ? 9 : 0; };
+      const pl = dp => sg > 0 ? 1 - dp * sz : dp * sz;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const dp = dep(i, j); if (dp === 9) continue; const p0 = pl(dp), p1 = sg > 0 ? p0 - sz : p0 + sz, b0 = [0, 0, 0], b1 = [0, 0, 0];
+        b0[NA] = Math.min(p0, p1); b1[NA] = Math.max(p0, p1); b0[A0] = i * sz; b1[A0] = (i + 1) * sz; b0[A1] = j * sz; b1[A1] = (j + 1) * sz;
+        face(x, y, z, b0, b1, t, f, lt, dp > 0 ? .62 : dp < 0 ? 1.06 : .88);
+        for (const [ax, di, dj, sd] of [[A0, 1, 0, 0], [A0, -1, 0, 1], [A1, 0, 1, 0], [A1, 0, -1, 1]]) { if (dp >= 0) continue; let nd = dep(i + di, j + dj); if (nd === 9) nd = 1; if (nd <= dp) continue;
+          const q = pl(nd), w0 = b0.slice(), w1 = b1.slice(); w0[NA] = Math.min(p0, q); w1[NA] = Math.max(p0, q); face(x, y, z, w0, w1, t, FI[ax][sd], lt, .7); } } } };
+  // the Christmas tree: a cone of needle micro-cubes with lights, baubles, candy canes, a gold star and gifts (built once per quality level)
+  const xmasBoxes = () => { const k = PCQ ? 0 : MOBILE ? 2 : 1; if (meshChunk.XM && meshChunk.XM[k]) return meshChunk.XM[k]; const s = [.1, .13, .19][k], L = [], rr = mulberry32(4242);
+    L.push([[.42, 0, .42], [.58, .3, .58], 'log_side']);
+    for (let h = .25; h < 2.15; h += s) { const R = .95 * (1 - (h - .25) / 2), n = Math.max(4, Math.round(6.283 * R / s)); if (R > .18) L.push([[.5 - R * .62, h, .5 - R * .62], [.5 + R * .62, h + s, .5 + R * .62], 'xmas_needle']);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283 + h * 3, q = rr(), cx = .5 + Math.sin(a) * R, cz = .5 + Math.cos(a) * R, hs = s * .55;
+        if (q < .1) { const e = s * .32; L.push([[cx - e, h + s * .2, cz - e], [cx + e, h + s * .2 + e * 2, cz + e], 'crys_stardust']); }
+        else if (q < .16) { const e = s * .5; L.push([[cx - e, h - e * .5, cz - e], [cx + e, h + e * 1.5, cz + e], rr() < .5 ? 'crys_ember' : 'crys_gold']); }
+        L.push([[cx - hs, h, cz - hs], [cx + hs, h + s * (q < .5 ? 1 : .8), cz + hs], 'xmas_needle']); } }
+    for (let c = 0; c < 4; c++) { const a = c * 1.57 + .7, R = .62, cx = .5 + Math.sin(a) * R, cz = .5 + Math.cos(a) * R, y0 = .7 + c * .3; L.push([[cx - .025, y0, cz - .025], [cx + .025, y0 + .22, cz + .025], 'candy'], [[cx - .025, y0 + .2, cz - .025], [cx + .08 * Math.sin(a), y0 + .25, cz + .08 * Math.cos(a)], 'candy']); }
+    L.push([[.47, 2.12, .47], [.53, 2.32, .53], 'crys_gold'], [[.4, 2.19, .47], [.6, 2.25, .53], 'crys_gold'], [[.47, 2.19, .4], [.53, 2.25, .6], 'crys_gold']);
+    for (const [x0, z0, w, hh, tn] of [[-.25, .62, .3, .24, 'gift_red'], [.78, .05, .26, .2, 'gift_blue'], [.62, .78, .22, .3, 'gift_red']]) L.push([[x0, 0, z0], [x0 + w, hh, z0 + w], tn]);
+    const out = L.map(([b0, b1, tn]) => [b0, b1, tile(tn)]); (meshChunk.XM = meshChunk.XM || [])[k] = out; return out; };
   // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
   GF_T.fill(-1);
   const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
   for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
+    if (MVN && b.leafy) { mLeaf(x, y, z, b); continue; }
     if (b.shape === 'cube') {
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nid = g(nx, ny, nz), nb = BLOCKS[nid];
@@ -508,6 +547,8 @@ function meshChunk(w, c, lod = 0) {
         for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / sc, pz / sc] : [(px + pz) / sc, py / sc]); ls.push([lt[0], lt[1], 1]); }
         quad(pos, uv, ls, false, !lv, lv ? b.faces[f] : 0, f);
       }
+    } else if (b.shape === 'xmas') { const lt = light(x, y, z);
+      for (const [b0, b1, t] of xmasBoxes()) for (let f = 0; f < 6; f++) if (f !== 3 || b0[1] > 0) face(x, y, z, b0, b1, t, f, lt, f === 2 ? 1 : .86);
     } else if (b.shape === 'pearl') { // cosmic pearl: galaxy-skinned spheres; a cluster adds smaller pearls with crystal shards between them
       const lt = light(x, y, z), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), t = b.faces[0], wx = ox + x, wz = oz + z, seg = lod ? 6 : PCQ ? 16 : MOBILE ? 8 : 12, rows = seg >> 1;
       const fO = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
@@ -597,6 +638,7 @@ function meshChunk(w, c, lod = 0) {
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
     const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
+    const BRN = PCQ ? 4 : MOBILE ? 0 : 3, RTN = PCQ ? 3 : 2, ICN = PCQ ? 3 : MOBILE ? 0 : 2;
     const COMMON = { [B.copper_ore]: 1, [B.coal_ore]: 1 }, gemRare = PCQ ? 3 : MOBILE ? 1 : 2, gemCom = PCQ ? 2 : MOBILE ? 0 : 1, gemL = PCQ ? .52 : .38; let gemN = 1;
     const nz = p => { const l = Math.hypot(p[0], p[1], p[2]) || 1; return [p[0] / l, p[1] / l, p[2] / l]; }, cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const fOf = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
@@ -615,6 +657,18 @@ function meshChunk(w, c, lod = 0) {
           spike(o, nz([D[0] + (U[0] * a + V[0] * b) * tl * 2, D[1] + (U[1] * a + V[1] * b) * tl * 2, D[2] + (U[2] * a + V[2] * b) * tl * 2]), (k ? .45 : .75) * gemL * (.6 + h3 * .6), (k ? .05 : .08) + h1 * .03, h2 * 1.05, ls, t); } } };
     for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
       const id = d[cidx(x, y, z)]; if (id === B.air) continue;
+      const bb = BLOCKS[id];
+      if (bb.bark && BRN) { const wx = ox + x, wz = oz + z, t = bb.faces[4];
+        for (const f of [0, 1, 4, 5]) { const D = FACES[f].d; if (BLOCKS[g(x + D[0], y, z + D[2])].opaque) continue; const lt = light(x + D[0], y, z + D[2]), NA = D[0] ? 0 : 2, A = NA ? 0 : 2, sg = D[NA];
+          for (let i = 0; i < BRN; i++) { if (hash3(wx * 4 + i, y, wz * 4 + f, 231) < .45) continue; const b0 = [0, 0, 0], b1 = [1, 1, 1], th = .04 + hash3(wx, y * 4 + i, wz, 232) * .05;
+            b0[A] = (i + .15) / BRN; b1[A] = (i + .85) / BRN; b0[NA] = sg > 0 ? 1 : -th; b1[NA] = sg > 0 ? 1 + th : 0; b0[1] = hash3(wx, y, wz + i, 233) * .3; b1[1] = 1 - hash3(wx + i, y, wz, 234) * .3;
+            for (let ff = 0; ff < 6; ff++) if (ff !== (sg > 0 ? FI[NA][1] : FI[NA][0])) face(x, y, z, b0, b1, t, ff, lt, ff === f ? .95 : .75); } }
+        if (g(x, y - 1, z) === B.roots) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (g(x + dx, y, z + dz) !== B.air || !BLOCKS[g(x + dx, y - 1, z + dz)].opaque) continue; const lt = light(x + dx, y, z + dz);
+          for (let k = 0; k < RTN; k++) { const o0 = .42 + k * .28, w2 = .13 - k * .025, hh = .32 - k * .1, px = dx ? .5 + dx * o0 : .5, pz = dz ? .5 + dz * o0 : .5;
+            const b0 = [px - (dx ? .16 : w2), 0, pz - (dz ? .16 : w2)], b1 = [px + (dx ? .16 : w2), hh, pz + (dz ? .16 : w2)]; for (let ff = 0; ff < 6; ff++) if (ff !== 3) face(x, y, z, b0, b1, t, ff, lt, ff === 2 ? .9 : .7); } } }
+      if (id === B.snow_leaves && ICN && g(x, y - 1, z) === B.air) { const lt = light(x, y - 1, z), wx = ox + x, wz = oz + z, it = tile('crys_frost');
+        for (let k = 0; k < ICN; k++) { const hx = hash3(wx, y, wz, 241 + k); if (hx < .35) continue; const cx = .2 + hash3(wx, y, wz, 251 + k) * .6, cz = .2 + hash3(wx, y, wz, 261 + k) * .6, L = .2 + hx * .35;
+          for (const [w2, y0, y1] of [[.06, -L * .5, 0], [.035, -L, -L * .5]]) for (let ff = 0; ff < 6; ff++) if (ff !== 2) face(x, y, z, [cx - w2, y0, cz - w2], [cx + w2, y1, cz + w2], it, ff, lt, .9); } }
       const gt = GT[id]; if (gt !== undefined) { gemN = COMMON[id] ? gemCom : gemRare; if (gemN) gemSpikes(x, y, z, id); continue; }
       if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
         for (let k = 0; k < tufts; k++) { const hx = hash3(wx, y, wz, 40 + k), hz = hash3(wx, y, wz, 50 + k), ha = hash3(wx, y, wz, 60 + k) * Math.PI, hh = hash3(wx, y, wz, 70 + k);
