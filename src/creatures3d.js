@@ -12,8 +12,6 @@ const C3D = {
     crawler: { fit: .62, yaw: Math.PI, byLength: 1.5 },
     warden: { fit: 2.7, yaw: Math.PI, atk: [1.4, 2.8], hop: .5 },
     frog: { fit: 1.1, yaw: Math.PI, byLength: 1.7 }, // big enough to ride
-    heron: { fit: 1.3, yaw: Math.PI },
-    owl: { fit: .6, yaw: Math.PI },
     fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
     hollowhorn: { fit: 3.3, yaw: Math.PI, glow: 0xffa040, boss: true },
     stone_wolf: { fit: 2.0, yaw: Math.PI, glow: 0xffa040 },
@@ -155,14 +153,14 @@ const _dq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THRE
 function c3dTurn(b, axis, ang) { // turn a bone by ang around a world axis, after the clip has posed it
   if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _ax.copy(axis).applyQuaternion(_pq.invert()); _dq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_dq);
 }
-const C3D_BIRDS = { heron: 1, owl: 1 }, C3D_UPRIGHT = { husk: 1, warden: 1, hollowhorn: 1 };
+const C3D_BIRDS = {}, C3D_UPRIGHT = { husk: 1, warden: 1, hollowhorn: 1 };
 function c3dDetail(e, dt, sp, d) {
   const a = e.anim, B = a.bones; if (!B.head) return;
   const pl = typeof P !== 'undefined' ? P : null, dx = pl ? pl.pos.x - e.pos.x : 99, dz = pl ? pl.pos.z - e.pos.z : 99, dist = Math.hypot(dx, dz);
   if (dist > 32 || e.dying) return; // too far to see the detail
   const S = a.dt || (a.dt = { t: Math.random() * 9, ly: 0, lp: 0, ty: 0, tp: 0, glance: 1 + Math.random() * 3, blink: 1 + Math.random() * 4, shut: 0, idle: 3 + Math.random() * 5, act: null, at: 0, flick: 2 + Math.random() * 5, fl: 0 });
   S.t += dt; S.glance -= dt; S.blink -= dt; S.flick -= dt;
-  const bird = C3D_BIRDS[a.type], upright = C3D_UPRIGHT[a.type], lim = a.type === 'owl' ? 2.2 : bird ? 1.3 : upright ? .9 : 1.0;
+  const bird = C3D_BIRDS[a.type], upright = C3D_UPRIGHT[a.type], lim = bird ? 1.3 : upright ? .9 : 1.0;
   // where to look: at you when you are close and in front, else a glance somewhere every few seconds
   const rel = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - e.yaw), Math.cos(Math.atan2(-dx, -dz) - e.yaw));
   if (e.state === 'flee' || sp > (d.run || 4) * .8) { S.ty = 0; S.tp = 0; }

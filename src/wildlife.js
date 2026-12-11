@@ -9,7 +9,7 @@ const WL = { pop: new Map(), pend: [], pendT: 0, breedT: 0, bornT: 0 };
 const WILD = { deer: [6, 'plains forest'], boar: [4, 'forest plains'], wolf: [3, 'forest taiga tundra'], elk: [3, 'taiga mountain tundra'] };
 const YOUNG = { deer: 'Fawn', boar: 'Piglet', wolf: 'Wolf pup', elk: 'Elk calf' };
 const VARIANT = { albino: { n: 'Albino', c: [1.75, 1.75, 1.75], hp: 1.3 }, golden: { n: 'Golden', c: [1.6, 1.2, .45], hp: 1.6, glow: 1 }, shadow: { n: 'Shadow', c: [.32, .3, .38], hp: 1.5, dmg: 1 } };
-const VAR_OK = { deer: 1, boar: 1, wolf: 1, elk: 1, fox: 1, frog: 1, owl: 1, heron: 1 };
+const VAR_OK = { deer: 1, boar: 1, wolf: 1, elk: 1, fox: 1, frog: 1 };
 MOBDEF.elk = { name: 'Elk', hp: 18, hw: .45, h: 1.75, speed: 2.6, run: 7.2, kind: 'passive', drops: [['raw_meat', 2, 4], ['hide', 1, 2]], col: MOBDEF.deer.col, snd: 380, tameWith: I.wheat !== undefined ? 'wheat' : 'berries', ride: true };
 MOBDEF.boar.tameWith = 'berries'; MOBDEF.boar.pack = true;
 HERD.elk = [2, 4];

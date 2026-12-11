@@ -1,9 +1,7 @@
-// ===== Frog, heron, owl and fox: definitions, where they live, and the rideable frog =====
+// ===== Frog and fox: definitions, where they live, and the rideable frog =====
 // Loaded after mobs.js. Adds to MOBDEF and wraps a few game functions instead of editing them.
 Object.assign(MOBDEF, {
   frog: { name: 'Giant frog', hp: 16, hw: .6, h: 1.1, speed: 2.2, run: 5.2, kind: 'passive', drops: [['raw_meat', 1, 2], ['hide', 0, 1]], col: [0x4f9a34, 0xe8d8a0, 0x101010], snd: 240, tameWith: 'berries' },
-  heron: { name: 'Heron', hp: 6, hw: .3, h: 1.3, speed: 1.6, run: 5.0, kind: 'passive', drops: [['raw_meat', 1, 1], ['fiber', 0, 2]], col: [0x2e5a88, 0xe8e8e8, 0xd08a30], snd: 620 },
-  owl: { name: 'Owl', hp: 5, hw: .25, h: .6, speed: 1.4, run: 4.4, kind: 'passive', drops: [['raw_meat', 0, 1], ['fiber', 0, 1]], col: [0x7a5a38, 0xd8c098, 0xffc020], snd: 380 },
   fox: { name: 'Fox', hp: 8, hw: .3, h: .7, speed: 2.4, run: 6.6, kind: 'passive', drops: [['raw_meat', 1, 1], ['hide', 1, 1]], col: [0xd0601c, 0xf0f0f0, 0x1a1a1a], snd: 460 },
 });
 // a plain box shape while a model is still loading, so a new creature is never invisible
@@ -13,7 +11,7 @@ mobModel = function (type) {
   if (!r.anim && !r.g.children.length && MOBDEF[type]) { const d = MOBDEF[type], m = new THREE.MeshLambertMaterial({ color: d.col[0] }); m.userData.base = new THREE.Color(d.col[0]); const b = new THREE.Mesh(mobGeo, m); b.scale.set(d.hw * 2, d.h, d.hw * 2.4); b.position.y = d.h / 2; b.layers.enable(2); r.g.add(b); r.mats.push(m); }
   return r;
 };
-// ----- where they live: frogs and herons by water, owls in woods at dusk and night, foxes in woods and fields by day
+// ----- where they live: frogs by water, foxes in woods and fields by day
 let _xSpawnT = 3;
 const _xSpawnTick = spawnTick;
 spawnTick = function (dt) {
@@ -23,13 +21,12 @@ spawnTick = function (dt) {
   const ang = Math.random() * 6.283, dist = 14 + Math.random() * 24, x = Math.floor(P.pos.x + Math.cos(ang) * dist), z = Math.floor(P.pos.z + Math.sin(ang) * dist);
   if (!w.loaded(x, z)) return;
   const y = w.topAt(x, z) + 1; if (y < 2 || !canStand(x, y, z)) return;
-  const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), night = game.dayF < .3, dusk = game.dayF < .4;
+  const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), night = game.dayF < .3;
   const count = t => mobs.filter(e => e.type === t && !e.tame).length;
   let water = false; for (let dx = -3; dx <= 3 && !water; dx++) for (let dz = -3; dz <= 3; dz++) if (isLiquid(w.get(x + dx, y - 1, z + dz)) || isLiquid(w.get(x + dx, y - 2, z + dz))) { water = true; break; }
   const soft = ground === B.grass || ground === B.sand || ground === B.dirt;
   const opts = [];
-  if (water && soft && !night) { if (count('frog') < 2) opts.push('frog'); if (bio !== 'desert' && count('heron') < 2) opts.push('heron'); }
-  if ((bio === 'forest' || bio === 'taiga') && dusk && (ground === B.grass || ground === B.snow) && count('owl') < 2) opts.push('owl');
+  if (water && soft && !night) { if (count('frog') < 2) opts.push('frog'); }
   if (!night && (ground === B.grass || ground === B.snow) && (bio === 'forest' || bio === 'taiga' || bio === 'plains') && count('fox') < 2 && Math.random() < .5) opts.push('fox');
   const t = opts[Math.floor(Math.random() * opts.length)];
   if (t) spawnMob(t, x + .5, y, z + .5);
@@ -98,7 +95,7 @@ MOBDEF.frog.ride = true;
 MOBDEF.wolf.tameWith = 'raw_meat';
 MOBDEF.fox.tameWith = 'berries';
 const HERD = { deer: [3, 5], boar: [2, 3] };
-const PREY = { deer: 1, boar: 1, fox: 1, frog: 1, heron: 1 };
+const PREY = { deer: 1, boar: 1, fox: 1, frog: 1 };
 let _xGroupId = 1, _xGroupSpawn = false;
 const _xFlat = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 // herds and packs: a new deer or boar joins a herd nearby or brings its herd with it; a wolf at night brings its pack
