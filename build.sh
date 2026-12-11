@@ -7,11 +7,16 @@ build() {
   cat head.html
   echo '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>'
   echo "<script>var UMV_EDITION = '$1';</script>"
+  # the 3D loader (three.js r128 examples, MIT) and every creature model ride inside the page, so it works however it is opened
+  echo '<script>'; cat vendor/GLTFLoader.js vendor/SkeletonUtils.js; echo '</script>'
+  echo '<script>window.C3D_DATA={'
+  for f in "$2"/*.glb; do printf '"%s":"' "$(basename "$f" .glb)"; base64 -w0 "$f"; printf '",\n'; done
+  echo '};</script>'
   echo '<script>'
   echo '"use strict";'
   cat core.js octree.js world.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js creatures-extra.js drops.js main.js
   echo '</script>'
   echo '</body></html>'
 }
-build phone > "$OUT/index.html"
-build pc > "$OUT/pc/index.html"
+build phone ../models > "$OUT/index.html"
+build pc ../pc/models > "$OUT/pc/index.html"
