@@ -6,7 +6,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : 4, sens: 1 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -120,7 +120,7 @@ function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
 function meshOne(c, lod = 0) {
   const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
   const m = { o: null, w: null, tris: r.tris, lod };
-  if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); scene.add(m.o); }
+  if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
   if (r.water) { m.w = new THREE.Mesh(r.water, matW); m.w.matrixAutoUpdate = false; m.w.updateMatrix(); m.w.renderOrder = 2; scene.add(m.w); }
   meshes.set(key, m);
 }
@@ -389,8 +389,8 @@ function frame(now) {
     const a = game.titleT * .05, top = Math.max(SEA, w.loaded(x, z) ? w.topAt(x, z) : SEA);
     camera.position.set(x + Math.cos(a) * 26, top + 16, z + Math.sin(a) * 26); camera.lookAt(x, top + 2, z);
     game.time = .08 + Math.sin(game.titleT * .02) * .04;
-    const s = updateSky(game.time, 0, 0, false, 2); game.dayF = s.day; hemi.intensity = .3 + .4 * s.day; dirL.intensity = .1 + .45 * s.day;
-    UNI.uHeld.value = 0; updateParticles(dt); renderer.render(scene, camera); return;
+    const s = updateSky(game.time, 0, 0, false, 2); game.dayF = s.day; hemi.intensity = 1.1; dirL.intensity = .95;
+    UNI.uHeld.value = 0; updateParticles(dt); renderShadows(x, top, z); renderer.render(scene, camera); return;
   }
   if (st === 'loading') { renderer.render(scene, camera); return; }
   const active = st === 'play' || st === 'ui' || (st === 'dead' && !P.dead);
@@ -422,7 +422,7 @@ function frame(now) {
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
   const inWater = isLiquid(w.get(cx, cy, cz));
   const s = updateSky(game.time, game.rain, under, inWater, game.R); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
-  hemi.intensity = .2 + .42 * s.day; dirL.intensity = .08 + .45 * s.day;
+  hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
   UNI.uHeld.value = hl && !P.spectator ? hl / 15 : 0; UNI.uHeldPos.value.copy(camPos);
@@ -432,11 +432,13 @@ function frame(now) {
   updateParticles(dt);
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day });
   if (st === 'play' || st === 'ui') updateHUD(dt);
+  const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
   renderer.render(scene, camera);
 }
 
 // ---------- boot ----------
 function boot() {
+  if (EDITION === 'pc') { document.title += ' · PC'; const v = document.querySelector('.mver'); if (v) v.textContent = 'PC build · progress saves in this browser'; }
   try { buildArt(); initRenderer(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);

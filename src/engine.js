@@ -1,17 +1,34 @@
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-let renderer, scene, camera, matO, matW, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
-const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 } };
-const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uSky;uniform float uMin;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;
-varying vec2 vUv;varying vec3 vLight;varying float vFog;varying float vT;
-void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;vT=aT;if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
-float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);
-vec3 l=max(uSky*aL.x,vec3(1.0,.8,.55)*bl*1.05);l=max(l,vec3(uMin));vLight=l*aL.z;
+let renderer, scene, camera, matO, matW, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
+const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
+// Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
+// tone mapping with a little extra colour, sun-tinted fog and reflective water.
+const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
+const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 } };
+const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;
+void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;
+vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
+float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
+float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);float ao=aL.z;
+float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
+float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
+vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=vec3(1.0,.74,.42)*bl*1.12*ao;
+vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
+vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)*smoothstep(-.05,.2,uSunDir.y);
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
-// Atlas lookup with per-block tiling (merged faces) and a distance blend to each tile's average colour,
-// which stands in for mipmaps so far terrain and leaves do not shimmer.
-const FS = `uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;
-varying vec2 vUv;varying vec3 vLight;varying float vFog;varying float vT;
+const FS = `#include <packing>
+uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
+uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;
+float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
+float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
+vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
+float s=mix(mix(sTap(c,p.z),sTap(c+vec2(px,0),p.z),f.x),mix(sTap(c+vec2(0,px),p.z),sTap(c+vec2(px,px),p.z),f.x),f.y);
+vec2 e=min(p.xy,1.0-p.xy);float edge=smoothstep(0.0,.06,min(e.x,e.y));return mix(1.0,s,edge*uShadowOn);}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
 void main(){vec4 c;
 if(uWater>.5){c=texture2D(map,vUv);}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
@@ -19,8 +36,19 @@ vec2 fu=clamp(fract(vUv),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
 if(c.a<.5)discard;}
-vec3 col=c.rgb*vLight;float f=smoothstep(uFogNear,uFogFar,vFog);
-gl_FragColor=vec4(mix(col,uFog,f),uWater>.5?min(1.0,c.a*1.05+f):1.0);}`;
+float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
+vec3 L=max(vAmb+vSun*sh,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;float a=1.0;
+if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vWp.x*1.7+uTime*1.3)*.05+sin(vWp.z*2.3-uTime*.9)*.04,1.0,cos(vWp.z*1.9+uTime*1.1)*.05+cos(vWp.x*2.6+uTime*.7)*.04));
+float fr=.04+.96*pow(1.0-max(dot(-vd,n),0.0),5.0);vec3 refl=mix(uFog,uSkyTop,clamp(reflect(vd,n).y*2.0,0.0,1.0))*(.35+.65*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
+float sp=pow(max(dot(reflect(vd,n),uSunDir),0.0),90.0)*sh*step(.001,vSun.r+vSun.g);
+col=mix(col,refl,fr*.75)+uSunCol*sp*2.2;a=min(1.0,c.a*1.05+fr*.5+sp);}
+float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
+float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
+gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
+// depth-only material for the shadow pass (terrain keeps its cut-out leaves and plants)
+const SVS = `attribute float aT;varying vec2 vUv;varying float vT;void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const SFS = `#include <packing>
+uniform sampler2D map;uniform float uCut;varying vec2 vUv;varying float vT;void main(){if(uCut>.5){float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));if(texture2D(map,(o+clamp(fract(vUv),.0015,.9985))/16.0).a<.5)discard;}gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`;
 function spriteTex(draw, s = 64) { const c = document.createElement('canvas'); c.width = c.height = s; draw(c.getContext('2d'), s); const t = new THREE.CanvasTexture(c); return t; }
 function initRenderer() {
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !MOBILE, powerPreference: 'high-performance' });
@@ -32,6 +60,11 @@ function initRenderer() {
   const avgTex = new THREE.DataTexture(av, ATW, ATW, THREE.RGBAFormat); avgTex.magFilter = avgTex.minFilter = THREE.NearestFilter; avgTex.needsUpdate = true;
   matO = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: atlasTex }, avgMap: { value: avgTex }, uWater: { value: 0 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true } });
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
+  shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
+  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
+  matShM = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 0 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
+  UNI.uShadowMap.value = shadowRT.texture;
   hemi = new THREE.AmbientLight(0xffffff, .62); dirL = new THREE.DirectionalLight(0xffffff, .55); dirL.position.set(.4, 1, .3); scene.add(hemi, dirL);
   // sky dome
   sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 12), new THREE.ShaderMaterial({ uniforms: { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() } }, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -61,6 +94,24 @@ function initRenderer() {
   initParticles(); initViewModel();
   addEventListener('resize', onResize); onResize();
 }
+// Shadow pass: an orthographic camera looks down the sun (or moon) direction over the area around the player,
+// snapped to whole shadow texels so edges do not crawl while walking.
+const SH_BIAS = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), shV = new THREE.Vector3(), shC = new THREE.Vector3(), shCol = new THREE.Color(1, 1, 1);
+function renderShadows(cx, cy, cz, force) {
+  const on = UNI.uShadowOn.value; if (on <= .01) return;
+  if (!force && (shadowN++ % SHQ.every)) return;
+  const L = UNI.uSunDir.value, tx = SHQ.half * 2 / SHQ.size;
+  shC.set(cx, cy, cz); shadowCam.position.copy(shC).addScaledVector(L, 200); shadowCam.up.set(0, 1, 0); shadowCam.lookAt(shC); shadowCam.updateMatrixWorld();
+  shV.copy(shC).applyMatrix4(shadowCam.matrixWorldInverse); const dx = shV.x - Math.round(shV.x / tx) * tx, dy = shV.y - Math.round(shV.y / tx) * tx;
+  const e = shadowCam.matrixWorld.elements; shadowCam.position.x -= e[0] * dx + e[4] * dy; shadowCam.position.y -= e[1] * dx + e[5] * dy; shadowCam.position.z -= e[2] * dx + e[6] * dy; shadowCam.updateMatrixWorld();
+  shadowCam.matrixWorldInverse.copy(shadowCam.matrixWorld).invert();
+  UNI.uShadowMat.value.copy(SH_BIAS).multiply(shadowCam.projectionMatrix).multiply(shadowCam.matrixWorldInverse);
+  const ac = renderer.autoClear, cc = renderer.getClearColor(tmpC2).getHex(), ca = renderer.getClearAlpha();
+  renderer.setRenderTarget(shadowRT); renderer.setClearColor(0xffffff, 1); renderer.clear();
+  renderer.autoClear = false; scene.overrideMaterial = matShT; shadowCam.layers.set(1); renderer.render(scene, shadowCam);
+  scene.overrideMaterial = matShM; shadowCam.layers.set(2); renderer.render(scene, shadowCam);
+  scene.overrideMaterial = null; renderer.autoClear = ac; renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+}
 function onResize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
 // ----- sky + time of day -----
@@ -73,7 +124,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   const hor = tmpC2.copy(SKY.nightHor).lerp(SKY.dayHor, day).lerp(SKY.duskHor, dusk * .7);
   if (rainAmt > 0) { top.lerp(SKY.rainTop.clone().multiplyScalar(.3 + day * .7), rainAmt * .8); hor.lerp(SKY.rainHor.clone().multiplyScalar(.3 + day * .7), rainAmt * .8); }
   sky.material.uniforms.top.value.copy(top); sky.material.uniforms.hor.value.copy(hor);
-  const sl = UNI.uSky.value; sl.setRGB(.1, .12, .24).lerp(tmpC.setRGB(1, .98, .94), day); sl.lerp(tmpC.setRGB(1, .72, .5), dusk * .35 * day); sl.multiplyScalar(1 - rainAmt * .35);
+  const sl = UNI.uSky.value; sl.setRGB(.11, .13, .26).lerp(tmpC.setRGB(.4, .47, .62), day); sl.lerp(tmpC.setRGB(.62, .48, .46), dusk * .4 * day); sl.lerp(tmpC.setRGB(.66, .68, .72), rainAmt * day * .8);
   const fog = UNI.uFog.value; fog.copy(hor);
   const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uFogNear.value = far * .45; UNI.uFogFar.value = far;
   if (rainAmt > 0) { UNI.uFogNear.value *= 1 - rainAmt * .5; UNI.uFogFar.value *= 1 - rainAmt * .25; }
@@ -81,6 +132,15 @@ function updateSky(t, rainAmt, under, inWater, R) {
   if (inWater) { fog.setRGB(.08, .22, .38); UNI.uFogNear.value = 1; UNI.uFogFar.value = 22; }
   renderer.setClearColor(fog);
   const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, .35).normalize();
+  // light from the sun by day and the moon by night, fading through the horizon
+  const moon = sunY < 0, ld = UNI.uSunDir.value.copy(sd); if (moon) ld.negate();
+  const el = ld.y, up = sstep(.02, .2, el), sc = UNI.uSunCol.value;
+  if (moon) sc.setRGB(.42, .52, .85).multiplyScalar(.34 * up); else sc.setRGB(.92, .86, .74).lerp(tmpC.setRGB(1, .58, .32), Math.min(1, dusk * 1.2)).multiplyScalar(up * (1 - dusk * .2));
+  sc.multiplyScalar(1 - rainAmt * .85); if (under > 0) sc.multiplyScalar(1 - under);
+  UNI.uShadowOn.value = up * (1 - rainAmt * .8) * (moon ? .7 : 1);
+  UNI.uShadowBias.value = .00035 + .0012 * (1 - el);
+  UNI.uSkyTop.value.copy(sky.material.uniforms.top.value);
+  hemi.color.copy(sl); dirL.color.copy(sc); dirL.position.copy(ld);
   sky.position.copy(cp); stars.position.copy(cp); clouds.position.set(cp.x, 96, cp.z);
   sunS.position.copy(cp).addScaledVector(sd, 400); moonS.position.copy(cp).addScaledVector(sd, -400);
   sunS.visible = sunY > -.2; moonS.visible = sunY < .2; sunS.material.opacity = 1 - rainAmt * .8; moonS.material.opacity = 1 - rainAmt;

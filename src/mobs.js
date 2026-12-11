@@ -12,7 +12,7 @@ const mobGeo = new THREE.BoxGeometry(1, 1, 1);
 function mobModel(type) {
   const d = MOBDEF[type], g = new THREE.Group(), parts = { legs: [] }, mats = [];
   const M = c => { const m = new THREE.MeshLambertMaterial({ color: c }); m.userData.base = new THREE.Color(c); mats.push(m); return m; };
-  const box = (w, h, dd, x, y, z, c, par) => { const m = new THREE.Mesh(mobGeo, M(c)); m.scale.set(w, h, dd); m.position.set(x, y, z); (par || g).add(m); return m; };
+  const box = (w, h, dd, x, y, z, c, par) => { const m = new THREE.Mesh(mobGeo, M(c)); m.scale.set(w, h, dd); m.position.set(x, y, z); m.layers.enable(2); (par || g).add(m); return m; };
   const leg = (w, h, x, z, c) => { const p = new THREE.Group(); p.position.set(x, h, z); const m = box(w, h, w, 0, -h / 2, 0, c, p); g.add(p); parts.legs.push(p); return p; };
   const [a, b, e] = d.col;
   if (type === 'deer') { box(.5, .5, 1.0, 0, .95, 0, a); const hd = new THREE.Group(); hd.position.set(0, 1.25, -.5); g.add(hd); box(.28, .5, .28, 0, .1, 0, a, hd); box(.26, .24, .42, 0, .32, -.18, a, hd); box(.06, .06, .06, .1, .36, -.3, e, hd); box(.06, .06, .06, -.1, .36, -.3, e, hd); box(.04, .3, .04, .1, .6, -.1, b, hd); box(.04, .3, .04, -.1, .6, -.1, b, hd); box(.2, .2, .04, .16, .72, -.1, b, hd); box(.2, .2, .04, -.16, .72, -.1, b, hd); parts.head = hd; box(.3, .12, .3, 0, .78, .48, b); for (const [x, z] of [[.17, -.38], [-.17, -.38], [.17, .38], [-.17, .38]]) leg(.12, .72, x, z, a); }

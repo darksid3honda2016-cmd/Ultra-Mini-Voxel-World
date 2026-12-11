@@ -255,15 +255,15 @@ function meshChunk(w, c, lod = 0) {
     if (i >= 0 && i < lc.length) { lc[i] = sk; lc[i + 1] = bl; }
     return [sk, bl];
   };
-  const quad = (pos, uv, lt, flip, water, t) => {
+  const quad = (pos, uv, lt, flip, water, t, n) => {
     const p = water ? WP : P, u = water ? WU : U, l = water ? WL : L, tt = water ? WT : T, ix = water ? WX : X, b = p.length / 3;
-    for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); tt.push(t || 0); }
+    for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); tt.push((t || 0) + 256 * n); }
     if (flip) ix.push(b + 1, b + 2, b + 3, b + 1, b + 3, b); else ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
   const face = (x, y, z, b0, b1, t, f, lt, shadeMul = 1) => {
     const F = FACES[f], pos = [], uv = [], ls = [];
-    for (const cc of F.c) { const pp = [lerp(b0[0], b1[0], cc[0]), lerp(b0[1], b1[1], cc[1]), lerp(b0[2], b1[2], cc[2])]; pos.push([ox + x + pp[0], y + pp[1], oz + z + pp[2]]); uv.push(F.uv(pp)); ls.push([lt[0], lt[1], F.s * shadeMul]); }
-    quad(pos, uv, ls, false, false, t);
+    for (const cc of F.c) { const pp = [lerp(b0[0], b1[0], cc[0]), lerp(b0[1], b1[1], cc[1]), lerp(b0[2], b1[2], cc[2])]; pos.push([ox + x + pp[0], y + pp[1], oz + z + pp[2]]); uv.push(F.uv(pp)); ls.push([lt[0], lt[1], shadeMul]); }
+    quad(pos, uv, ls, false, false, t, f);
   };
   const box = (x, y, z, b0, b1, tiles, cullFn, lt, shadeMul = 1) => { for (let f = 0; f < 6; f++) { if (cullFn && cullFn(f, b0, b1)) continue; face(x, y, z, b0, b1, tiles[f], f, lt, shadeMul); } };
   const cross = (x, y, z, t, jitter, scale = 1, yOff = 0) => {
@@ -271,8 +271,8 @@ function meshChunk(w, c, lod = 0) {
     for (const [ax, az, bx, bz] of PLANT_BOX) {
       const s0x = lerp(.5, ax, scale), s0z = lerp(.5, az, scale), s1x = lerp(.5, bx, scale), s1z = lerp(.5, bz, scale);
       const X0 = ox + x + s0x + jx, Z0 = oz + z + s0z + jz, X1 = ox + x + s1x + jx, Z1 = oz + z + s1z + jz, Y0 = y + yOff, Y1 = y + yOff + scale;
-      const pos = [[X0, Y0, Z0], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z0]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]], ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], .92]);
-      quad(pos, uv, ls, false, false, t); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t);
+      const pos = [[X0, Y0, Z0], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z0]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]], ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]);
+      quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6);
     }
   };
   // carved block: greedy per face slice
@@ -326,7 +326,7 @@ function meshChunk(w, c, lod = 0) {
           const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
           let sk = 0, bl = 0, cnt = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz); sk += l[0]; bl += l[1]; cnt++; };
           add(nx, ny, nz, false); add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); if (!(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
-          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = gq(bl / cnt); GF_L[lo + ci * 3 + 2] = F.s * AOV[a];
+          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = gq(bl / cnt); GF_L[lo + ci * 3 + 2] = AOV[a];
         }
         GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;
       }
@@ -336,8 +336,8 @@ function meshChunk(w, c, lod = 0) {
         const F = FACES[f], nid = g(x + F.d[0], y + F.d[1], z + F.d[2]), nb = BLOCKS[nid];
         if (nb.liquid || (nb.opaque && nb.shape === 'cube')) continue;
         const pos = [], uv = [], ls = [];
-        for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / 4, pz / 4] : [(px + pz) / 4, py / 4]); ls.push([lt[0], lt[1], F.s]); }
-        quad(pos, uv, ls, false, true, 0);
+        for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / 4, pz / 4] : [(px + pz) / 4, py / 4]); ls.push([lt[0], lt[1], 1]); }
+        quad(pos, uv, ls, false, true, 0, f);
       }
     } else if (b.shape === 'cross') {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
@@ -374,7 +374,7 @@ function meshChunk(w, c, lod = 0) {
           const o = [0, 0, 0]; o[A.n] = a; o[A.u] = iu; o[A.v] = iv;
           pos.push([ox + o[0] + pp[0], o[1] + pp[1], oz + o[2] + pp[2]]); uv.push(F.uv(pp)); ls.push([GF_L[lo + ci * 3], GF_L[lo + ci * 3 + 1], GF_L[lo + ci * 3 + 2]]);
         }
-        quad(pos, uv, ls, GF_F[k0] === 1, false, GF_T[k0]);
+        quad(pos, uv, ls, GF_F[k0] === 1, false, GF_T[k0], f);
       }
     }
   }
