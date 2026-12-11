@@ -349,8 +349,8 @@ function setupMenus() {
       cfg.mapId = $('wMap').value;
       if (cfg.mapId === 'custom') { try { const m = JSON.parse($('wJson').value || ''); customMap(m, null); cfg.mapJson = m; cfg.seedText = String(m.seed ?? 'custom'); } catch (er) { $('nwErr').textContent = 'That map could not be loaded: ' + er.message; return; } }
       else cfg.seedText = ADV_MAPS[cfg.mapId].seed;
-    } else cfg.seedText = $('wSeed').value.trim() || String(Math.floor(Math.random() * 1e9));
-    cfg.seed = /^-?\d+$/.test(cfg.seedText) ? (+cfg.seedText | 0) : strSeed(cfg.seedText);
+    } else cfg.seedText = $('wSeed').value.trim() || newSeedText();
+    if (!cfg.mapId) cfg.seedText = normSeed(cfg.seedText); cfg.seed = seedOf(cfg.seedText);
     try { await startWorld(cfg); } catch (er) { console.error(er); $('loading').classList.add('hide'); $('newworld').classList.remove('hide'); $('nwErr').textContent = 'Could not start: ' + er.message; }
   };
   $('wlist').addEventListener('click', async e => {

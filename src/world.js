@@ -29,10 +29,12 @@ class World {
     const rv = Math.abs(n.fbm2(x / 260 + 500, z / 260 - 300, 2));
     let river = false;
     if (rv < .05) { const t = sstep(0, 1, rv / .05); const nh = lerp(SEA - 3, h, t); if (nh < h) { h = nh; river = t < .6; } }
-    const temp = n.fbm2(x / 520 + 999, z / 520, 2), moist = n.fbm2(x / 480 - 777, z / 480, 2);
+    let sc = 1, tb = 0, mb = 0; // newer worlds: each seed also sets how big its biomes are and how hot or wet it runs
+    if (this.gv !== 1) { const v = this._bv || (this._bv = [.65 + hash3(1, 2, 3, this.seed) * .8, (hash3(4, 5, 6, this.seed) - .5) * .18, (hash3(7, 8, 9, this.seed) - .5) * .18]); sc = v[0]; tb = v[1]; mb = v[2]; }
+    const temp = n.fbm2(x / (520 * sc) + 999, z / (520 * sc), 2) + tb, moist = n.fbm2(x / (480 * sc) - 777, z / (480 * sc), 2) + mb;
     let bio = 'plains', vol = 0;
     if (this.gv !== 1) { // newer worlds: volcanic peaks, low swamps and hot jungles
-      const v = n.n2(x / 340 + 222, z / 340 - 88);
+      const v = n.n2(x / (340 * sc) + 222, z / (340 * sc) - 88);
       if (temp > .05 && v > .52 && !river) { vol = sstep(.52, .82, v); const cone = vol * vol * 26, rim = vol > .82 ? (vol - .82) * 90 : 0; h = Math.max(h, SEA + 3 + cone - rim); bio = 'volcanic'; }
       else if (moist > .2 && temp > -.15 && c < .1) { h = lerp(h, SEA + .6 + hills * 1.6, sstep(.2, .32, moist) * .9); bio = 'swamp'; }
       else if (temp > .16 && moist > .1 && c < .25) bio = 'jungle';

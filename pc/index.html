@@ -335,7 +335,7 @@ body.pad #touch{display:none}
     <div class="modes" id="modes"></div>
     <div class="grid2">
       <div><label class="f" for="wName">World name</label><input id="wName" maxlength="28"></div>
-      <div><label class="f" for="wSeed">World seed (a number or any words)</label><div class="seedrow"><input id="wSeed" maxlength="24"><button type="button" class="btn sm" id="wSeedNew">New</button><button type="button" class="btn sm" id="wSeedCopy">Copy</button></div><small class="note">Same seed, same world: land, biomes, ores, ruins and dungeons.</small></div>
+      <div><label class="f" for="wSeed">World seed (a number or any words)</label><div class="seedrow"><input id="wSeed" maxlength="80"><button type="button" class="btn sm" id="wSeedNew">New</button><button type="button" class="btn sm" id="wSeedCopy">Copy</button></div><small class="note">Same seed, same world: land, biomes, ores, ruins and dungeons.</small></div>
       <div><label class="f" for="wDist">View distance</label><select id="wDist"><option value="2">Short</option><option value="3">Medium (phones)</option><option value="4">Far</option><option value="6">Very far (strong PC)</option></select></div>
       <div id="hcOpt"><label class="f" for="wHc">When a Hardcore character dies</label><select id="wHc"><option value="spectate">Keep the world to spectate</option><option value="delete">Delete the world</option></select></div>
     </div>
@@ -5276,10 +5276,12 @@ class World {
     const rv = Math.abs(n.fbm2(x / 260 + 500, z / 260 - 300, 2));
     let river = false;
     if (rv < .05) { const t = sstep(0, 1, rv / .05); const nh = lerp(SEA - 3, h, t); if (nh < h) { h = nh; river = t < .6; } }
-    const temp = n.fbm2(x / 520 + 999, z / 520, 2), moist = n.fbm2(x / 480 - 777, z / 480, 2);
+    let sc = 1, tb = 0, mb = 0; // newer worlds: each seed also sets how big its biomes are and how hot or wet it runs
+    if (this.gv !== 1) { const v = this._bv || (this._bv = [.65 + hash3(1, 2, 3, this.seed) * .8, (hash3(4, 5, 6, this.seed) - .5) * .18, (hash3(7, 8, 9, this.seed) - .5) * .18]); sc = v[0]; tb = v[1]; mb = v[2]; }
+    const temp = n.fbm2(x / (520 * sc) + 999, z / (520 * sc), 2) + tb, moist = n.fbm2(x / (480 * sc) - 777, z / (480 * sc), 2) + mb;
     let bio = 'plains', vol = 0;
     if (this.gv !== 1) { // newer worlds: volcanic peaks, low swamps and hot jungles
-      const v = n.n2(x / 340 + 222, z / 340 - 88);
+      const v = n.n2(x / (340 * sc) + 222, z / (340 * sc) - 88);
       if (temp > .05 && v > .52 && !river) { vol = sstep(.52, .82, v); const cone = vol * vol * 26, rim = vol > .82 ? (vol - .82) * 90 : 0; h = Math.max(h, SEA + 3 + cone - rim); bio = 'volcanic'; }
       else if (moist > .2 && temp > -.15 && c < .1) { h = lerp(h, SEA + .6 + hills * 1.6, sstep(.2, .32, moist) * .9); bio = 'swamp'; }
       else if (temp > .16 && moist > .1 && c < .25) bio = 'jungle';
@@ -9485,8 +9487,15 @@ updatePlayer = function (dt) { const r = _hsUp.apply(this, arguments); defTick(d
 const _hsStart = startWorld;
 startWorld = function (cfg, save) { MAPV.cache.clear(); MAPV.sel = -1; game.wp = []; const r = _hsStart(cfg, save); if (save && save.wp) game.wp = save.wp; defScan(game.w); return r; };
 // ===== World seeds: every new world gets a seed number you can see, copy and share =====
-function newSeedText() { return String(1 + Math.floor(Math.random() * 2147483000)); }
-function seedOf(text) { return /^-?\d+$/.test(text) ? (+text | 0) : strSeed(text); }
+// Seeds are whole numbers of any length, negative or positive, or any words. Numbers that fit the engine's
+// 32-bit range are used as they are (so older shared seeds still match); longer ones are hashed from every digit.
+function newSeedText() { const n = 10 + Math.floor(Math.random() * 9); let d = String(1 + Math.floor(Math.random() * 9)); while (d.length < n) d += Math.floor(Math.random() * 10); return (Math.random() < .5 ? '-' : '') + d; }
+function normSeed(t) { t = String(t).trim(); const m = /^([+-]?)0*(\d+)$/.exec(t); if (!m) return t; return m[2] === '0' ? '0' : (m[1] === '-' ? '-' : '') + m[2]; }
+function seedOf(text) {
+  const t = normSeed(text); if (!/^-?\d+$/.test(t)) return strSeed(t);
+  if (t.replace('-', '').length <= 10) { const v = Number(t); if (v >= -2147483648 && v <= 2147483647) return v | 0; }
+  let h = 2166136261; for (const c of 'n' + t) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return h | 0;
+}
 function copySeed(text) {
   const done = () => toast('Seed ' + text + ' copied');
   try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, () => toast('Seed: ' + text)); return; } } catch (e) { }
@@ -9859,8 +9868,8 @@ function setupMenus() {
       cfg.mapId = $('wMap').value;
       if (cfg.mapId === 'custom') { try { const m = JSON.parse($('wJson').value || ''); customMap(m, null); cfg.mapJson = m; cfg.seedText = String(m.seed ?? 'custom'); } catch (er) { $('nwErr').textContent = 'That map could not be loaded: ' + er.message; return; } }
       else cfg.seedText = ADV_MAPS[cfg.mapId].seed;
-    } else cfg.seedText = $('wSeed').value.trim() || String(Math.floor(Math.random() * 1e9));
-    cfg.seed = /^-?\d+$/.test(cfg.seedText) ? (+cfg.seedText | 0) : strSeed(cfg.seedText);
+    } else cfg.seedText = $('wSeed').value.trim() || newSeedText();
+    if (!cfg.mapId) cfg.seedText = normSeed(cfg.seedText); cfg.seed = seedOf(cfg.seedText);
     try { await startWorld(cfg); } catch (er) { console.error(er); $('loading').classList.add('hide'); $('newworld').classList.remove('hide'); $('nwErr').textContent = 'Could not start: ' + er.message; }
   };
   $('wlist').addEventListener('click', async e => {
