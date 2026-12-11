@@ -172,9 +172,10 @@ function raycast(o, d, maxD) {
   const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
   const tdx = Math.abs(1 / d.x), tdy = Math.abs(1 / d.y), tdz = Math.abs(1 / d.z);
   let tmx = (sx > 0 ? x + 1 - o.x : o.x - x) * tdx, tmy = (sy > 0 ? y + 1 - o.y : o.y - y) * tdy, tmz = (sz > 0 ? z + 1 - o.z : o.z - z) * tdz;
-  let n = [0, 0, 0], t = 0;
+  let n = [0, 0, 0], t = 0; const grab = heldItem() && heldItem().key === 'bucket' && !isLiquid(w.get(x, y, z)); // an empty bucket aims at still lava or water
   for (let i = 0; i < 64 && t <= maxD; i++) {
     const id = w.get(x, y, z);
+    if (grab && i && (id === B.lava || id === B.water)) return { x, y, z, id, n, t };
     if (id !== B.air && (!isLiquid(id) || id === B.seagrass)) {
       if (BLOCKS[id].shape === 'micro') { const m = w.getMicro(x, y, z); const hh = m && octRay(m, { x: o.x - x, y: o.y - y, z: o.z - z }, d, maxD); if (hh) return { x, y, z, id, n: hh.n, t: hh.t }; }
       const bx = BLOCKS[id].shape === 'micro' ? null : w.boxes(x, y, z, true);
@@ -281,7 +282,7 @@ function freeForPlace(x, y, z, solid) {
 }
 function place(h) {
   const w = game.w, it = heldItem(); if (!it) return false;
-  if (it.block !== undefined && BLOCKS[it.block].liquid) { toast(BLOCKS[it.block].name + ' cannot be placed as a block'); return false; } // lava and water are never blocks you carry
+  if (it.block !== undefined && BLOCKS[it.block].liquid && !BLOCKS[it.block].lava) { toast('Water can be collected but not placed'); return false; } // creative lava places and flows; water never places
   if (it.door) {
     const [x, y, z] = [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
     if (!canEdit(x, y, z, true) || !freeForPlace(x, y, z, true) || !freeForPlace(x, y + 1, z, true)) return false;
@@ -349,6 +350,9 @@ function useAction() {
   if (P.spectator) return;
   if (h) {
     const id = h.id;
+    // buckets: an empty bucket scoops still lava or water; a full bucket pours it back out, and it flows
+    if (it && it.key === 'bucket' && (id === B.lava || id === B.water)) { if (!canEdit(h.x, h.y, h.z)) return toast('This place is protected by the map rules'); w.set(h.x, h.y, h.z, B.air); useHeld(); { const bi = id === B.lava ? I.lava_bucket : I.water_bucket; if (addItem(bi, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, bi, 1); } sfx('pick'); toast(id === B.lava ? 'Filled a lava bucket' : 'Filled a water bucket'); return; }
+    if (it && (it.key === 'lava_bucket' || it.key === 'water_bucket')) { const c = isLiquid(id) ? [h.x, h.y, h.z] : [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]]; if (!canEdit(c[0], c[1], c[2], true) || !freeForPlace(c[0], c[1], c[2], false)) return; w.set(c[0], c[1], c[2], it.key === 'lava_bucket' ? B.lava : B.water); useHeld(); if (addItem(I.bucket, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, I.bucket, 1); sfx('place'); return; }
     if (id === B.chest || id === B.barrel || id === B.crate) return openInv({ chest: pk(h.x, h.y, h.z), store: id });
     if (isDoor(id)) { const tog = { [B.door_cx]: B.door_ox, [B.door_cz]: B.door_oz, [B.door_ox]: B.door_cx, [B.door_oz]: B.door_cz }[id]; w.set(h.x, h.y, h.z, tog); for (const dy of [-1, 1]) if (isDoor(w.get(h.x, h.y + dy, h.z))) w.set(h.x, h.y + dy, h.z, tog); sfx('place'); return; }
     if (id === B.workbench) return openInv({ station: 'bench' });

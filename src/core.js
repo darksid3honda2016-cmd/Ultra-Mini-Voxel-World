@@ -177,7 +177,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lava', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -244,7 +244,7 @@ defI('iron_armor', 'Iron chestplate', armI('iron', 1));
 for (const [k, n] of [['raise', 'Raise'], ['dig', 'Dig'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
 defI('kelp', 'Sea grass');
 defI('jerky', 'Jerky', { food: { hunger: 6, heal: 1 } });
-defI('vial', 'Glass vial');
+defI('vial', 'Glass vial'); defI('bucket', 'Iron bucket', { stack: 16 }); defI('lava_bucket', 'Lava bucket', { stack: 1 }); defI('water_bucket', 'Water bucket', { stack: 1 });
 defI('healing_salve', 'Healing salve', { use: 'heal', heal: 10, stack: 16 });
 defI('stamina_tonic', 'Stamina tonic', { use: 'fx', fx: 'stam', stack: 16 });
 defI('warming_draught', 'Warming draught', { use: 'fx', fx: 'warm', stack: 16 });
@@ -259,7 +259,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'bucket', 'lava_bucket', 'water_bucket', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -298,6 +298,7 @@ const RECIPES = [
   ['night_tonic', 1, [['vial', 1], ['flower_blue', 2], ['kelp', 1]], 'chem'],
   ['warming_draught', 2, [['ember_crystal', 1], ['water_vial', 1]], 'chem'], ['cooling_tonic', 2, [['frost_crystal', 1], ['water_vial', 1]], 'chem'], ['healing_salve', 2, [['verdant_crystal', 1], ['water_vial', 1]], 'chem'],
   ['stamina_tonic', 2, [['storm_crystal', 1], ['water_vial', 1]], 'chem'], ['night_tonic', 2, [['void_crystal', 1], ['water_vial', 1]], 'chem'],
+  ['bucket', 1, [['iron_ingot', 3]], 'bench'],
   ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']),
   ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
 ].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
@@ -617,6 +618,7 @@ function itemIcon(id) {
       x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
       x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
     }
+  } else if (it.key.endsWith('bucket')) { const f = it.key === 'lava_bucket' ? ['#ff7a1e', '#ffd35a'] : it.key === 'water_bucket' ? ['#2f6fd0', '#8fc8ff'] : null; c = pix(p => { p('#6a6e74', [3, 5, 10, 1], [4, 6, 1, 8], [11, 6, 1, 8], [5, 13, 6, 1]); p('#aeb3ba', [5, 6, 6, 7]); p('#8a8f96', [4, 2, 1, 3], [11, 2, 1, 3], [5, 1, 6, 1]); if (f) p(f[0], [5, 6, 6, 3]), p(f[1], [6, 6, 3, 1]); });
   } else if (it.crys) { const cr = CRYS.find(q => q[0] === it.crys), [b0, h0, l0] = [cr[1], cr[2], cr[3]]; c = pix(p => { p(l0, [7, 12, 3, 3], [4, 11, 2, 3], [11, 10, 2, 4]); p(b0, [7, 4, 3, 8], [4, 7, 2, 4], [11, 6, 2, 4]); p(h0, [8, 2, 1, 3], [7, 4, 1, 6], [4, 6, 1, 2], [11, 5, 1, 2]); });
   } else if (it.tool) { const m = it.key.split('_')[0]; c = toolIcon(it.tool.type, m === 'club' || m === 'wood' ? 'wood' : m); }
   else {
