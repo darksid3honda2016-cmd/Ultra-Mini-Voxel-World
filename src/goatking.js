@@ -177,16 +177,16 @@ function gksMake(at, yaw) {
     // stone everywhere; the model's own green glow is kept only on the eyes (a small box at the front of the face)
     m.onBeforeCompile = sh => {
       sh.uniforms.uStone = m.userData.stone;
-      sh.vertexShader = 'varying vec3 vGkP;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvGkP = transformed;');
+      sh.vertexShader = 'varying vec3 vGkP;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvGkP = position;');
       sh.fragmentShader = 'uniform float uStone;\nvarying vec3 vGkP;\n' + sh.fragmentShader.replace('#include <color_fragment>', GKS_STONE)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= step(.68, vGkP.y) * step(vGkP.y, .88) * step(.5, vGkP.z) * step(abs(vGkP.x), .28);');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= step(.62, vGkP.y) * step(vGkP.y, .73) * step(.48, vGkP.z) * step(abs(vGkP.x - .09), .16);');
     };
     m.customProgramCacheKey = () => 'gkstone'; m.needsUpdate = true; if (m.emissive) m.emissive.setRGB(0, 0, 0);
   }
   o.g.position.copy(st.pos); o.g.rotation.y = yaw; scene.add(o.g);
   // one still pose, taken once: the king raising his green fire
   const a = o.anim; a.mixer.stopAllAction(); const pose = a.act.cast || a.act.idle;
-  if (pose) { pose.reset().play(); pose.time = (a.act.cast ? .5 : .2) * pose.getClip().duration; pose.paused = true; a.mixer.update(0); }
+  if (pose) { pose.reset().play(); pose.time = (a.act.cast ? .3 : .2) * pose.getClip().duration; pose.paused = true; a.mixer.update(0); }
   o.g.updateMatrixWorld(true); st.qh = a.bones.head && a.bones.head.quaternion.clone(); st.qn = a.bones.neck && a.bones.neck.quaternion.clone();
   return st;
 }
