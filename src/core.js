@@ -129,6 +129,9 @@ defB('tin_ore', 'Tin ore', { hard: 6, tool: 'pick', tier: 2 });
 // rare glowing crystal veins deep underground, and the lamps made from their shards
 defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, light: 6, drop: 'glow_shard' });
 defB('glow_lamp', 'Glow lamp', { hard: 1.5, tool: 'pick', light: 15 });
+// the deep layer near the bottom of the world: dark, hard deepstone with the rarest ore
+defB('deepstone', 'Deepstone', { hard: 7, tool: 'pick', tier: 1 });
+defB('voidsteel_ore', 'Voidsteel ore', { hard: 12, tool: 'pick', tier: 4 });
 // farming: till dirt or grass with a shovel, plant wheat seeds, keep the soil wet
 defB('farmland', 'Farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland', 'dirt', 'dirt'] });
 defB('farmland_wet', 'Watered farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland_wet', 'dirt', 'dirt'] });
@@ -189,7 +192,9 @@ for (const [m, tr, pw, du, nm] of [['flint', 1, 2.5, 70, 'Flint'], ['bronze', 3,
 defI('bronze_shears', 'Bronze shears', tl('shears', 3, 6, 1, 380)); defI('iron_shears', 'Iron shears', tl('shears', 4, 7, 1, 520));
 defI('wood_rod', 'Fishing rod', tl('rod', 1, 1, 1, 90)); defI('bronze_rod', 'Bronze fishing rod', tl('rod', 3, 1, 1, 300));
 // fish change with the biome, the season and the time of day; all of them cook into a fillet
-defI('glow_shard', 'Glow shard');
+defI('glow_shard', 'Glow shard'); defI('voidsteel_ingot', 'Voidsteel ingot');
+defI('voidsteel_pick', 'Voidsteel pick', tl('pick', 5, 10, 6, 900)); defI('voidsteel_axe', 'Voidsteel axe', tl('axe', 5, 10, 8, 900));
+defI('voidsteel_shovel', 'Voidsteel shovel', tl('shovel', 5, 10, 4, 900)); defI('voidsteel_sword', 'Voidsteel sword', tl('sword', 0, 1, 13, 850));
 for (const [k, n, h] of [['perch', 'Perch', 2], ['trout', 'Trout', 2], ['sea_bass', 'Sea bass', 3], ['catfish', 'Catfish', 3], ['salmon', 'Salmon', 3], ['golden_koi', 'Golden koi', 4]]) defI(k, n, { food: { hunger: h, heal: k === 'golden_koi' ? 6 : 0 } });
 defI('cooked_fish', 'Cooked fish', { food: { hunger: 7, heal: 2 } });
 defI('wheat_seeds', 'Wheat seeds'); defI('wheat', 'Wheat'); defI('dough', 'Dough');
@@ -224,7 +229,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -253,7 +258,7 @@ const RECIPES = [
   ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
   ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
-  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
+  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
   ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
@@ -265,7 +270,7 @@ const RECIPES = [
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
 // forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
 const SMELT_T = 8, SMELT = {}, FUEL = {}, COOK = {}, DRY = {};
-for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['tin_ore', 'tin_ingot', 1, 10], ['bronze_mix', 'bronze_ingot', 1, 12], ['dough', 'bread', 1, 6], ['perch', 'cooked_fish', 1, 5], ['trout', 'cooked_fish', 1, 5], ['sea_bass', 'cooked_fish', 1, 5], ['catfish', 'cooked_fish', 1, 5], ['salmon', 'cooked_fish', 1, 5], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
+for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['tin_ore', 'tin_ingot', 1, 10], ['voidsteel_ore', 'voidsteel_ingot', 1, 16], ['bronze_mix', 'bronze_ingot', 1, 12], ['dough', 'bread', 1, 6], ['perch', 'cooked_fish', 1, 5], ['trout', 'cooked_fish', 1, 5], ['sea_bass', 'cooked_fish', 1, 5], ['catfish', 'cooked_fish', 1, 5], ['salmon', 'cooked_fish', 1, 5], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
 for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
 // campfire cooks one item per slot; it also slowly chars logs into coal. The drying rack turns raw meat into jerky.
 for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['dough', 'bread', 18], ['perch', 'cooked_fish', 12], ['trout', 'cooked_fish', 12], ['sea_bass', 'cooked_fish', 12], ['catfish', 'cooked_fish', 12], ['salmon', 'cooked_fish', 12], ['golden_koi', 'cooked_fish', 12], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
@@ -349,6 +354,8 @@ function buildArt() {
   drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
   drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
   drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  drawTile('deepstone', (x, y, r) => { let c = jit(hexRGB('#4b4a52'), r, .1); if ((y + (x >> 2)) % 5 === 0) c = sh(c, .82); return c; });
+  drawTile('voidsteel_ore', ore({ s: 17, c: ['#8a5cf0', '#b48cff', '#4a2a9a'] }));
   drawTile('glow_ore', ore({ s: 13, c: ['#7ff7e6', '#3fe0d0', '#d8fff8'] }));
   drawTile('glow_lamp', (x, y, r) => (x < 1 || x > 14 || y < 1 || y > 14) ? hexRGB('#4a5a60') : jit(hexRGB((x * 3 + y) % 7 ? '#9ffcf0' : '#e8fffb'), r, .08));
   drawTile('tin_ore', ore({ s: 9, c: ['#dfe3e6', '#b9c0c6', '#f4f6f7'] }));
@@ -461,7 +468,7 @@ function makeWaterCanvas() {
 const iconCache = {}, iconCvs = {};
 function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
 function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
-const TIERC = { bronze: '#c08a3a', flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
+const TIERC = { voidsteel: '#8a5cf0', bronze: '#c08a3a', flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
 function toolIcon(type, mat) {
   const h = TIERC[mat] || '#999', hd = '#6a4a2a';
   return pix(p => {
@@ -506,7 +513,7 @@ function itemIcon(id) {
       else if (k === 'hide') p('#a8774a', [3, 3, 10, 10], [2, 5, 1, 6], [13, 5, 1, 6], [5, 2, 6, 1], [5, 13, 6, 1]), p('#8a5a32', [6, 6, 3, 3]);
       else if (k === 'bone') p('#efe6d2', [4, 7, 8, 2], [2, 5, 3, 3], [2, 9, 3, 2], [11, 5, 3, 3], [11, 9, 3, 2]);
       else if (k === 'coal') p('#222', [4, 5, 8, 7], [5, 4, 5, 9]), p('#555', [6, 6, 2, 1]);
-      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : k[0] === 'b' ? ['#a8742c', '#e0b060'] : k[0] === 't' ? ['#a9b0b6', '#e4e8ea'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
+      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : k[0] === 'b' ? ['#a8742c', '#e0b060'] : k[0] === 't' ? ['#a9b0b6', '#e4e8ea'] : k[0] === 'v' ? ['#5a32b0', '#a07cff'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
       else if (['perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish'].includes(k)) { const c = { perch: ['#7a9a4a', '#d8c060'], trout: ['#8a9aa0', '#d88a8a'], sea_bass: ['#5a7a9a', '#c8d8e0'], catfish: ['#5a5040', '#9a8a6a'], salmon: ['#c87050', '#f0b090'], golden_koi: ['#f0b020', '#fff0a0'], cooked_fish: ['#9a5a2a', '#d0904a'] }[k]; p(c[0], [3, 6, 9, 5], [12, 5, 2, 7]); p(c[1], [4, 9, 7, 1]); p('#111', [5, 7, 1, 1]); }
       else if (k === 'bronze_mix') p('#d0773a', [3, 7, 6, 5]), p('#c0c6cc', [9, 8, 4, 4]), p('#a8742c', [5, 5, 6, 3]);
       else if (k === 'wheat_seeds') { for (const [x, y] of [[4, 6], [7, 4], [10, 7], [6, 9], [9, 11], [12, 4]]) p('#c9a63a', [x, y, 2, 2]); }
@@ -542,4 +549,4 @@ function itemIcon(id) {
   }
   iconCvs[id] = c; return iconCache[id] = c.toDataURL();
 }
-for (const k of ['stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
+for (const k of ['deepstone', 'voidsteel_ore', 'glow_ore', 'tin_ore', 'stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;

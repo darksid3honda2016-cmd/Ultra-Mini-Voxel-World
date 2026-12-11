@@ -371,6 +371,7 @@ body.pad #touch{display:none}
       <kbd>Fishing</kbd><span>Use a fishing rod at water, wait for the splash, then use it again. Each biome, season and hour has its own fish, and the golden koi is rare.</span>
       <kbd>Discovery</kbd><span>New recipes unlock the first time you pick up one of their materials.</span>
       <kbd>Explore</kbd><span>Rare glowing crystal veins lie deep underground and need an iron pick; their shards make glow lamps. Old ruins hide a sealed cellar under a cracked floor tile.</span>
+      <kbd>Depth</kbd><span>The deeper you dig, the richer it gets: coal high up, copper and tin in the middle, iron lower, glowing crystal and voidsteel in the dark deepstone at the bottom. Ores glow softly in the dark. Monster dens, old mine tunnels and sealed treasure vaults sit at set depths, and creatures down there are tougher.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -4711,6 +4712,9 @@ defB('tin_ore', 'Tin ore', { hard: 6, tool: 'pick', tier: 2 });
 // rare glowing crystal veins deep underground, and the lamps made from their shards
 defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, light: 6, drop: 'glow_shard' });
 defB('glow_lamp', 'Glow lamp', { hard: 1.5, tool: 'pick', light: 15 });
+// the deep layer near the bottom of the world: dark, hard deepstone with the rarest ore
+defB('deepstone', 'Deepstone', { hard: 7, tool: 'pick', tier: 1 });
+defB('voidsteel_ore', 'Voidsteel ore', { hard: 12, tool: 'pick', tier: 4 });
 // farming: till dirt or grass with a shovel, plant wheat seeds, keep the soil wet
 defB('farmland', 'Farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland', 'dirt', 'dirt'] });
 defB('farmland_wet', 'Watered farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland_wet', 'dirt', 'dirt'] });
@@ -4771,7 +4775,9 @@ for (const [m, tr, pw, du, nm] of [['flint', 1, 2.5, 70, 'Flint'], ['bronze', 3,
 defI('bronze_shears', 'Bronze shears', tl('shears', 3, 6, 1, 380)); defI('iron_shears', 'Iron shears', tl('shears', 4, 7, 1, 520));
 defI('wood_rod', 'Fishing rod', tl('rod', 1, 1, 1, 90)); defI('bronze_rod', 'Bronze fishing rod', tl('rod', 3, 1, 1, 300));
 // fish change with the biome, the season and the time of day; all of them cook into a fillet
-defI('glow_shard', 'Glow shard');
+defI('glow_shard', 'Glow shard'); defI('voidsteel_ingot', 'Voidsteel ingot');
+defI('voidsteel_pick', 'Voidsteel pick', tl('pick', 5, 10, 6, 900)); defI('voidsteel_axe', 'Voidsteel axe', tl('axe', 5, 10, 8, 900));
+defI('voidsteel_shovel', 'Voidsteel shovel', tl('shovel', 5, 10, 4, 900)); defI('voidsteel_sword', 'Voidsteel sword', tl('sword', 0, 1, 13, 850));
 for (const [k, n, h] of [['perch', 'Perch', 2], ['trout', 'Trout', 2], ['sea_bass', 'Sea bass', 3], ['catfish', 'Catfish', 3], ['salmon', 'Salmon', 3], ['golden_koi', 'Golden koi', 4]]) defI(k, n, { food: { hunger: h, heal: k === 'golden_koi' ? 6 : 0 } });
 defI('cooked_fish', 'Cooked fish', { food: { hunger: 7, heal: 2 } });
 defI('wheat_seeds', 'Wheat seeds'); defI('wheat', 'Wheat'); defI('dough', 'Dough');
@@ -4806,7 +4812,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4835,7 +4841,7 @@ const RECIPES = [
   ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
   ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
-  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
+  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
   ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
@@ -4847,7 +4853,7 @@ const RECIPES = [
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
 // forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
 const SMELT_T = 8, SMELT = {}, FUEL = {}, COOK = {}, DRY = {};
-for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['tin_ore', 'tin_ingot', 1, 10], ['bronze_mix', 'bronze_ingot', 1, 12], ['dough', 'bread', 1, 6], ['perch', 'cooked_fish', 1, 5], ['trout', 'cooked_fish', 1, 5], ['sea_bass', 'cooked_fish', 1, 5], ['catfish', 'cooked_fish', 1, 5], ['salmon', 'cooked_fish', 1, 5], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
+for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['tin_ore', 'tin_ingot', 1, 10], ['voidsteel_ore', 'voidsteel_ingot', 1, 16], ['bronze_mix', 'bronze_ingot', 1, 12], ['dough', 'bread', 1, 6], ['perch', 'cooked_fish', 1, 5], ['trout', 'cooked_fish', 1, 5], ['sea_bass', 'cooked_fish', 1, 5], ['catfish', 'cooked_fish', 1, 5], ['salmon', 'cooked_fish', 1, 5], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
 for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
 // campfire cooks one item per slot; it also slowly chars logs into coal. The drying rack turns raw meat into jerky.
 for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['dough', 'bread', 18], ['perch', 'cooked_fish', 12], ['trout', 'cooked_fish', 12], ['sea_bass', 'cooked_fish', 12], ['catfish', 'cooked_fish', 12], ['salmon', 'cooked_fish', 12], ['golden_koi', 'cooked_fish', 12], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
@@ -4931,6 +4937,8 @@ function buildArt() {
   drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
   drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
   drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  drawTile('deepstone', (x, y, r) => { let c = jit(hexRGB('#4b4a52'), r, .1); if ((y + (x >> 2)) % 5 === 0) c = sh(c, .82); return c; });
+  drawTile('voidsteel_ore', ore({ s: 17, c: ['#8a5cf0', '#b48cff', '#4a2a9a'] }));
   drawTile('glow_ore', ore({ s: 13, c: ['#7ff7e6', '#3fe0d0', '#d8fff8'] }));
   drawTile('glow_lamp', (x, y, r) => (x < 1 || x > 14 || y < 1 || y > 14) ? hexRGB('#4a5a60') : jit(hexRGB((x * 3 + y) % 7 ? '#9ffcf0' : '#e8fffb'), r, .08));
   drawTile('tin_ore', ore({ s: 9, c: ['#dfe3e6', '#b9c0c6', '#f4f6f7'] }));
@@ -5043,7 +5051,7 @@ function makeWaterCanvas() {
 const iconCache = {}, iconCvs = {};
 function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
 function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
-const TIERC = { bronze: '#c08a3a', flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
+const TIERC = { voidsteel: '#8a5cf0', bronze: '#c08a3a', flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
 function toolIcon(type, mat) {
   const h = TIERC[mat] || '#999', hd = '#6a4a2a';
   return pix(p => {
@@ -5088,7 +5096,7 @@ function itemIcon(id) {
       else if (k === 'hide') p('#a8774a', [3, 3, 10, 10], [2, 5, 1, 6], [13, 5, 1, 6], [5, 2, 6, 1], [5, 13, 6, 1]), p('#8a5a32', [6, 6, 3, 3]);
       else if (k === 'bone') p('#efe6d2', [4, 7, 8, 2], [2, 5, 3, 3], [2, 9, 3, 2], [11, 5, 3, 3], [11, 9, 3, 2]);
       else if (k === 'coal') p('#222', [4, 5, 8, 7], [5, 4, 5, 9]), p('#555', [6, 6, 2, 1]);
-      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : k[0] === 'b' ? ['#a8742c', '#e0b060'] : k[0] === 't' ? ['#a9b0b6', '#e4e8ea'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
+      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : k[0] === 'b' ? ['#a8742c', '#e0b060'] : k[0] === 't' ? ['#a9b0b6', '#e4e8ea'] : k[0] === 'v' ? ['#5a32b0', '#a07cff'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
       else if (['perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish'].includes(k)) { const c = { perch: ['#7a9a4a', '#d8c060'], trout: ['#8a9aa0', '#d88a8a'], sea_bass: ['#5a7a9a', '#c8d8e0'], catfish: ['#5a5040', '#9a8a6a'], salmon: ['#c87050', '#f0b090'], golden_koi: ['#f0b020', '#fff0a0'], cooked_fish: ['#9a5a2a', '#d0904a'] }[k]; p(c[0], [3, 6, 9, 5], [12, 5, 2, 7]); p(c[1], [4, 9, 7, 1]); p('#111', [5, 7, 1, 1]); }
       else if (k === 'bronze_mix') p('#d0773a', [3, 7, 6, 5]), p('#c0c6cc', [9, 8, 4, 4]), p('#a8742c', [5, 5, 6, 3]);
       else if (k === 'wheat_seeds') { for (const [x, y] of [[4, 6], [7, 4], [10, 7], [6, 9], [9, 11], [12, 4]]) p('#c9a63a', [x, y, 2, 2]); }
@@ -5124,7 +5132,7 @@ function itemIcon(id) {
   }
   iconCvs[id] = c; return iconCache[id] = c.toDataURL();
 }
-for (const k of ['stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
+for (const k of ['deepstone', 'voidsteel_ore', 'glow_ore', 'tin_ore', 'stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
 // ===== Octree storage for carved blocks =====
 // A carved block is an octree over its 1 m cube. A leaf is a block id (0 = air); a branch is an array of 8 children,
 // child index = x | y << 1 | z << 2. Only carved parts are split, so a block with one 1 mm notch costs about 80 nodes,
@@ -5299,14 +5307,18 @@ class World {
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
           else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
-          if (id === B.stone && y > 1) {
-            if (y < 52 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
-            else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
-            else if (y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
-            else if (y < 24 && o.n3(wx / 4 + 200, y / 4, wz / 4) > .72) id = B.iron_ore;
+          // depth layers: common ore high up, metals in the middle, the rarest ore in dark deepstone at the bottom
+          if (id === B.stone && y > 1 && y < 8 + Math.floor(o.n2(wx / 13, wz / 13) * 3)) id = B.deepstone;
+          if ((id === B.stone || id === B.deepstone) && y > 1) {
+            const deep = id === B.deepstone;
+            if (!deep && y > 14 && y < 56 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
+            else if (!deep && y > 9 && y < 40 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
+            else if (!deep && y > 7 && y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
+            else if (y < 26 && o.n3(wx / 4 + 200, y / 4, wz / 4) > (y < 14 ? .68 : .73)) id = B.iron_ore;
             else if (y < 16 && o.n3(wx / 3 + 520, y / 3, wz / 3 - 80) > .8 && o.n2(wx / 48 + 77, wz / 48 - 31) > .45) id = B.glow_ore;
-            else if (o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
-            else if (y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
+            else if (deep && y < 7 && o.n3(wx / 2.5 - 333, y / 2.5, wz / 2.5 + 91) > .88 && o.n2(wx / 40 + 7, wz / 40 - 5) > .5) id = B.voidsteel_ore;
+            else if (!deep && o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
+            else if (!deep && y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
           }
           if (y >= 2 && (dp > 2 || deepOK)) {
             const a = n.n3(wx / 28, y / 17, wz / 28), b = n.n3(wx / 28 + 50, y / 17, wz / 28 + 50);
@@ -5585,7 +5597,10 @@ const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = E
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
 const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
-const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
+// ores glow in the dark: each ore's tile, the colour of its flecks, and the colour it glows
+const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#d0773a', '#ff8a3a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#7ff7e6', '#4ffff0'], ['voidsteel_ore', '#8a5cf0', '#b46cff']];
+const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
+const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
   uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') } };
@@ -5615,6 +5630,7 @@ vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
+uniform float uOreT[6];uniform vec3 uOreR[6];uniform vec3 uOreC[6];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
@@ -5644,6 +5660,7 @@ vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);flo
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
 col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
+if(uWater<.5){float ot=floor(vT+.5);for(int i=0;i<6;i++){if(abs(ot-uOreT[i])<.5){float m=smoothstep(.34,.18,distance(c.rgb,uOreR[i]));if(m>0.0){float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);vec2 tx=floor(fract(vUv)*16.0);float pul=.62+.38*sin(uTime*2.3+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.7,0.0,1.0);float sp=step(.982,fract(sin(dot(tx+floor(uTime*3.0+h*9.0),vec2(12.9898,78.233)))*43758.5453));col+=(uOreC[i]*(.1+dk*.8)*pul+vec3(sp*dk*1.3))*m;}}}}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
 gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
@@ -8110,6 +8127,7 @@ const MILES = {
   tame: ['Tame an animal', [['raw_meat', 4]]], crypt: ['Clear a crypt', [['iron_ingot', 4]]], wheat: ['Harvest wheat', [['wheat_seeds', 6]]],
   fish: ['Catch a fish', [['stick', 6]]], koi: ['Catch a golden koi', [['bronze_ingot', 3]]], bronze: ['Smelt bronze', [['tin_ingot', 2]]],
   glow: ['Mine glowing crystal ore', [['torch', 6]]], ruins: ['Find hidden ruins', [['bronze_ingot', 2]]],
+  dungeon: ['Loot a monster den or old mine', [['iron_ingot', 2]]], vault: ['Open a deep treasure vault', [['voidsteel_ingot', 2]]], voidsteel: ['Smelt voidsteel', [['glow_shard', 4]]],
   skill10: ['Reach level 10 in a skill', [['iron_ingot', 3]]], nights: ['Survive 5 nights', [['cooked_meat', 5]]],
 };
 function newJournal() { return { q: 0, m: {}, fish: 0 }; }
@@ -8124,7 +8142,7 @@ function jrTick(dt) {
   jrT -= dt; if (jrT > 0) return; jrT = 1;
   const j = game.jr, q = QUESTS[j.q];
   if (q && q.ok()) { j.q++; toast('Quest done: ' + q.t + ' · reward ' + jrReward(q.rw)); sfx('win'); }
-  discTick(); if (P.known.has(I.bronze_ingot)) jrMile('bronze'); if (P.known.has(I.glow_shard)) jrMile('glow');
+  discTick(); if (P.known.has(I.bronze_ingot)) jrMile('bronze'); if (P.known.has(I.glow_shard)) jrMile('glow'); if (P.known.has(I.voidsteel_ingot)) jrMile('voidsteel');
   if (game.day >= 6) jrMile('nights');
   for (const e of mobs) if (e.tame && !e._jr) { e._jr = 1; gainXP('tame', 25); jrMile('tame'); }
   const L = skLvl('tame'); if (L) for (const e of mobs) if (e.tame && e.hp > 0 && MOBDEF[e.type] && e.hp < MOBDEF[e.type].hp) e.hp = Math.min(MOBDEF[e.type].hp, e.hp + L * .1);
@@ -8295,6 +8313,89 @@ rollLoot = function (key) {
 };
 const _ruOpen = openInv;
 openInv = function (ctx) { if (ctx && ctx.chest && game.w._ruC && game.w._ruC.has(ctx.chest)) jrMile('ruins'); return _ruOpen(ctx); };
+
+// ---------- the deep: hidden rooms at set depths, richer the lower they sit, and tougher creatures below ----------
+// shallow (12 to 26): monster dens · middle (9 to 13): old mine tunnels · bottom (deep layer): sealed treasure vaults
+const DEEP = { size: 80, told: false }, DPLOOT = {
+  den: [[['flint', 2, 5], ['coal', 3, 8], ['bone', 2, 5], ['torch', 3, 6], ['cooked_meat', 2, 4], ['copper_ingot', 1, 3], ['tin_ingot', 1, 3], ['bandage', 1, 2]], ['stone_pick', 'copper_sword', 'flint_knife', 'wood_rod']],
+  mine: [[['coal', 4, 10], ['iron_ingot', 2, 5], ['tin_ingot', 2, 4], ['copper_ingot', 2, 5], ['torch', 6, 12], ['glow_shard', 1, 2], ['bread', 2, 4]], ['bronze_pick', 'bronze_hammer', 'iron_shovel', 'bronze_hoe']],
+  vault: [[['voidsteel_ingot', 1, 3], ['iron_ingot', 4, 8], ['glow_shard', 2, 5], ['bronze_ingot', 3, 6], ['ember_core', 1, 1], ['blast_charge', 2, 4], ['cooked_fish', 3, 6]], ['voidsteel_pick', 'voidsteel_sword', 'iron_armor', 'iron_head', 'iron_scythe']],
+};
+function deepSites(w, rx, rz) {
+  if (!w._dp) w._dp = new Map();
+  const key = rx + ',' + rz; if (w._dp.has(key)) return w._dp.get(key);
+  const out = [];
+  if (!game.map) {
+    const r = s => dgRand(w, rx, rz, s), at = (a, b) => [rx * DEEP.size + 10 + Math.floor(r(a) * (DEEP.size - 34)), rz * DEEP.size + 10 + Math.floor(r(b) * (DEEP.size - 34))];
+    if (r(51) < .55) { const [x, z] = at(52, 53), h = w.column(x, z).h, y = Math.min(h - 9, 16 + Math.floor(r(54) * 10)); if (y >= 12) out.push(dpDen(w, x, y, z)); }
+    if (r(61) < .45) { const [x, z] = at(62, 63), h = w.column(x, z).h, y = 9 + Math.floor(r(64) * 5); if (h - y >= 8) out.push(dpMine(w, x, y, z)); }
+    if (r(71) < .32) { const [x, z] = at(72, 73), h = w.column(x, z).h; if (h >= 14) out.push(dpVault(w, x, 2, z)); }
+  }
+  w._dp.set(key, out); return out;
+}
+function dpRoom(L, x0, y0, z0, x1, y1, z1, wall) { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) L.push([x, y, z, x === x0 || x === x1 || z === z0 || z === z1 || y === y0 || y === y1 ? wall(x, y, z) : B.air]); }
+function dpChest(w, L, x, y, z, kind) { L.push([x, y, z, B.chest]); const k = pk(x, y, z); w.genChests.add(k); if (!w._dpC) w._dpC = new Map(); w._dpC.set(k, kind); return k; }
+function dpDen(w, x, y, z) {
+  const L = [], wall = (a, b, c) => hash3(a, b, c, w.seed + 61) < .4 ? B.moss_stone : B.cobble;
+  dpRoom(L, x - 3, y, z - 3, x + 3, y + 4, z + 3, wall);
+  const chest = dpChest(w, L, x + 2, y + 1, z + 2, 'den'); w.addStructure(L);
+  return { kind: 'den', x, y: y + 1, z, chest, guards: ['husk', 'crawler'] };
+}
+function dpMine(w, x, y, z) {
+  const L = [], len = 22, alongX = hash3(x, y, z, w.seed + 62) < .5;
+  for (let i = 0; i <= len; i++) for (let s = -1; s <= 1; s++) {
+    const [px, pz] = alongX ? [x + i, z + s] : [x + s, z + i], post = i % 4 === 0;
+    L.push([px, y, pz, B.planks]); for (let k = 1; k <= 3; k++) L.push([px, y + k, pz, post && s !== 0 && k < 3 ? B.log : post && k === 3 ? B.planks : B.air]);
+    if (i % 8 === 4 && s === 1) L.push([px, y + 2, pz, B.torch]);
+  }
+  const [ex, ez] = alongX ? [x + len, z] : [x, z + len], chest = dpChest(w, L, ex, y + 1, ez, 'mine'); w.addStructure(L);
+  return { kind: 'mine', x: (x + ex) / 2, y: y + 1, z: (z + ez) / 2, chest, guards: ['crawler', 'crawler', 'husk'] };
+}
+function dpVault(w, x, y, z) {
+  const L = [], wall = (a, b, c) => (Math.abs(a - x) === 4 && Math.abs(c - z) === 4) ? B.metal_block : hash3(a, b, c, w.seed + 63) < .5 ? B.stone_bricks : B.deepstone;
+  dpRoom(L, x - 4, y, z - 4, x + 4, y + 4, z + 4, wall);
+  const chest = dpChest(w, L, x - 2, y + 1, z, 'vault'), c2 = dpChest(w, L, x + 2, y + 1, z, 'vault'); L.push([x, y + 1, z, B.metal_block]); w.addStructure(L);
+  return { kind: 'vault', x, y: y + 1, z, chest, c2, guards: ['crawler', 'husk', 'crawler'] };
+}
+const _dpGen = World.prototype.generate;
+World.prototype.generate = function (cx, cz, pre) {
+  const rx = Math.floor(cx * CS / DEEP.size), rz = Math.floor(cz * CS / DEEP.size);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) deepSites(this, rx + a, rz + b);
+  return _dpGen.call(this, cx, cz, pre);
+};
+const _dpLoot = rollLoot;
+rollLoot = function (key) {
+  const w = game.w, kind = w._dpC && w._dpC.get(key); if (!kind) return _dpLoot(key);
+  const r = mulberry32(strSeed(key) ^ w.seed ^ 0xdee9), out = Array(18).fill(null), ok = k => I[k] !== undefined, [tb, rares] = DPLOOT[kind], table = tb.filter(t => ok(t[0]));
+  const n = 4 + Math.floor(r() * 3); for (let k = 0; k < n; k++) { const [it, a, b] = table[Math.floor(r() * table.length)]; out[Math.floor(r() * 18)] = { id: I[it], n: a + Math.floor(r() * (b - a + 1)) }; }
+  if (r() < (kind === 'den' ? .4 : .75)) { const rs = rares.filter(ok), id = I[rs[Math.floor(r() * rs.length)]], it = ITEMS[id]; let s = Math.floor(r() * 18); while (out[s]) s = (s + 1) % 18; out[s] = { id, n: 1, dur: it.tool ? it.tool.dur : it.adur || 120 }; }
+  return out;
+};
+const _dpOpen = openInv;
+openInv = function (ctx) { const k = ctx && ctx.chest && game.w._dpC && game.w._dpC.get(ctx.chest); if (k === 'vault') jrMile('vault'); else if (k === 'den' || k === 'mine') jrMile('dungeon'); return _dpOpen(ctx); };
+// creatures below the middle layer are tougher, and the deep caves are busier
+const _dpSM = spawnMob;
+spawnMob = function (type, x, y, z, opt = {}) {
+  const e = _dpSM(type, x, y, z, opt), d = MOBDEF[type];
+  if (e && d && d.kind === 'hostile' && !d.boss && y < 12 && !opt.tame) { e.hp = Math.round(e.hp * (y < 8 ? 1.8 : 1.4)); e.deep = 1; }
+  return e;
+};
+function dpTick() {
+  const w = game.w; if (!w || !w._dp || P.spectator || P.dead) return;
+  const under = P.pos.y < 11 && w.skyAt(Math.floor(P.pos.x), Math.floor(P.pos.y) + 1, Math.floor(P.pos.z)) < .2;
+  if (under && !DEEP.told) { DEEP.told = true; toast('The deep layer: the rarest ore, and tougher creatures'); }
+  if (R().hostiles === false) return;
+  for (const list of w._dp.values()) for (const s of list) {
+    if (s.woke || Math.hypot(P.pos.x - s.x, P.pos.z - s.z) > 13 || Math.abs(P.pos.y - s.y) > 6 || !w.loaded(Math.floor(s.x), Math.floor(s.z))) continue;
+    s.woke = true; s.guards.forEach((t, i) => { const a = i * 2.1; spawnMob(t, s.x + Math.cos(a) * 1.5 + .5, s.y, s.z + Math.sin(a) * 1.5 + .5); });
+    toast(s.kind === 'vault' ? 'Something stirs in the vault' : s.kind === 'mine' ? 'You hear scratching down the old tunnel' : 'A den, and its keepers'); sfx('mob', 90);
+  }
+  if (under && Math.random() < .2 && mobs.filter(e => e.deep).length < 5) {
+    const a = Math.random() * 6.283, x = Math.floor(P.pos.x + Math.cos(a) * 14), z = Math.floor(P.pos.z + Math.sin(a) * 14);
+    for (let y = Math.floor(P.pos.y) + 4; y > 2 && y > P.pos.y - 6; y--) if (w.loaded(x, z) && canStand(x, y, z) && w.skyAt(x, y, z) < .2 && w.blockLightAt(x + .5, y + .5, z + .5) < .2) { spawnMob(Math.random() < .7 ? 'crawler' : 'husk', x + .5, y, z + .5); break; }
+  }
+}
+const _dpJT = jrTick; jrTick = function (dt) { _dpJT(dt); if ((DEEP.t = (DEEP.t || 0) - dt) <= 0) { DEEP.t = 1; try { dpTick(); } catch (e) { } } };
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },

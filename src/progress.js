@@ -107,6 +107,7 @@ const MILES = {
   tame: ['Tame an animal', [['raw_meat', 4]]], crypt: ['Clear a crypt', [['iron_ingot', 4]]], wheat: ['Harvest wheat', [['wheat_seeds', 6]]],
   fish: ['Catch a fish', [['stick', 6]]], koi: ['Catch a golden koi', [['bronze_ingot', 3]]], bronze: ['Smelt bronze', [['tin_ingot', 2]]],
   glow: ['Mine glowing crystal ore', [['torch', 6]]], ruins: ['Find hidden ruins', [['bronze_ingot', 2]]],
+  dungeon: ['Loot a monster den or old mine', [['iron_ingot', 2]]], vault: ['Open a deep treasure vault', [['voidsteel_ingot', 2]]], voidsteel: ['Smelt voidsteel', [['glow_shard', 4]]],
   skill10: ['Reach level 10 in a skill', [['iron_ingot', 3]]], nights: ['Survive 5 nights', [['cooked_meat', 5]]],
 };
 function newJournal() { return { q: 0, m: {}, fish: 0 }; }
@@ -121,7 +122,7 @@ function jrTick(dt) {
   jrT -= dt; if (jrT > 0) return; jrT = 1;
   const j = game.jr, q = QUESTS[j.q];
   if (q && q.ok()) { j.q++; toast('Quest done: ' + q.t + ' · reward ' + jrReward(q.rw)); sfx('win'); }
-  discTick(); if (P.known.has(I.bronze_ingot)) jrMile('bronze'); if (P.known.has(I.glow_shard)) jrMile('glow');
+  discTick(); if (P.known.has(I.bronze_ingot)) jrMile('bronze'); if (P.known.has(I.glow_shard)) jrMile('glow'); if (P.known.has(I.voidsteel_ingot)) jrMile('voidsteel');
   if (game.day >= 6) jrMile('nights');
   for (const e of mobs) if (e.tame && !e._jr) { e._jr = 1; gainXP('tame', 25); jrMile('tame'); }
   const L = skLvl('tame'); if (L) for (const e of mobs) if (e.tame && e.hp > 0 && MOBDEF[e.type] && e.hp < MOBDEF[e.type].hp) e.hp = Math.min(MOBDEF[e.type].hp, e.hp + L * .1);

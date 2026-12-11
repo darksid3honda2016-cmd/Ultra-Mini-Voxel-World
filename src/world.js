@@ -107,14 +107,18 @@ class World {
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
           else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
-          if (id === B.stone && y > 1) {
-            if (y < 52 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
-            else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
-            else if (y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
-            else if (y < 24 && o.n3(wx / 4 + 200, y / 4, wz / 4) > .72) id = B.iron_ore;
+          // depth layers: common ore high up, metals in the middle, the rarest ore in dark deepstone at the bottom
+          if (id === B.stone && y > 1 && y < 8 + Math.floor(o.n2(wx / 13, wz / 13) * 3)) id = B.deepstone;
+          if ((id === B.stone || id === B.deepstone) && y > 1) {
+            const deep = id === B.deepstone;
+            if (!deep && y > 14 && y < 56 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
+            else if (!deep && y > 9 && y < 40 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
+            else if (!deep && y > 7 && y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
+            else if (y < 26 && o.n3(wx / 4 + 200, y / 4, wz / 4) > (y < 14 ? .68 : .73)) id = B.iron_ore;
             else if (y < 16 && o.n3(wx / 3 + 520, y / 3, wz / 3 - 80) > .8 && o.n2(wx / 48 + 77, wz / 48 - 31) > .45) id = B.glow_ore;
-            else if (o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
-            else if (y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
+            else if (deep && y < 7 && o.n3(wx / 2.5 - 333, y / 2.5, wz / 2.5 + 91) > .88 && o.n2(wx / 40 + 7, wz / 40 - 5) > .5) id = B.voidsteel_ore;
+            else if (!deep && o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
+            else if (!deep && y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
           }
           if (y >= 2 && (dp > 2 || deepOK)) {
             const a = n.n3(wx / 28, y / 17, wz / 28), b = n.n3(wx / 28 + 50, y / 17, wz / 28 + 50);
