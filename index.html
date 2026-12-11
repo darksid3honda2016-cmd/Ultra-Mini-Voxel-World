@@ -168,6 +168,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 .keys kbd{background:#12110e;border:1px solid var(--edge);border-bottom-width:3px;border-radius:5px;padding:1px 6px;font:12px ui-monospace,monospace;white-space:nowrap}
 /* touch */
 #touch{position:fixed;inset:0;z-index:6;pointer-events:none}
+body.pad #touch{display:none}
+#padCur{position:fixed;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;border:3px solid #ffe14a;box-shadow:0 0 0 2px #111;z-index:99;pointer-events:none}
 #touch .b{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;background:rgba(20,18,15,.55);border:2px solid rgba(239,230,210,.35);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:var(--bone);touch-action:none}
 #touch .b.on{background:rgba(232,100,44,.55);border-color:var(--ember2)}
 #joy{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(20,18,15,.35);border:2px solid rgba(239,230,210,.25);pointer-events:auto;touch-action:none}
@@ -358,6 +360,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <kbd>Use at water</kbd><span>Drink with an empty hand, or fill a glass vial to carry. Stay warm with fire, shelter and hide clothes; find shade and water in the heat.</span>
       <kbd>Middle click</kbd><span>Pick the block you look at onto your hand.</span>
       <kbd>Q</kbd><span>Drop one of what you hold. Ctrl+Q drops the stack.</span>
+      <kbd>Farming</kbd><span>Use a shovel on grass to till it, plant wheat seeds from tall grass, and keep the soil wet with water nearby, rain or a water vial. Crops grow fastest in spring and stop outdoors in winter. Bake dough into bread at a campfire.</span>
+      <kbd>Bronze</kbd><span>Mix 3 copper and 1 tin ingot at the bench, then cast the blend at the forge for bronze tools.</span>
       <kbd>Build a home</kbd><span>Stone foundations stop night creatures spawning nearby. Walls all round and a roof keep the cold out, and a fire heats a closed room.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
@@ -366,6 +370,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <kbd>F3</kbd><span>Performance and position readout.</span>
       <kbd>Esc</kbd><span>Pause and save.</span>
     </div>
+    <div id="padHelp" class="keys"></div>
     <p class="note">On a phone: left stick moves, drag the right side to look, hold MINE, tap USE. BAG opens crafting.</p>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="bHelpBack">Got it</button></div>
   </div>
@@ -401,6 +406,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <button class="btn" id="bSave">Save now</button>
       <button class="btn" id="bPHelp">Controls</button>
       <label class="f" for="sVol">Sound volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
+      <label class="f" for="sMus">Music volume</label><input id="sMus" type="range" min="0" max="1" step="0.05" value="0.5" style="padding:0">
       <label class="f" for="sDay">One full day and night lasts</label><select id="sDay"></select>
       <label class="f" for="sSeason">Each season lasts</label><select id="sSeason"></select>
       <label class="f" for="sDist">View distance</label><select id="sDist"><option value="2">Short</option><option value="3">Medium</option><option value="4">Far</option><option value="6">Very far</option></select>
@@ -4693,6 +4699,11 @@ defB('foundation', 'Stone foundation', { hard: 6, tool: 'pick', tier: 1, tex: ['
 defB('log_wall', 'Log wall', { hard: 3, tool: 'axe', tex: ['log_top', 'log_top', 'log_wall'] });
 defB('wood_roof', 'Shingle roof', { opaque: false, shape: 'slab', hard: 1.5, tool: 'axe', tex: ['shingles', 'planks', 'shingles'] });
 defB('thatch_roof', 'Thatch roof', { opaque: false, shape: 'slab', hard: .7, tex: 'thatch' });
+defB('tin_ore', 'Tin ore', { hard: 6, tool: 'pick', tier: 2 });
+// farming: till dirt or grass with a shovel, plant wheat seeds, keep the soil wet
+defB('farmland', 'Farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland', 'dirt', 'dirt'] });
+defB('farmland_wet', 'Watered farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland_wet', 'dirt', 'dirt'] });
+for (let i = 0; i < 4; i++) defB('wheat_' + i, i === 3 ? 'Ripe wheat' : 'Wheat sprouts', Object.assign({}, plant, { drop: null, tex: 'wheat' + i }));
 
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
@@ -4729,6 +4740,17 @@ defI('copper_sword', 'Copper sword', tl('sword', 0, 1, 7, 240));
 defI('iron_pick', 'Iron pick', tl('pick', 4, 7, 5, 520));
 defI('iron_axe', 'Iron axe', tl('axe', 4, 7, 6, 520));
 defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
+defI('iron_shovel', 'Iron shovel', tl('shovel', 4, 7, 3, 520));
+defI('iron_spear', 'Iron spear', tl('spear', 0, 1, 10, 480, { reach: 5 }));
+// bronze sits between copper and iron: copper and tin mixed at the bench, cast at the forge
+defI('tin_ingot', 'Tin ingot'); defI('bronze_mix', 'Bronze blend'); defI('bronze_ingot', 'Bronze ingot');
+defI('bronze_pick', 'Bronze pick', tl('pick', 3, 6, 4, 380));
+defI('bronze_axe', 'Bronze axe', tl('axe', 3, 6, 6, 380));
+defI('bronze_shovel', 'Bronze shovel', tl('shovel', 3, 6, 3, 380));
+defI('bronze_sword', 'Bronze sword', tl('sword', 0, 1, 8, 360));
+defI('bronze_spear', 'Bronze spear', tl('spear', 0, 1, 8, 340, { reach: 5 }));
+defI('wheat_seeds', 'Wheat seeds'); defI('wheat', 'Wheat'); defI('dough', 'Dough');
+defI('bread', 'Bread', { food: { hunger: 7, heal: 1 } });
 defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
 defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
 defI('precision_chisel', 'Precision chisel', tl('chisel', 2, 1, 1, 900, { precise: true }));
@@ -4759,7 +4781,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4774,6 +4796,9 @@ const RECIPES = [
   ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'bench'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'],
   ['stone_pick', 1, [['cobble', 3], ['stick', 2]], 'bench'], ['stone_axe', 1, [['cobble', 2], ['stick', 2]], 'bench'], ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'],
   ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
+  ['bronze_mix', 4, [['copper_ingot', 3], ['tin_ingot', 1]], 'bench'], ['bronze_pick', 1, [['bronze_ingot', 3], ['stick', 2]], 'bench'], ['bronze_axe', 1, [['bronze_ingot', 2], ['stick', 2]], 'bench'],
+  ['bronze_shovel', 1, [['bronze_ingot', 1], ['stick', 2]], 'bench'], ['bronze_sword', 1, [['bronze_ingot', 2], ['stick', 1]], 'bench'], ['bronze_spear', 1, [['bronze_ingot', 1], ['stick', 3]], 'bench'],
+  ['iron_shovel', 1, [['iron_ingot', 1], ['stick', 2]], 'bench'], ['iron_spear', 1, [['iron_ingot', 1], ['stick', 3]], 'bench'], ['dough', 1, [['wheat', 3]], 'hand'],
   ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
   ['kiln', 1, [['cobble', 7], ['clay', 2]], 'bench'], ['chemist_bench', 1, [['planks', 4], ['cobble', 3], ['glass', 1]], 'bench'],
   ['drying_rack', 1, [['stick', 4], ['fiber', 3]], 'bench'], ['bed', 1, [['planks', 3], ['hide', 3], ['fiber', 3]], 'bench'],
@@ -4796,10 +4821,10 @@ const RECIPES = [
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
 // forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
 const SMELT_T = 8, SMELT = {}, FUEL = {}, COOK = {}, DRY = {};
-for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
+for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['tin_ore', 'tin_ingot', 1, 10], ['bronze_mix', 'bronze_ingot', 1, 12], ['dough', 'bread', 1, 6], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
 for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
 // campfire cooks one item per slot; it also slowly chars logs into coal. The drying rack turns raw meat into jerky.
-for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
+for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['dough', 'bread', 18], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
 DRY[I.raw_meat] = [I.jerky, 90];
 // creative tabs
 const CAT_TABS = ['Building', 'Nature', 'Stations', 'Tools', 'Food', 'Materials'];
@@ -4880,6 +4905,11 @@ function buildArt() {
   drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
   drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
   drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  drawTile('tin_ore', ore({ s: 9, c: ['#dfe3e6', '#b9c0c6', '#f4f6f7'] }));
+  const furrow = (base, wet) => (x, y, r) => { let c = jit(hexRGB(base), r, .14); if (y % 4 === 0) c = sh(c, .62); else if (y % 4 === 1) c = sh(c, .82); if (wet && r() < .04) c = sh(c, 1.3); return c; };
+  drawTile('farmland', furrow('#7a5a3c'));
+  drawTile('farmland_wet', furrow('#4e3824', true));
+  for (let i = 0; i < 4; i++) drawTile('wheat' + i, (x, y, r) => { const top = 15 - (4 + i * 3.5); for (const bx of [2, 5, 8, 11, 14]) { if (x === bx && y > top) return jit(hexRGB(i === 3 ? '#c9a63a' : i === 2 ? '#a7b048' : '#6fae3e'), r, .15); if (i >= 2 && Math.abs(x - bx) <= 1 && y > top - 3 && y <= top + 1) return jit(hexRGB(i === 3 ? '#e2c25a' : '#b9c25c'), r, .18); } return [0, 0, 0, 0]; });
   drawTile('brick', (x, y, r) => { const row = y >> 2, off = row % 2 ? 4 : 0; if (y % 4 === 3 || (x + off) % 8 === 7) return jit(hexRGB('#c8c0b2'), r, .05); return jit(hexRGB('#a24a32'), r, .12); });
   drawTile('glass', (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15) ? [210, 228, 235, 255] : (x - y === 3 || x - y === 5) && x > 3 && x < 12 ? [255, 255, 255, 200] : [200, 230, 240, 45]);
   drawTile('concrete', (x, y, r) => jit(hexRGB('#b8b6b0'), r, .04));
@@ -4985,7 +5015,7 @@ function makeWaterCanvas() {
 const iconCache = {}, iconCvs = {};
 function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
 function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
-const TIERC = { flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
+const TIERC = { bronze: '#c08a3a', flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
 function toolIcon(type, mat) {
   const h = TIERC[mat] || '#999', hd = '#6a4a2a';
   return pix(p => {
@@ -5023,7 +5053,12 @@ function itemIcon(id) {
       else if (k === 'hide') p('#a8774a', [3, 3, 10, 10], [2, 5, 1, 6], [13, 5, 1, 6], [5, 2, 6, 1], [5, 13, 6, 1]), p('#8a5a32', [6, 6, 3, 3]);
       else if (k === 'bone') p('#efe6d2', [4, 7, 8, 2], [2, 5, 3, 3], [2, 9, 3, 2], [11, 5, 3, 3], [11, 9, 3, 2]);
       else if (k === 'coal') p('#222', [4, 5, 8, 7], [5, 4, 5, 9]), p('#555', [6, 6, 2, 1]);
-      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
+      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : k[0] === 'b' ? ['#a8742c', '#e0b060'] : k[0] === 't' ? ['#a9b0b6', '#e4e8ea'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
+      else if (k === 'bronze_mix') p('#d0773a', [3, 7, 6, 5]), p('#c0c6cc', [9, 8, 4, 4]), p('#a8742c', [5, 5, 6, 3]);
+      else if (k === 'wheat_seeds') { for (const [x, y] of [[4, 6], [7, 4], [10, 7], [6, 9], [9, 11], [12, 4]]) p('#c9a63a', [x, y, 2, 2]); }
+      else if (k === 'wheat') { for (let i = 0; i < 3; i++) { for (let j = 0; j < 7; j++) p('#b08a30', [5 + i * 3, 8 + j]); p('#e2c25a', [4 + i * 3, 2, 3, 6]); } }
+      else if (k === 'dough') p('#efe0c0', [3, 6, 10, 6], [5, 5, 6, 1]), p('#d8c49a', [4, 10, 8, 2]);
+      else if (k === 'bread') p('#b8742c', [2, 6, 12, 6], [4, 5, 8, 1]), p('#e0a050', [4, 6, 2, 1], [8, 6, 2, 1], [12, 7, 1, 1]);
       else if (k === 'moss_clump') p('#4c7a2c', [3, 6, 10, 7], [5, 4, 6, 2]), p('#6fa040', [5, 6, 3, 2], [9, 8, 2, 2]);
       else if (k === 'ember_core') p('#ff5a1a', [5, 4, 6, 8], [4, 6, 8, 4]), p('#ffd060', [7, 6, 2, 3]);
       else if (k === 'relic') p('#3fd0c0', [6, 2, 4, 12], [4, 5, 8, 6]), p('#b8fff4', [7, 4, 1, 4]);
@@ -5230,6 +5265,7 @@ class World {
           if (id === B.stone && y > 1) {
             if (y < 52 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
             else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
+            else if (y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
             else if (y < 24 && o.n3(wx / 4 + 200, y / 4, wz / 4) > .72) id = B.iron_ore;
             else if (o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
             else if (y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
@@ -5797,6 +5833,8 @@ function audioInit() {
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; AU.noise = nb;
     const loop = (type, f, q) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(AU.master); s.start(); return { g, fl }; };
     AU.wind = loop('lowpass', 380, .7); AU.rain = loop('bandpass', 1800, .5); AU.water = loop('lowpass', 700, 1);
+    AU.gust = loop('bandpass', 520, 2.2); AU.fire = loop('lowpass', 260, .8);
+    AU.mus = ctx.createGain(); AU.mus.gain.value = AU.musVol ?? .5; AU.mus.connect(AU.master);
   } catch (e) { AU.ctx = null; }
 }
 function tone(f, dur, type = 'sine', vol = .2, f2, delay = 0) {
@@ -5809,6 +5847,7 @@ function noiseHit(dur, f, vol = .3, type = 'lowpass', delay = 0) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl).connect(g).connect(AU.master); s.start(t, Math.random()); s.stop(t + dur + .05);
 }
 function sfx(n, mat) {
+  if (typeof padRumble === 'function') { if (n === 'hurt') padRumble(.8, .4, 220); else if (n === 'boom') padRumble(1, 1, 500); else if (n === 'hit') padRumble(.35, .5, 90); else if (n === 'break') padRumble(.15, .35, 70); }
   if (!AU.ctx) return;
   const soft = mat === 'shovel' || mat === null, wood = mat === 'axe';
   switch (n) {
@@ -5829,9 +5868,38 @@ function sfx(n, mat) {
   }
 }
 let ambT = 0;
+// windy places: wind is louder on peaks, tundra and the shore, and gusts follow the weather's wind strength
+const WINDY = { mountain: 1.6, tundra: 1.5, beach: 1.3, taiga: 1.15, desert: 1.1 };
+// music by biome: a soft phrase every so often from a scale that suits the place (semitones from the root)
+const MUSIC = {
+  plains: { root: 261.6, sc: [0, 2, 4, 7, 9, 12, 14] }, forest: { root: 293.7, sc: [0, 2, 3, 5, 7, 9, 10, 12] },
+  taiga: { root: 220, sc: [0, 2, 3, 5, 7, 8, 10, 12] }, tundra: { root: 196, sc: [0, 3, 5, 7, 10, 12], slow: 1 },
+  desert: { root: 329.6, sc: [0, 1, 4, 5, 7, 8, 10, 12] }, beach: { root: 349.2, sc: [0, 2, 4, 6, 7, 9, 11, 12] },
+  mountain: { root: 196, sc: [0, 2, 5, 7, 9, 12, 14], slow: 1 }, cave: { root: 110, sc: [0, 1, 3, 7, 8, 12], slow: 2 }
+};
+function mtone(f, dur, vol, delay, type = 'sine') {
+  const ctx = AU.ctx, t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.6, dur * .25)); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(g).connect(AU.mus); o.start(t); o.stop(t + dur + .1);
+}
+const MUS = { t: 4, bio: '' };
+function musicTick(dt, s) {
+  if (!AU.mus || (AU.musVol ?? .5) <= 0) return; MUS.t -= dt; if (MUS.t > 0) return;
+  const key = s.under ? 'cave' : MUSIC[s.bio] ? s.bio : 'plains', m = MUSIC[key], night = s.day < .3, slow = (m.slow || 0) + (night ? 1 : 0);
+  const root = m.root * (night ? .5 : 1), step = .55 + slow * .3, n = 3 + Math.floor(Math.random() * 4) - (s.rain > .5 ? 1 : 0);
+  mtone(root * .5, step * (n + 3), .05, 0, 'triangle'); mtone(root * .75, step * (n + 3), .025, .2, 'sine'); // a quiet drone under the phrase
+  let i = Math.floor(Math.random() * m.sc.length);
+  for (let k = 0; k < n; k++) { i = clamp(i + Math.floor(Math.random() * 5) - 2, 0, m.sc.length - 1); const f = root * Math.pow(2, m.sc[i] / 12); mtone(f, step * 2.6, .06, .4 + k * step * (Math.random() < .25 ? 2 : 1)); if (Math.random() < .3) mtone(f * 2, step * 2, .018, .4 + k * step + .02); }
+  MUS.t = 9 + n * step + Math.random() * (10 + slow * 6); MUS.bio = key;
+}
 function ambience(dt, s) {
   if (!AU.ctx) return; const t = AU.ctx.currentTime;
-  AU.wind.g.gain.setTargetAtTime(s.under ? .01 : .025 + clamp((s.y - SEA) / 40, 0, 1) * .06 + s.rain * .03, t, .5);
+  const wf = s.under ? 0 : (WINDY[s.bio] || 1) * (.55 + (typeof WX !== 'undefined' ? WX.wind : .4)), gust = .5 + .5 * Math.sin(t * .37) * Math.sin(t * .13 + 1.7);
+  AU.wind.g.gain.setTargetAtTime(s.under ? .01 : (.022 + clamp((s.y - SEA) / 40, 0, 1) * .05 + s.rain * .03) * wf, t, .5);
+  AU.gust.g.gain.setTargetAtTime(s.under ? 0 : .02 * wf * gust * gust, t, .3); AU.gust.fl.frequency.setTargetAtTime(380 + gust * 520, t, .4);
+  const fv = s.fire < 12 ? 1 / (1 + s.fire * s.fire * .12) : 0; AU.fire.g.gain.setTargetAtTime(fv * .06, t, .3);
+  if (fv > .02 && Math.random() < dt * 14 * fv) noiseHit(.015 + Math.random() * .04, 2500 + Math.random() * 4000, (.06 + Math.random() * .12) * fv, 'bandpass'); // crackle and pops
+  musicTick(dt, s);
   AU.rain.g.gain.setTargetAtTime(s.under ? 0 : s.rain * .07, t, .5); AU.water.g.gain.setTargetAtTime(s.inWater ? .12 : 0, t, .2);
   ambT -= dt; if (ambT > 0) return; ambT = .6 + Math.random() * 1.4;
   if (s.under) { if (Math.random() < .3) tone(1200 + Math.random() * 900, .25, 'sine', .04, 700); }
@@ -6029,15 +6097,15 @@ function updatePlayer(dt) {
   const feet = w.get(bx, Math.floor(P.pos.y + .1), bz), head = w.get(bx, Math.floor(P.pos.y + EYE), bz);
   const wasWater = P.inWater; P.inWater = isLiquid(feet) || isLiquid(w.get(bx, Math.floor(P.pos.y + .9), bz)); P.headWater = isLiquid(head);
   if (P.inWater && !wasWater && P.vel.y < -4) sfx('splash');
-  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touch.mz;
+  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx + PAD.mx, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touch.mz + PAD.mz;
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); rgt.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
-  const jump = keys.Space || touch.jump, down = keys.KeyC || keys.ShiftLeft && P.fly || touch.down;
+  const jump = keys.Space || touch.jump || PAD.jump, down = keys.KeyC || keys.ShiftLeft && P.fly || touch.down || PAD.down && P.fly;
   if (jump && !jumpWas) { const now = performance.now(); if (cr.fly && now - lastJump < 300) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } lastJump = now; }
   jumpWas = jump;
-  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || touch.sprint) && mz > 0 && !P.fly;
+  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || touch.sprint || PAD.sprint) && mz > 0 && !P.fly;
   const sprint = wantSprint && (P.stamina > 4 || !cr.hunger);
-  const sneak = keys.KeyC && !P.fly;
+  const sneak = (keys.KeyC || PAD.down) && !P.fly;
   let speed = P.fly ? (keys.ShiftLeft || touch.sprint ? 22 : 11) : sprint ? 6.4 : sneak ? 1.9 : 4.4;
   if (P.inWater && !P.fly) speed *= .55;
   if (!P.fly && !P.spectator) { const wt = gearStats().weight; if (wt > 12) speed *= 1 - Math.min(.12, (wt - 12) * .006); }
@@ -6211,7 +6279,9 @@ function blockDrops(id, x, y, z) {
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
   else if (k === 'leaves' || k === 'pine_leaves') { if (r < .16) out.push(['stick', 1]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
-  else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); }
+  else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
+  else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
+  else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
   else if (k === 'berry_bush') out.push(['berries', 2], ['berry_bush', 1]);
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
@@ -6335,6 +6405,7 @@ function useAction() {
     if (id === B.campfire && !(it && it.block !== undefined && !COOK[it.id])) { const m = machineAt(h.x, h.y, h.z, 'fire'); if (it && feedMachine(m, it)) return; return openInv({ station: 'fire', m }); }
     if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
     if (id === B.bed || id === B.bedroll) return trySleep(h);
+    if (farmUse(h, it)) return;
     if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); spawnDrop(h.x + .5, h.y + .7, h.z + .5, I.berries, 2, 0, true); sfx('pick'); return; }
     if (id === B.brazier) { if (it && (it.key === 'torch' || it.key === 'lantern')) { w.set(h.x, h.y, h.z, B.brazier_lit); useHeld(); sfx('fire'); objEvent('brazier', 1); } else toast('A cold brazier. Light it with a torch'); return; }
     if (it && it.key === 'moss_clump' && [B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone, B.stone_bricks, B.cracked_bricks].includes(id)) { if (!canEdit(h.x, h.y, h.z, true)) return; w.set(h.x, h.y, h.z, id === B.stone_bricks || id === B.cracked_bricks ? B.mossy_bricks : B.moss_stone); useHeld(); sfx('place', 'shovel'); return; }
@@ -6366,7 +6437,7 @@ function interact(dt) {
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
   } else selBox.visible = false;
-  const mine = (mouse.l || touch.mine) && game.state === 'play' && !P.spectator;
+  const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
   if (mine) {
     if (ix.ent) { if (ix.cd <= 0) { attackMob(ix.ent); ix.cd = .5; vm.userData.swing = 1; } ix.prog = 0; }
@@ -6477,6 +6548,43 @@ function renderHotbar() {
   const it = heldItem(); setViewModel(it ? it.id : -1);
 }
 function swapHands() { const a = P.inv[P.sel]; P.inv[P.sel] = P.off || null; P.off = a || null; invDirty(); sfx('pick'); }
+// ---------- farming ----------
+// Each crop keeps its stage and progress, so it grows on while you are away or the chunk is unloaded.
+// Wet soil grows about three times faster than dry; rain on open ground or water within 4 blocks keeps it wet.
+// Spring is fastest, fall slow, and winter stops crops in the open (a roofed garden still grows slowly).
+const CROP = { acc: 0, stageT: 150 };
+const isWaterB = id => id && BLOCKS[id].liquid && BLOCKS[id].key.startsWith('water');
+function waterNear(w, x, y, z) { for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) if (isWaterB(w.get(x + dx, y, z + dz)) || isWaterB(w.get(x + dx, y + 1, z + dz))) return true; return false; }
+function addCrop(x, y, z) { const w = game.w; if (!w.crops) w.crops = new Map(); w.crops.set(pk(x, y, z), { x, y, z, s: 0, p: 0, w: w.get(x, y - 1, z) === B.farmland_wet ? 1 : 0, o: 1 }); }
+function cropRate(c) { const sz = SZN.idx | 0; return (sz === 3 ? (c.o ? 0 : .5) : [1.25, 1, .6][sz]) * (c.w ? 1 : .3); }
+function growCrops(dt) {
+  const w = game.w; if (!w || !w.crops || !w.crops.size) return;
+  CROP.acc += dt; if (CROP.acc < 2) return; const sec = CROP.acc; CROP.acc = 0;
+  for (const [k, c] of w.crops) {
+    const live = w.loaded(c.x, c.z);
+    if (live) {
+      const st = w.get(c.x, c.y, c.z) - B.wheat_0, soil = w.get(c.x, c.y - 1, c.z);
+      if (st < 0 || st > 3) { w.crops.delete(k); continue; }
+      if (soil !== B.farmland && soil !== B.farmland_wet) { w.set(c.x, c.y, c.z, B.air); spawnDrop(c.x + .5, c.y + .4, c.z + .5, I.wheat_seeds, 1, 0, true); w.crops.delete(k); continue; }
+      c.s = st; c.o = w.skyAt(c.x, c.y, c.z) > .6 ? 1 : 0; const rainy = game.rain > .25 && c.o;
+      if (soil === B.farmland && (rainy || waterNear(w, c.x, c.y - 1, c.z))) w.set(c.x, c.y - 1, c.z, B.farmland_wet);
+      else if (soil === B.farmland_wet && !rainy && Math.random() < sec * .002 && !waterNear(w, c.x, c.y - 1, c.z)) w.set(c.x, c.y - 1, c.z, B.farmland);
+      c.w = w.get(c.x, c.y - 1, c.z) === B.farmland_wet ? 1 : 0;
+    }
+    if (c.s < 3) { c.p += sec * cropRate(c) / CROP.stageT; while (c.p >= 1 && c.s < 3) { c.p -= 1; c.s++; } if (c.s === 3) c.p = 0; }
+    if (live && w.get(c.x, c.y, c.z) !== B.wheat_0 + c.s) w.set(c.x, c.y, c.z, B.wheat_0 + c.s);
+  }
+}
+// till, plant and water; returns true when it used the action
+function farmUse(h, it) {
+  const w = game.w, id = h.id, above = w.get(h.x, h.y + 1, h.z), crop = id >= B.wheat_0 && id <= B.wheat_3;
+  if (it && it.tool && it.tool.type === 'shovel' && (id === B.grass || id === B.dirt) && above === B.air && canEdit(h.x, h.y, h.z, true)) { w.set(h.x, h.y, h.z, waterNear(w, h.x, h.y, h.z) ? B.farmland_wet : B.farmland); sfx('dig', 'shovel'); vm.userData.swing = 1; return true; }
+  if (it && it.key === 'wheat_seeds' && (id === B.farmland || id === B.farmland_wet) && above === B.air && canEdit(h.x, h.y + 1, h.z, true)) { w.set(h.x, h.y + 1, h.z, B.wheat_0); addCrop(h.x, h.y + 1, h.z); useHeld(); sfx('place'); return true; }
+  const sy = crop ? h.y - 1 : h.y;
+  if (it && it.key === 'water_vial' && (crop || id === B.farmland) && w.get(h.x, sy, h.z) === B.farmland) { w.set(h.x, sy, h.z, B.farmland_wet); useHeld(); addItem(I.vial, 1); toast('You water the soil'); sfx('splash'); return true; }
+  if (crop) { const c = w.crops && w.crops.get(pk(h.x, h.y, h.z)); if (c) toast(id === B.wheat_3 ? 'Ripe. Break it to harvest' : (c.w ? 'Growing, soil is wet' : 'Growing slowly, the soil is dry') + (cropRate(c) === 0 ? '. Too cold to grow' : '')); return true; }
+  return false;
+}
 // ---------- machines: forge, campfire, drying rack ----------
 const MSLOTS = { kiln: 3, fire: 4, rack: 4 }, MBLOCK = { kiln: 'kiln', fire: 'campfire', rack: 'drying_rack' };
 function machineAt(x, y, z, t) {
@@ -6504,6 +6612,7 @@ function machineTick(m, dt) {
 let machT = 0;
 function updateMachines(dt) {
   const w = game.w; if (!w || !w.machines) return;
+  growCrops(dt);
   for (const [k, m] of w.machines) {
     if (w.loaded(m.x, m.z) && w.get(m.x, m.y, m.z) !== B[MBLOCK[m.t]]) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
     machineTick(m, dt);
@@ -6810,6 +6919,92 @@ function setupInvUI() {
   $('bInvClose').addEventListener('click', closeInv);
 }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => d.remove(), 2700); }
+
+// ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
+// Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
+// Cross jumps, Circle sneaks (flies down), L3 sprints, R3 picks the block you look at, L1/R1 change hotbar slot,
+// Triangle opens the bag, Square drops one item, D-pad up swaps hands, left rotates logs, right changes build shape,
+// down toggles flying in creative, Options pauses. In menus and the bag the left stick or D-pad moves a pointer,
+// Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes.
+const PAD = { mx: 0, mz: 0, jump: false, down: false, sprint: false, mine: false, on: false, idx: -1, ps: false, prev: [], cx: 0, cy: 0, cur: null, useT: 0, name: '', last: 0, el: null };
+const DEAD = .16;
+const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k]; };
+const PAD_LBL = { ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'], xb: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'] };
+function padLabel(i) { return PAD_LBL[PAD.ps ? 'ps' : 'xb'][i]; }
+function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
+function padHelp() {
+  const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak, fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
+  el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
+}
+function padRumble(strong, weak, ms) {
+  if (!PAD.on) return; try { const g = navigator.getGamepads()[PAD.idx], a = g && g.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => { }); } catch (e) { }
+}
+function padConnect(g) {
+  PAD.on = true; PAD.idx = g.index; PAD.ps = padIsPS(g.id); PAD.name = PAD.ps ? 'PlayStation controller' : 'Controller'; PAD.prev = []; document.body.classList.add('pad');
+  toast(PAD.name + ' connected'); padHelp(); padRumble(.3, .3, 120);
+}
+function padDrop() { PAD.on = false; PAD.idx = -1; PAD.mx = PAD.mz = 0; PAD.jump = PAD.down = PAD.mine = PAD.sprint = false; document.body.classList.remove('pad'); if (PAD.el) PAD.el.style.display = 'none'; padHelp(); }
+addEventListener('touchstart', () => { if (document.body.classList.contains('pad')) document.body.classList.remove('pad'); }, { passive: true });
+addEventListener('gamepadconnected', e => { if (!PAD.on) padConnect(e.gamepad); });
+addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === PAD.idx) { padDrop(); toast('Controller disconnected'); if (game.state === 'play') pauseGame(); } });
+function padCursor(show) {
+  if (!PAD.el) { PAD.el = document.createElement('div'); PAD.el.id = 'padCur'; document.body.appendChild(PAD.el); PAD.cx = innerWidth / 2; PAD.cy = innerHeight / 2; }
+  PAD.el.style.display = show ? '' : 'none'; if (show) PAD.el.style.transform = `translate(${PAD.cx}px,${PAD.cy}px)`;
+}
+function padFire(type, button) {
+  const t = document.elementFromPoint(PAD.cx, PAD.cy); if (!t) return null;
+  const o = { bubbles: true, cancelable: true, clientX: PAD.cx, clientY: PAD.cy, button, buttons: button === 2 ? 2 : 1, view: window };
+  t.dispatchEvent(new MouseEvent(type, o)); return t;
+}
+function padClick(button) {
+  const t = padFire('mousedown', button); if (!t) return; padFire('mouseup', button);
+  if (button === 0) {
+    if (t.tagName === 'SELECT') { t.selectedIndex = (t.selectedIndex + 1) % t.options.length; t.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (t.tagName === 'INPUT' && t.type === 'checkbox') { t.checked = !t.checked; t.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (t.tagName === 'INPUT' && t.type !== 'range') { t.focus(); return; }
+    t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: PAD.cx, clientY: PAD.cy, view: window }));
+  } else t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: PAD.cx, clientY: PAD.cy, button: 2, view: window }));
+}
+function padSlide(dir) { const t = document.elementFromPoint(PAD.cx, PAD.cy); if (t && t.tagName === 'INPUT' && t.type === 'range') { t.value = clamp(+t.value + dir * (+t.step || .05), +t.min, +t.max); t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); return true; } return false; }
+function pollPad(dt) {
+  if (!navigator.getGamepads) return;
+  const pads = navigator.getGamepads(); let g = PAD.idx >= 0 ? pads[PAD.idx] : null;
+  if (!g) { for (const p of pads) if (p && p.connected) { padConnect(p); g = p; break; } if (!g) { if (PAD.on) padDrop(); return; } }
+  const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), hit = i => b(i) && !PAD.prev[i];
+  const [lx, ly] = stick(g.axes[0] || 0, g.axes[1] || 0), [rx, ry] = stick(g.axes[2] || 0, g.axes[3] || 0);
+  const st = game.state, any = g.buttons.some(x => x && x.pressed) || lx || ly || rx || ry;
+  if (any) { PAD.last = performance.now(); if (!document.body.classList.contains('pad')) document.body.classList.add('pad'); audioInit(); }
+  const playing = (st === 'play' || st === 'spectate') && !P.dead;
+  PAD.mx = PAD.mz = 0; PAD.jump = PAD.down = PAD.mine = PAD.sprint = false;
+  if (playing) {
+    padCursor(false);
+    PAD.mx = lx; PAD.mz = -ly; PAD.jump = b(0); PAD.down = b(1); PAD.mine = b(7);
+    if (hit(10)) PAD.sprintOn = !PAD.sprintOn; if (ly > -.3) PAD.sprintOn = false; PAD.sprint = !!PAD.sprintOn;
+    const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6), sp = 3.2 * settings.sens;
+    P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - curve(ry) * sp * .75 * dt, -1.55, 1.55);
+    if (b(6)) { PAD.useT -= dt; if (hit(6) || PAD.useT <= 0) { mouse.rPress = true; PAD.useT = .28; } } else PAD.useT = 0;
+    if (hit(11)) mouse.mPress = true;
+    if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); }
+    if (hit(3)) openInv({}); if (hit(2)) dropHeld(false);
+    if (hit(12)) swapHands();
+    if (hit(14)) { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
+    if (hit(15)) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
+    if (hit(13) && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
+    if (hit(9)) pauseGame();
+  } else if (any || (PAD.el && PAD.el.style.display !== 'none')) {
+    // menus, the bag and other screens: a pointer you steer with the stick
+    const sp = 900 * dt; let dx = lx, dy = ly; if (b(14)) dx = -1; if (b(15)) dx = 1; if (b(12)) dy = -1; if (b(13)) dy = 1;
+    const slid = (hit(14) && padSlide(-1)) || (hit(15) && padSlide(1));
+    if (!slid) { PAD.cx = clamp(PAD.cx + dx * sp, 2, innerWidth - 2); PAD.cy = clamp(PAD.cy + dy * sp, 2, innerHeight - 2); }
+    padCursor(true);
+    if (ry) { const t = document.elementFromPoint(PAD.cx, PAD.cy); let n = t; while (n && n !== document.body && !(n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; if (n && n !== document.body) n.scrollTop += ry * 700 * dt; }
+    if (hit(0)) padClick(0); if (hit(2)) padClick(2);
+    if (hit(1) || hit(3)) { if (st === 'ui') closeInv(); else if (st === 'pause') $('bResume').click(); }
+    if (hit(9) && st === 'pause') $('bResume').click();
+  }
+  PAD.prev = g.buttons.map(x => !!(x && (x.pressed || x.value > .5)));
+}
 // ===== Rigged GLB creatures (Rodin models). Falls back to the block models when a file is missing. =====
 // Files live next to index.html in models/<type>.glb (phone copy) and pc/models/<type>.glb (PC copy).
 // Each GLB holds one skinned mesh with its skeleton and the clips named in CLIP_KEYS below.
@@ -7776,7 +7971,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -7922,7 +8117,8 @@ function saveGame(quiet) {
   const w = game.w, m = game.meta;
   const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
-    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines] };
+    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
+    pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
@@ -7974,10 +8170,12 @@ function startWorld(cfg, save) {
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
+    w.crops = new Map(); for (const c of save.crops || []) w.crops.set(pk(c.x, c.y, c.z), c);
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
     game.pendingDrops = save.drops;
+    game.pendingPets = save.pets || null;
   } else {
     P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
     if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
@@ -7997,6 +8195,8 @@ function loadAround() {
       if (game.needDrop) { game.needDrop = false; const x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = game.w.topAt(x, z) + 1; while (y < WH - 2 && (isOpq(game.w.get(x, y, z)) || isOpq(game.w.get(x, y + 1, z)))) y++; P.pos.y = y + .01; P.spawnPt = [P.pos.x, P.pos.y, P.pos.z]; }
       if (!P.spawnPt) P.spawnPt = [game.spawnXZ[0] + .5, game.w.topAt(game.spawnXZ[0], game.spawnXZ[1]) + 1.1, game.spawnXZ[1] + .5];
       for (const mm of game.pendingMobs || []) spawnMob(mm[0], mm[1] + .5, mm[2], mm[3] + .5, { persist: true, home: [mm[1], mm[2], mm[3]] }); game.pendingMobs = null;
+      // tame animals come back where you left them, waiting or following as before
+      for (const p of game.pendingPets || []) if (MOBDEF[p[0]]) { const e = spawnMob(p[0], p[1], p[2] + .1, p[3], { persist: true, tame: true }); e.hp = Math.min(p[4] || MOBDEF[p[0]].hp, MOBDEF[p[0]].hp); e.stay = !!p[5]; e.home = p[6]; e.flee = e.aggro = 0; } game.pendingPets = null;
       if (game.pendingDrops) { dropLoad(game.pendingDrops); game.pendingDrops = null; }
       startObj(curObj());
       $('loading').classList.add('hide'); $('hud').classList.remove('hide');
@@ -8125,6 +8325,8 @@ function setupMenus() {
   });
   $('bResume').onclick = resume; $('bSave').onclick = () => saveGame(false); $('bQuit').onclick = () => toTitle(true);
   $('sVol').value = settings.vol; AU.vol = settings.vol;
+  $('sMus').value = settings.mus; AU.musVol = settings.mus;
+  $('sMus').oninput = () => { settings.mus = +$('sMus').value; AU.musVol = settings.mus; if (AU.mus) AU.mus.gain.value = settings.mus; saveSettings(); };
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   if (PCQ && $('sDist').insertAdjacentHTML) $('sDist').insertAdjacentHTML('beforeend', '<option value="8">Extreme</option><option value="10">Maximum</option>');
   $('sDist').onchange = () => { game.R = +$('sDist').value; settings.dist = game.R; saveSettings(); buildRing(game.R); };
@@ -8172,6 +8374,7 @@ function updateHUD(dt) {
 }
 
 // ---------- main loop ----------
+const AMB = { t: 0, fire: 99, bio: 'plains' };
 let last = performance.now(), fluidT = 0, regrowT = 0, saveT = 0;
 const camPos = new THREE.Vector3();
 const tCtl = document.getElementById('touch');
@@ -8197,6 +8400,7 @@ function frame(now) {
   FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   autoRes(dt);
+  try { pollPad(dt); } catch (e) { }
   const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
   if (!game.w) return;
   const w = game.w, st = game.state;
@@ -8246,7 +8450,8 @@ function frame(now) {
   const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
   updateParticles(dt); updateFlames(dt); updateComics(dt);
-  ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day });
+  AMB.t -= dt; if (AMB.t <= 0) { AMB.t = .5; AMB.fire = 99; AMB.bio = w.biomeAt(P.pos.x, P.pos.z); for (const l of w.lights.values()) { const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id === B.campfire || id === B.brazier_lit || id === B.torch) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - 1, l.z - P.pos.z) * (id === B.torch ? 2.2 : 1); if (d < AMB.fire) AMB.fire = d; } } }
+  ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day, bio: AMB.bio, fire: AMB.fire });
   if (st === 'play' || st === 'ui') updateHUD(dt);
   const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
   renderer.render(scene, camera);
