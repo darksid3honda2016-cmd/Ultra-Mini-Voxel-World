@@ -16,7 +16,7 @@ const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
 class World {
   constructor(seed) {
-    this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
+    this.seed = seed; this.gv = 2; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
     this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
@@ -30,8 +30,15 @@ class World {
     let river = false;
     if (rv < .05) { const t = sstep(0, 1, rv / .05); const nh = lerp(SEA - 3, h, t); if (nh < h) { h = nh; river = t < .6; } }
     const temp = n.fbm2(x / 520 + 999, z / 520, 2), moist = n.fbm2(x / 480 - 777, z / 480, 2);
+    let bio = 'plains', vol = 0;
+    if (this.gv !== 1) { // newer worlds: volcanic peaks, low swamps and hot jungles
+      const v = n.n2(x / 340 + 222, z / 340 - 88);
+      if (temp > .05 && v > .52 && !river) { vol = sstep(.52, .82, v); const cone = vol * vol * 26, rim = vol > .82 ? (vol - .82) * 90 : 0; h = Math.max(h, SEA + 3 + cone - rim); bio = 'volcanic'; }
+      else if (moist > .2 && temp > -.15 && c < .1) { h = lerp(h, SEA + .6 + hills * 1.6, sstep(.2, .32, moist) * .9); bio = 'swamp'; }
+      else if (temp > .16 && moist > .1 && c < .25) bio = 'jungle';
+    }
     h = Math.floor(clamp(h, 3, WH - 6));
-    let bio = 'plains';
+    if (bio !== 'plains') { if (bio === 'swamp' && h <= SEA - 3) bio = 'beach'; return { h, bio, temp, moist, river, vol }; }
     if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
     return { h, bio, temp, moist, river };
   }
@@ -104,6 +111,8 @@ class World {
         else if (y <= h) {
           const dp = h - y;
           if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
+          else if (col.bio === 'volcanic') id = dp === 0 ? (col.vol > .86 ? B.magma : hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
+          else if (col.bio === 'swamp') id = dp < 2 ? (h >= SEA ? (o.n2(wx / 5, wz / 5) > .15 ? B.mud : B.grass) : B.mud) : dp < 4 ? B.clay : dp < 6 ? B.dirt : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
           else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
@@ -143,6 +152,20 @@ class World {
       if (at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && (s === B.sand || s === B.gravel || s === B.clay || s === B.dirt)) { if (r < .14) { st(lx, y + 1, lz, B.seagrass); if (r < .04 && at(lx, y + 3, lz) === B.water) st(lx, y + 2, lz, B.seagrass); } continue; }
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
+      if (col.bio === 'jungle' && s === B.grass) {
+        if (lx >= 3 && lx <= 12 && lz >= 3 && lz <= 12 && r < .05) { this.jungleTree(st, at, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); continue; }
+        if (inner && r < .09) { this.oakTree(st, lx, y + 1, lz, r2, B.jungle_leaves); continue; }
+        if (r < .55) st(lx, y + 1, lz, r2 < .5 ? B.fern : B.tallgrass); else if (r < .57) st(lx, y + 1, lz, B.flower_red); else if (r < .575) st(lx, y + 1, lz, B.berry_bush);
+        continue;
+      }
+      if (col.bio === 'swamp' && (s === B.grass || s === B.mud)) {
+        const wet = at(lx + (lx < 15 ? 1 : -1), y, lz) === B.water || at(lx, y, lz + (lz < 15 ? 1 : -1)) === B.water;
+        if (inner && s === B.grass && r < .025) { this.oakTree(st, lx, y + 1, lz, r2, B.leaves, true); continue; }
+        if (wet && r < .35) { st(lx, y + 1, lz, B.reeds); if (r < .12) st(lx, y + 2, lz, B.reeds); }
+        else if (r < .3) st(lx, y + 1, lz, s === B.mud ? B.reeds : B.tallgrass);
+        continue;
+      }
+      if (col.bio === 'volcanic') { if (s === B.basalt && r < .012) st(lx, y + 1, lz, B.deadbush); continue; }
       if (s === B.grass || s === B.snow) {
         const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
@@ -189,10 +212,18 @@ class World {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;
   }
-  oakTree(st, x, y, z, r) {
+  oakTree(st, x, y, z, r, lf = B.leaves, vines = false) {
     const h = 4 + ((r * 3) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
-    for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, B.leaves, true); } }
+    for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, lf, true); } }
+    if (vines || lf !== B.leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
+  }
+  jungleTree(st, at, x, y, z, r) {
+    const h = 9 + ((r * 5) | 0);
+    for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
+    for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy === h + 1 ? 1 : dy === h - 2 ? 2 : 3; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (dx * dx + dz * dz > rad * rad + 1) continue; st(x + dx, y + dy, z + dz, B.jungle_leaves, true); } }
+    const by = y + h - 5, bd = hash3(x, y, z, 12) < .5 ? 1 : -1; st(x + bd, by, z, B.log_x); st(x + bd * 2, by, z, B.log_x); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) st(x + bd * 2 + dx, by + 1, z + dz, B.jungle_leaves, true);
+    for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2]]) { const n = 1 + ((hash3(x + dx, y, z + dz, 13) * 5) | 0); for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
   }
   pineTree(st, x, y, z, r) {
     const h = 6 + ((r * 4) | 0);

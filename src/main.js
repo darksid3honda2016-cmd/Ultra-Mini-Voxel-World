@@ -150,7 +150,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 2, gv: w.gv, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
     pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
@@ -186,7 +186,7 @@ function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
-  const w = game.w = new World(cfg.seed);
+  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 2;
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
   let spawn;

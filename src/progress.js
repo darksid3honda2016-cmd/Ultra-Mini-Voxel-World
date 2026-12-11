@@ -25,7 +25,7 @@ let _brk = null, _bbIn = 0;
 const _pBD = blockDrops;
 blockDrops = function (id, x, y, z) {
   const out = _pBD(id, x, y, z), k = BLOCKS[id].key, t = _brk && _brk.t;
-  if ((k === 'leaves' || k === 'pine_leaves') && t && t.type === 'shears') return [[k, 1], ['stick', 1 + (Math.random() < .5 ? 1 : 0)]];
+  if ((k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') && t && t.type === 'shears') return [[k, 1], ['stick', 1 + (Math.random() < .5 ? 1 : 0)]];
   if (k === 'wheat_3') { if (Math.random() < skLvl('farm') * .04) out.push(['wheat', 1]); if (t && t.type === 'sickle') out.push(['wheat', 1]); }
   return out;
 };
@@ -43,7 +43,7 @@ breakBlock = function (h, ok) {
   }
   if (!t) return r;
   if (t.type === 'hammer' && !b.natural && (b.tool === 'pick' || b.tool === 'axe')) wearTool();
-  else if (t.type === 'shears' && (k === 'leaves' || k === 'pine_leaves')) wearTool();
+  else if (t.type === 'shears' && (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves')) wearTool();
   else if (t.type === 'scythe' && isPlant(id)) {
     const rr = t.tier >= 3 ? 2 : 1; _bbIn = 1;
     for (let dx = -rr; dx <= rr; dx++) for (let dz = -rr; dz <= rr; dz++) for (let dy = -1; dy <= 1; dy++) {

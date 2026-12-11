@@ -372,6 +372,8 @@ body.pad #touch{display:none}
       <kbd>Discovery</kbd><span>New recipes unlock the first time you pick up one of their materials.</span>
       <kbd>Explore</kbd><span>Rare glowing crystal veins lie deep underground and need an iron pick; their shards make glow lamps. Old ruins hide a sealed cellar under a cracked floor tile.</span>
       <kbd>Depth</kbd><span>The deeper you dig, the richer it gets: coal high up, copper and tin in the middle, iron lower, glowing crystal and voidsteel in the dark deepstone at the bottom. Ores glow softly in the dark. Monster dens, old mine tunnels and sealed treasure vaults sit at set depths, and creatures down there are tougher.</span>
+      <kbd>Biomes</kbd><span>New worlds also have hot jungles with tall vine-hung trees, low swamps of mud and reeds, and volcanic peaks of basalt and ash with glowing magma rock on top. Magma burns if you stand on it.</span>
+      <kbd>Weather</kbd><span>Now and then a blizzard blows in during winter (fog, deep cold, heavy snow), a heat wave bakes the land, or dry lightning sets grass and trees alight. Fires spread through dry plants, rain puts them out, and they never spread inside a foundation base.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -4682,6 +4684,15 @@ defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, h
 defB('cactus', 'Cactus', { hard: .8, tex: ['cactus_top', 'cactus_top', 'cactus_side'] });
 defB('torch', 'Torch', Object.assign({}, plant, { shape: 'torch', light: 12 }));
 defB('campfire', 'Campfire', { solid: false, opaque: false, shape: 'campfire', hard: 1, tool: 'axe', light: 14, tex: 'log_side' });
+defB('mud', 'Mud', { hard: .7, tool: 'shovel' });
+defB('basalt', 'Basalt', { hard: 5, tool: 'pick', tier: 1 });
+defB('ash', 'Volcanic ash', { hard: .6, tool: 'shovel' });
+defB('magma', 'Magma rock', { hard: 4, tool: 'pick', tier: 1 });
+defB('jungle_leaves', 'Jungle leaves', { opaque: false, cutout: true, hard: .35, drop: null });
+defB('fern', 'Fern', Object.assign({}, plant, { drop: null }));
+defB('reeds', 'Reeds', Object.assign({}, plant, { drop: 'reeds' }));
+defB('vine', 'Vine', Object.assign({}, plant, { drop: null }));
+defB('wildfire', 'Fire', Object.assign({}, plant, { hard: 0, light: 11, drop: null }));
 defB('workbench', 'Workbench', { hard: 2, tool: 'axe', tex: ['bench_top', 'planks', 'bench_side'] });
 defB('kiln', 'Forge', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
 BLOCKS[B.kiln].faces = ['kiln_side', 'kiln_side', 'kiln_top', 'cobble', 'kiln_front', 'kiln_front'].map(tile);
@@ -4813,7 +4824,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4866,7 +4877,7 @@ function itemCat(it) {
   if (it.tool || it.armor || it.brush) return 'Tools';
   if (it.food || it.use) return 'Food';
   if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
-  if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
+  if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'jungle_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
   return 'Materials';
 }
 
@@ -4964,6 +4975,15 @@ function buildArt() {
   drawTile('berry_bush', bush(true)); drawTile('bush_empty', bush(false));
   drawTile('seagrass', cross((x, y, r) => { for (const bx of [2, 5, 7, 10, 12, 14]) { const sw = Math.round(Math.sin(y * .5 + bx) * 1.2); if (x === bx + sw && y > 1 + (bx * 5) % 6) return jit(hexRGB(bx % 3 ? '#3f8a5a' : '#5aa86a'), r, .25); } }));
   drawTile('deadbush', cross((x, y, r) => { if (crackAt(17, x, 15 - y, 4) && y > 3) return jit(hexRGB('#8a6a3a'), r, .2); }));
+  drawTile('mud', (x, y, r) => { let c = jit(hexRGB('#5a4330'), r, .14); if (r() < .08) c = hexRGB('#3f3024'); if ((x * 7 + y * 3) % 11 === 0) c = sh(c, 1.18); return c; });
+  drawTile('basalt', (x, y, r) => { let c = jit(hexRGB('#3a383d'), r, .1); if (x % 5 === 0) c = sh(c, .75); if (y % 7 === 3) c = sh(c, 1.15); return c; });
+  drawTile('ash', (x, y, r) => jit(hexRGB(r() < .1 ? '#8b8781' : '#6d6a66'), r, .1));
+  drawTile('magma', (x, y, r) => { const crack = crackAt(41, x, y, 6) || crackAt(42, x, y, 4); return crack ? jit(hexRGB(r() < .4 ? '#ffd35a' : '#ff7a1e'), r, .12) : jit(hexRGB('#2c2424'), r, .14); });
+  drawTile('jungle_leaves', leafHi('#2f8a28', 73, false), true);
+  drawTile('fern', cross((x, y, r) => { const yy = 15 - y; for (const [bx, lean] of [[4, -1], [8, 0], [12, 1]]) { const cx = bx + Math.round(yy * lean * .25); if (yy > 1 && yy < 14 && Math.abs(x - cx) <= (yy % 3 === 0 ? 2 : 0)) return jit(hexRGB(yy % 3 ? '#3f8f34' : '#5aae46'), r, .15); } }));
+  drawTile('reeds', cross((x, y, r) => { for (const bx of [3, 7, 10, 13]) if (x === bx) { if (y < 5 && bx % 2) return jit(hexRGB('#6b4a2a'), r, .15); if (y > 2) return jit(hexRGB('#7a9a46'), r, .18); } }));
+  drawTile('vine', cross((x, y, r) => { const c = 7 + Math.round(Math.sin(y * .7) * 2); if (Math.abs(x - c) < 1 || ((y % 4 === 1) && Math.abs(x - c) < 3)) return jit(hexRGB('#3c7a2a'), r, .2); }));
+  drawTile('wildfire', cross((x, y, r) => { const yy = 15 - y, w = Math.max(0, 7 - yy * .45 + Math.sin(x * 1.3 + yy) * 1.2); if (Math.abs(x - 7.5) < w) return hexRGB(yy < 4 ? '#ffe27a' : yy < 9 ? '#ff9a2a' : '#e2471a').concat(255); }));
   drawTile('cactus_side', (x, y, r) => { let c = jit(hexRGB('#3f8a3c'), r, .1); if (x % 4 === 1) c = sh(c, .78); if (x % 4 === 3 && y % 5 === 2) c = hexRGB('#e8e2b0'); return c; });
   drawTile('cactus_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 5 ? '#6ab04f' : '#3f8a3c'), r, .1));
   drawTile('torch', cross((x, y, r) => { // iron-caged torch: flame, cage with embers, wrapped handle, iron pommel
@@ -5133,7 +5153,7 @@ function itemIcon(id) {
   }
   iconCvs[id] = c; return iconCache[id] = c.toDataURL();
 }
-for (const k of ['deepstone', 'voidsteel_ore', 'glow_ore', 'tin_ore', 'stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
+for (const k of ['mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'voidsteel_ore', 'glow_ore', 'tin_ore', 'stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
 // ===== Octree storage for carved blocks =====
 // A carved block is an octree over its 1 m cube. A leaf is a block id (0 = air); a branch is an array of 8 children,
 // child index = x | y << 1 | z << 2. Only carved parts are split, so a block with one 1 mm notch costs about 80 nodes,
@@ -5217,7 +5237,7 @@ const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
 class World {
   constructor(seed) {
-    this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
+    this.seed = seed; this.gv = 2; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
     this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
@@ -5231,8 +5251,15 @@ class World {
     let river = false;
     if (rv < .05) { const t = sstep(0, 1, rv / .05); const nh = lerp(SEA - 3, h, t); if (nh < h) { h = nh; river = t < .6; } }
     const temp = n.fbm2(x / 520 + 999, z / 520, 2), moist = n.fbm2(x / 480 - 777, z / 480, 2);
+    let bio = 'plains', vol = 0;
+    if (this.gv !== 1) { // newer worlds: volcanic peaks, low swamps and hot jungles
+      const v = n.n2(x / 340 + 222, z / 340 - 88);
+      if (temp > .05 && v > .52 && !river) { vol = sstep(.52, .82, v); const cone = vol * vol * 26, rim = vol > .82 ? (vol - .82) * 90 : 0; h = Math.max(h, SEA + 3 + cone - rim); bio = 'volcanic'; }
+      else if (moist > .2 && temp > -.15 && c < .1) { h = lerp(h, SEA + .6 + hills * 1.6, sstep(.2, .32, moist) * .9); bio = 'swamp'; }
+      else if (temp > .16 && moist > .1 && c < .25) bio = 'jungle';
+    }
     h = Math.floor(clamp(h, 3, WH - 6));
-    let bio = 'plains';
+    if (bio !== 'plains') { if (bio === 'swamp' && h <= SEA - 3) bio = 'beach'; return { h, bio, temp, moist, river, vol }; }
     if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
     return { h, bio, temp, moist, river };
   }
@@ -5305,6 +5332,8 @@ class World {
         else if (y <= h) {
           const dp = h - y;
           if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
+          else if (col.bio === 'volcanic') id = dp === 0 ? (col.vol > .86 ? B.magma : hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
+          else if (col.bio === 'swamp') id = dp < 2 ? (h >= SEA ? (o.n2(wx / 5, wz / 5) > .15 ? B.mud : B.grass) : B.mud) : dp < 4 ? B.clay : dp < 6 ? B.dirt : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
           else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
@@ -5344,6 +5373,20 @@ class World {
       if (at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && (s === B.sand || s === B.gravel || s === B.clay || s === B.dirt)) { if (r < .14) { st(lx, y + 1, lz, B.seagrass); if (r < .04 && at(lx, y + 3, lz) === B.water) st(lx, y + 2, lz, B.seagrass); } continue; }
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
+      if (col.bio === 'jungle' && s === B.grass) {
+        if (lx >= 3 && lx <= 12 && lz >= 3 && lz <= 12 && r < .05) { this.jungleTree(st, at, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); continue; }
+        if (inner && r < .09) { this.oakTree(st, lx, y + 1, lz, r2, B.jungle_leaves); continue; }
+        if (r < .55) st(lx, y + 1, lz, r2 < .5 ? B.fern : B.tallgrass); else if (r < .57) st(lx, y + 1, lz, B.flower_red); else if (r < .575) st(lx, y + 1, lz, B.berry_bush);
+        continue;
+      }
+      if (col.bio === 'swamp' && (s === B.grass || s === B.mud)) {
+        const wet = at(lx + (lx < 15 ? 1 : -1), y, lz) === B.water || at(lx, y, lz + (lz < 15 ? 1 : -1)) === B.water;
+        if (inner && s === B.grass && r < .025) { this.oakTree(st, lx, y + 1, lz, r2, B.leaves, true); continue; }
+        if (wet && r < .35) { st(lx, y + 1, lz, B.reeds); if (r < .12) st(lx, y + 2, lz, B.reeds); }
+        else if (r < .3) st(lx, y + 1, lz, s === B.mud ? B.reeds : B.tallgrass);
+        continue;
+      }
+      if (col.bio === 'volcanic') { if (s === B.basalt && r < .012) st(lx, y + 1, lz, B.deadbush); continue; }
       if (s === B.grass || s === B.snow) {
         const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
@@ -5390,10 +5433,18 @@ class World {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;
   }
-  oakTree(st, x, y, z, r) {
+  oakTree(st, x, y, z, r, lf = B.leaves, vines = false) {
     const h = 4 + ((r * 3) | 0);
     for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
-    for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, B.leaves, true); } }
+    for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, lf, true); } }
+    if (vines || lf !== B.leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
+  }
+  jungleTree(st, at, x, y, z, r) {
+    const h = 9 + ((r * 5) | 0);
+    for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
+    for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy === h + 1 ? 1 : dy === h - 2 ? 2 : 3; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (dx * dx + dz * dz > rad * rad + 1) continue; st(x + dx, y + dy, z + dz, B.jungle_leaves, true); } }
+    const by = y + h - 5, bd = hash3(x, y, z, 12) < .5 ? 1 : -1; st(x + bd, by, z, B.log_x); st(x + bd * 2, by, z, B.log_x); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) st(x + bd * 2 + dx, by + 1, z + dz, B.jungle_leaves, true);
+    for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2]]) { const n = 1 + ((hash3(x + dx, y, z + dz, 13) * 5) | 0); for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
   }
   pineTree(st, x, y, z, r) {
     const h = 6 + ((r * 4) | 0);
@@ -5599,7 +5650,7 @@ const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = E
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
 const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
 // ores glow in the dark: each ore's tile, the colour of its flecks, and the colour it glows
-const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#d0773a', '#ff8a3a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#7ff7e6', '#4ffff0'], ['voidsteel_ore', '#8a5cf0', '#b46cff']];
+const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#d0773a', '#ff8a3a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#7ff7e6', '#4ffff0'], ['voidsteel_ore', '#8a5cf0', '#b46cff'], ['magma', '#ffa53a', '#ff6a1a']];
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
@@ -5631,7 +5682,7 @@ vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
-uniform float uOreT[6];uniform vec3 uOreR[6];uniform vec3 uOreC[6];
+uniform float uOreT[7];uniform vec3 uOreR[7];uniform vec3 uOreC[7];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
@@ -5661,7 +5712,7 @@ vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);flo
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
 col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
-if(uWater<.5){float ot=floor(vT+.5);for(int i=0;i<6;i++){if(abs(ot-uOreT[i])<.5){float m=smoothstep(.34,.18,distance(c.rgb,uOreR[i]));if(m>0.0){float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);vec2 tx=floor(fract(vUv)*16.0);float pul=.62+.38*sin(uTime*2.3+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.7,0.0,1.0);float sp=step(.982,fract(sin(dot(tx+floor(uTime*3.0+h*9.0),vec2(12.9898,78.233)))*43758.5453));col+=(uOreC[i]*(.1+dk*.8)*pul+vec3(sp*dk*1.3))*m;}}}}
+if(uWater<.5){float ot=floor(vT+.5);for(int i=0;i<7;i++){if(abs(ot-uOreT[i])<.5){float m=smoothstep(.34,.18,distance(c.rgb,uOreR[i]));if(m>0.0){float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);vec2 tx=floor(fract(vUv)*16.0);float pul=.62+.38*sin(uTime*2.3+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.7,0.0,1.0);float sp=step(.982,fract(sin(dot(tx+floor(uTime*3.0+h*9.0),vec2(12.9898,78.233)))*43758.5453));col+=(uOreC[i]*(.1+dk*.8)*pul+vec3(sp*dk*1.3))*m;}}}}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
 gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
@@ -5975,9 +6026,9 @@ function genWorkerSource() {
     'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid }))) + ';',
     'const isLiquid = id => BLOCKS[id].liquid;',
     'class World { constructor(seed) { this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202); }',
-    meth('column'), meth('genCore'), meth('oakTree'), meth('pineTree'), '}',
+    meth('column'), meth('genCore'), meth('oakTree'), meth('pineTree'), meth('jungleTree'), '}',
     'const worlds = new Map();',
-    'onmessage = e => { const m = e.data; let w = worlds.get(m.seed); if (!w) { if (worlds.size > 3) worlds.clear(); worlds.set(m.seed, w = new World(m.seed)); }',
+    'onmessage = e => { const m = e.data; const wk = m.seed + \'/\' + m.gv; let w = worlds.get(wk); if (!w) { if (worlds.size > 3) worlds.clear(); worlds.set(wk, w = new World(m.seed)); w.gv = m.gv; }',
     '  const r = w.genCore(m.cx, m.cz); postMessage({ gid: m.gid, cx: m.cx, cz: m.cz, d: r.d, chests: r.chests }, [r.d.buffer]); };'].join('\n');
 }
 function genInit() {
@@ -5992,7 +6043,7 @@ function genInit() {
 function genRequest(w, cx, cz) {
   if (!GW.ok) return false; if (!w.gid) w.gid = ++GW.gid;
   const k = w.gid + ':' + cx + ',' + cz; if (GW.busy.has(k)) return true; if (GW.busy.size >= GW.max) return true;
-  GW.busy.add(k); GW.worker.postMessage({ gid: w.gid, seed: w.seed, cx, cz }); return true;
+  GW.busy.add(k); GW.worker.postMessage({ gid: w.gid, seed: w.seed, gv: w.gv, cx, cz }); return true;
 }
 // add finished chunks to the world (cheap: edits, heights, lights)
 function genCollect(w, pcx, pcz, R) {
@@ -6334,7 +6385,7 @@ function blockDrops(id, x, y, z) {
   const k = BLOCKS[id].key, out = [];
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
-  else if (k === 'leaves' || k === 'pine_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
+  else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
   else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
   else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
   else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
@@ -8779,7 +8830,7 @@ let _brk = null, _bbIn = 0;
 const _pBD = blockDrops;
 blockDrops = function (id, x, y, z) {
   const out = _pBD(id, x, y, z), k = BLOCKS[id].key, t = _brk && _brk.t;
-  if ((k === 'leaves' || k === 'pine_leaves') && t && t.type === 'shears') return [[k, 1], ['stick', 1 + (Math.random() < .5 ? 1 : 0)]];
+  if ((k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') && t && t.type === 'shears') return [[k, 1], ['stick', 1 + (Math.random() < .5 ? 1 : 0)]];
   if (k === 'wheat_3') { if (Math.random() < skLvl('farm') * .04) out.push(['wheat', 1]); if (t && t.type === 'sickle') out.push(['wheat', 1]); }
   return out;
 };
@@ -8797,7 +8848,7 @@ breakBlock = function (h, ok) {
   }
   if (!t) return r;
   if (t.type === 'hammer' && !b.natural && (b.tool === 'pick' || b.tool === 'axe')) wearTool();
-  else if (t.type === 'shears' && (k === 'leaves' || k === 'pine_leaves')) wearTool();
+  else if (t.type === 'shears' && (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves')) wearTool();
   else if (t.type === 'scythe' && isPlant(id)) {
     const rr = t.tier >= 3 ? 2 : 1; _bbIn = 1;
     for (let dx = -rr; dx <= rr; dx++) for (let dz = -rr; dz <= rr; dz++) for (let dy = -1; dy <= 1; dy++) {
@@ -9130,6 +9181,82 @@ function dpTick() {
   }
 }
 const _dpJT = jrTick; jrTick = function (dt) { _dpJT(dt); if ((DEEP.t = (DEEP.t || 0) - dt) <= 0) { DEEP.t = 1; try { dpTick(); } catch (e) { } } };
+// ===== Weather events: dry lightning that starts fires, blizzards and heat waves; hazards in the new biomes =====
+const WEV = { kind: null, t: 0, next: 300, strikeT: 8, tick: 0, hurtT: 0, magmaTold: false, heatTold: false };
+const FIRES = new Map();
+const FIRE_CAP = 36;
+const BURNS = new Set(['grass', 'leaves', 'pine_leaves', 'jungle_leaves', 'tallgrass', 'fern', 'vine', 'reeds', 'deadbush', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'log', 'log_x', 'log_z', 'pine_log', 'thatch'].filter(k => B[k] !== undefined).map(k => B[k]));
+const PLANTS_BURN = new Set(['tallgrass', 'fern', 'vine', 'reeds', 'deadbush', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush'].filter(k => B[k] !== undefined).map(k => B[k]));
+const EAT = new Set(['leaves', 'pine_leaves', 'jungle_leaves'].map(k => B[k]));
+BIO_T.swamp = 16; BIO_T.jungle = 25; BIO_T.volcanic = 27; BIO_SWING.volcanic = 7; BIO_SWING.jungle = 4;
+WINDY.volcanic = 1.2;
+
+function wevOn() { return game.state === 'play' && !game.map && game.mode !== 'creative'; }
+function fireStart(x, y, z, t) {
+  const w = game.w; if (FIRES.size >= FIRE_CAP || nearBase(x, z)) return false;
+  const id = w.get(x, y, z); if (id !== B.air && !PLANTS_BURN.has(id)) return false;
+  if (!BURNS.has(w.get(x, y - 1, z))) return false;
+  w.set(x, y, z, B.wildfire); FIRES.set(pk(x, y, z), { x, y, z, t: t || 10 + Math.random() * 14 }); return true;
+}
+function fireAt(x, gy, z) { // a bolt landing on dry ground: catch the spot it hit, or the nearest thing that burns
+  const w = game.w; if (!w.loaded(x, z)) return;
+  for (let k = 0; k < 6; k++) { const dx = k ? Math.round((Math.random() - .5) * 4) : 0, dz = k ? Math.round((Math.random() - .5) * 4) : 0, y = w.topAt(x + dx, z + dz) + 1;
+    if (fireStart(x + dx, y, z + dz)) { if (Math.hypot(x - P.pos.x, z - P.pos.z) < 90) toast('Lightning started a fire nearby'); return; } }
+}
+const _bolt = buildBolt;
+buildBolt = function (x, gy, z, top) { WEV.hit = [Math.floor(x), gy, Math.floor(z)]; return _bolt(x, gy, z, top); };
+const _strike = strike;
+strike = function (w, cp) { WEV.hit = null; const r = _strike(w, cp); if (WEV.hit && wevOn()) { const dry = WEV.kind === 'dry'; if (Math.random() < (dry ? .85 : .3)) fireAt(WEV.hit[0], WEV.hit[1], WEV.hit[2]); } return r; };
+
+function fireTick(rain) {
+  const w = game.w;
+  for (const l of w.lights.values()) { const x = Math.floor(l.x), y = Math.floor(l.y), z = Math.floor(l.z), k = pk(x, y, z); if (!FIRES.has(k) && w.get(x, y, z) === B.wildfire) FIRES.set(k, { x, y, z, t: 3 }); }
+  for (const [k, f] of [...FIRES]) {
+    if (w.get(f.x, f.y, f.z) !== B.wildfire) { FIRES.delete(k); continue; }
+    f.t -= rain > .5 ? 3 : 1;
+    if (Math.random() < (rain > .5 ? .03 : WEV.kind === 'heat' ? .2 : .12)) { const dx = ((Math.random() * 3) | 0) - 1, dz = ((Math.random() * 3) | 0) - 1, dy = ((Math.random() * 3) | 0) - 1; fireStart(f.x + dx, f.y + dy, f.z + dz); }
+    if (f.t <= 0) { FIRES.delete(k); w.set(f.x, f.y, f.z, B.air); const u = w.get(f.x, f.y - 1, f.z); if (u === B.grass) w.set(f.x, f.y - 1, f.z, B.dirt); else if (EAT.has(u) && Math.random() < .6) w.set(f.x, f.y - 1, f.z, B.air); }
+  }
+}
+
+function pickEvent() {
+  const w = game.w, c = w.column(Math.floor(P.pos.x), Math.floor(P.pos.z)), air = airTemp(P.pos.x, P.pos.y, P.pos.z);
+  if (SZN.cold > .45) return 'blizzard';
+  if (air < 5) return null;
+  if (SZN.idx === 1 || ['desert', 'volcanic', 'jungle', 'beach'].includes(c.bio) || air > 22) return Math.random() < .6 ? 'heat' : 'dry';
+  return Math.random() < .5 ? 'dry' : null;
+}
+const WEV_MSG = { blizzard: ['A blizzard is blowing in. Find shelter, a fire or warm clothes.', 'The blizzard has passed'], heat: ['Heat wave. Keep to shade and water, and watch for fires.', 'The heat wave has broken'], dry: ['Dry lightning tonight: storms can start fires.', 'The dry storm has moved on'] };
+function startEvent(kind) {
+  WEV.kind = kind; WEV.t = 120 + Math.random() * 150; toast(WEV_MSG[kind][0]); comicScreen({ blizzard: 'BRRR!', heat: 'SCORCHER!', dry: 'CRACK!' }[kind], 'buff');
+  if (kind === 'blizzard') { game.rainOn = true; game.rainT = WEV.t; } else { game.rainOn = false; game.rainT = WEV.t + 60; }
+  WEV.strikeT = 6;
+}
+function endEvent() { if (WEV.kind) toast(WEV_MSG[WEV.kind][1]); WEV.kind = null; WEV.next = 420 + Math.random() * 600; }
+
+function wevTick(dt) {
+  if (!wevOn()) return;
+  if (WEV.kind) {
+    WEV.t -= dt; if (WEV.t <= 0) endEvent();
+    else if (WEV.kind === 'blizzard') { game.rainOn = true; if (game.rainT < 5) game.rainT = 5; }
+    else { game.rainOn = false; if (game.rainT < 30) game.rainT = 30;
+      if (WEV.kind === 'dry') { WEV.strikeT -= dt; if (WEV.strikeT <= 0) { WEV.strikeT = 6 + Math.random() * 14; strike(game.w, camera.position); } } }
+  } else { WEV.next -= dt; if (WEV.next <= 0) { const k = pickEvent(); if (k) startEvent(k); else WEV.next = 300 + Math.random() * 400; } }
+  WEV.tick -= dt; if (WEV.tick > 0) return; WEV.tick = 1;
+  fireTick(game.rain);
+  // standing in fire or on magma burns
+  const w = game.w, fx = Math.floor(P.pos.x), fy = Math.floor(P.pos.y), fz = Math.floor(P.pos.z), under = w.get(fx, fy - 1, fz);
+  if (w.get(fx, fy, fz) === B.wildfire || w.get(fx, fy + 1, fz) === B.wildfire) damage(2, 'heat');
+  else if (under === B.magma && P.onGround !== false) { damage(1, 'heat'); if (!WEV.magmaTold) { WEV.magmaTold = true; toast('Magma rock burns. Sneak past or lay a block over it'); } }
+}
+const _awT = airTemp;
+airTemp = function (x, y, z) { let t = _awT(x, y, z); if (WEV.kind === 'heat') t += 11; else if (WEV.kind === 'blizzard') t -= 12; return t; };
+const _wxUp = updateWeather;
+updateWeather = function (dt, w, cp, under) { const r = _wxUp(dt, w, cp, under); if (WEV.kind === 'blizzard') WX.wind = Math.min(1.6, WX.wind + dt * .4); if (game.state === 'play') wevTick(dt); return r; };
+const _skyUp = updateSky;
+updateSky = function (t, rainAmt, under, inWater, R) { const s = _skyUp(t, rainAmt, under, inWater, R); if (WEV.kind === 'blizzard' && !under) { UNI.uFogNear.value *= .25; UNI.uFogFar.value *= .45; } else if (WEV.kind === 'heat' && !under) UNI.uFog.value.lerp(tmpC.set(1, .82, .6), .25); return s; };
+const _evStart = startWorld;
+startWorld = function (cfg, save) { WEV.kind = null; WEV.next = 300 + Math.random() * 400; FIRES.clear(); WEV.magmaTold = false; return _evStart(cfg, save); };
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
@@ -9282,7 +9409,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 2, gv: w.gv, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
     pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
@@ -9318,7 +9445,7 @@ function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
-  const w = game.w = new World(cfg.seed);
+  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 2;
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
   let spawn;
