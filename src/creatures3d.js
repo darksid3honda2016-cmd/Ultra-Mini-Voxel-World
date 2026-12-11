@@ -13,7 +13,8 @@ const C3D = {
     warden: { fit: 2.7, yaw: Math.PI, atk: [1.4, 2.8], hop: .5 },
     frog: { fit: 1.1, yaw: Math.PI, byLength: 1.7 }, // big enough to ride
     fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
-    hollowhorn: { fit: 3.3, yaw: Math.PI, glow: 0xffa040, boss: true },
+    hollowhorn: { fit: 2.8, yaw: Math.PI, glow: 0xb45cff, boss: true }, // four-legged horned boss, rigid block-part rig
+    raider: { fit: 2.2, yaw: Math.PI, glow: 0xff6a1a }, // the Rock Golem, rigid block-part rig
     stone_wolf: { fit: 2.0, yaw: Math.PI, glow: 0xffa040 },
   },
   src: {}, // type -> { scene, clips:{idle,walk,run,attack,death}, scale, offY }
@@ -153,7 +154,7 @@ const _dq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THRE
 function c3dTurn(b, axis, ang) { // turn a bone by ang around a world axis, after the clip has posed it
   if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _ax.copy(axis).applyQuaternion(_pq.invert()); _dq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_dq);
 }
-const C3D_BIRDS = {}, C3D_UPRIGHT = { husk: 1, warden: 1, hollowhorn: 1 };
+const C3D_BIRDS = {}, C3D_UPRIGHT = { husk: 1, warden: 1, raider: 1 };
 function c3dDetail(e, dt, sp, d) {
   const a = e.anim, B = a.bones; if (!B.head) return;
   const pl = typeof P !== 'undefined' ? P : null, dx = pl ? pl.pos.x - e.pos.x : 99, dz = pl ? pl.pos.z - e.pos.z : 99, dist = Math.hypot(dx, dz);

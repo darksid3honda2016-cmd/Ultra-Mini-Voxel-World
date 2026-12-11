@@ -134,7 +134,7 @@ function dgTick(dt) {
     if (!boss && Math.hypot(dx, dz) < (site.king ? 11 : 9) && Math.abs(P.pos.y - site.hall[1]) < 5 && (R().hostiles !== false || game.mode === 'creative')) { // bosses also rise in Creative, to test them (no damage there)
       const e = spawnMob(site.king ? 'hollowhorn' : 'warden', site.hall[0] + (site.king ? 5.5 : 3.5), site.hall[1], site.hall[2] + .5); e.dg = site.id; e.aggro = 60;
       if (site.king) e.yaw = Math.PI / 2;
-      toast(site.king ? 'The Hollowhorn tears itself free of the throne roots' : 'The shrine warden wakes'); sfx('boom'); sfx('mob', 60);
+      toast(site.king ? 'The Hollowhorn rises from its throne, crystals blazing' : 'The shrine warden wakes'); sfx('boom'); sfx('mob', 60);
     }
     if (boss && Math.hypot(boss.pos.x - site.hall[0], boss.pos.z - site.hall[2]) > (site.king ? 8 : 7)) { boss.vel.x += (site.hall[0] - boss.pos.x) * .02; boss.vel.z += (site.hall[2] - boss.pos.z) * .02; } // it stays in its hall
   }

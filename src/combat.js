@@ -143,7 +143,7 @@ function cbProj(dt) {
     const p = PROJ[i]; p.life -= dt; p.age += dt; p.vel.y -= (p.kind === 'spear' ? 14 : 15) * dt; p.vel.multiplyScalar(1 - .1 * dt);
     const step = p.vel.length() * dt, dir = _cbD.copy(p.vel).normalize(); let hit = null, ht = step;
     for (const e of mobs) {
-      if (e === p.owner || e === RIDE.e || e.hp <= 0 || (p.owner === 'P' && e.tame) || (p.owner !== 'P' && MOBDEF[e.type].human)) continue;
+      if (e === p.owner || e === RIDE.e || e.hp <= 0 || (p.owner === 'P' && e.tame) || (p.owner !== 'P' && (MOBDEF[e.type].human || MOBDEF[e.type].camp))) continue;
       const r = rayBox(p.pos, dir, [e.pos.x - e.hw - .05, e.pos.y, e.pos.z - e.hw - .05, e.pos.x + e.hw + .05, e.pos.y + e.h, e.pos.z + e.hw + .05]); if (r && r.t >= 0 && r.t < ht) { ht = r.t; hit = e; }
     }
     if (p.owner !== 'P' && !P.dead && !P.spectator) { const r = rayBox(p.pos, dir, [P.pos.x - .35, P.pos.y, P.pos.z - .35, P.pos.x + .35, P.pos.y + 1.8, P.pos.z + .35]); if (r && r.t >= 0 && r.t < ht) { ht = r.t; hit = 'P'; } }
@@ -236,7 +236,7 @@ useAction = function () {
 };
 // ----- people: wandering traders and raiders, built from blocks like the old creatures
 MOBDEF.trader = { name: 'Wandering trader', hp: 20, hw: .3, h: 1.85, speed: 1.4, run: 4.6, kind: 'npc', npc: true, human: true, drops: [], col: [0x2f5a7a, 0x4a3a2a, 0xe0b890], snd: 240 };
-MOBDEF.raider = { name: 'Raider', hp: 16, hw: .3, h: 1.85, speed: 2.4, run: 4.4, kind: 'hostile', human: true, dmg: 3, drops: [['flint', 0, 2], ['raw_meat', 0, 2], ['arrow', 0, 3], ['copper_ingot', 0, 1]], col: [0x6a2a22, 0x3a3028, 0xd8a878], snd: 150 };
+MOBDEF.raider = { name: 'Rock golem', hp: 40, hw: .65, h: 2.2, speed: 1.7, run: 3.3, kind: 'hostile', camp: true, dmg: 4, drops: [['flint', 1, 3], ['copper_ingot', 0, 2]], col: [0x4a4844, 0x3a5a2a, 0xff6a1a], snd: 70 }; // the camps' stone guardians, with a molten core
 MOBDEF.archer = { name: 'Raider archer', hp: 12, hw: .3, h: 1.85, speed: 2.4, run: 4.2, kind: 'hostile', human: true, dmg: 2, drops: [['arrow', 1, 4], ['fiber', 0, 2]], col: [0x4a4a22, 0x2a3a22, 0xd8a878], snd: 170 };
 function cbHuman(type) {
   const d = MOBDEF[type], g = new THREE.Group(), parts = { legs: [] }, mats = [];
@@ -251,6 +251,15 @@ function cbHuman(type) {
   const aL = limb(.16, .64, .33, 1.42, coat), aR = limb(.16, .64, -.33, 1.42, coat), lR = limb(.2, .8, -.12, .8, legs), lL = limb(.2, .8, .12, .8, legs);
   if (type === 'raider') box(.1, .44, .1, 0, -.72, -.12, 0x6a4a2a, aR);
   parts.legs.push(aL, aR, lR, lL); return { g, parts, mats };
+}
+// the rock golem's molten core: the cracks in its stone glow and dim like breathing, brighter when it fights or is hurt,
+// and sparks rise off it now and then
+function cbMagma(e, dt) {
+  const F = e.mg || (e.mg = { t: Math.random() * 9, ei: new Map() }); F.t += dt;
+  const hot = e.state === 'chase' || e.hurtT > 0 ? 1.5 : 1, k = (.75 + .3 * Math.sin(F.t * 2.1) + .1 * Math.sin(F.t * 5.3)) * hot * (e.hp > 0 ? 1 : Math.max(0, 1 - (e.dieT || 0)));
+  for (const m of e.mats) if (m.emissiveMap) { if (!F.ei.has(m)) F.ei.set(m, m.emissiveIntensity); m.emissiveIntensity = F.ei.get(m) * k; }
+  if (e.hp > 0 && typeof gkFlame === 'function' && Math.random() < dt * 4 * hot && Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z) < 28)
+    gkFlame(e.pos.x + (Math.random() - .5) * .9, e.pos.y + e.h * (.35 + Math.random() * .45), e.pos.z + (Math.random() - .5) * .9, (Math.random() - .5) * .3, .5 + Math.random() * .7, (Math.random() - .5) * .3, .04 + Math.random() * .04, .6 + Math.random() * .5, 1);
 }
 const _cbModel = mobModel;
 mobModel = function (type) { return MOBDEF[type] && MOBDEF[type].human ? cbHuman(type) : _cbModel(type); };
@@ -437,6 +446,7 @@ updateMobs = function (dt) {
   const mine = mobs.filter(e => e.type === 'archer' || (e.raid && e.pos.distanceTo(P.pos) > 18));
   for (const e of mine) mobs.splice(mobs.indexOf(e), 1);
   _cbUpdateMobs(dt); mobs.push(...mine.filter(e => !mobs.includes(e) && e.hp > 0 && e.mesh.parent));
+  for (const e of mobs) if (e.type === 'raider' && e.anim) cbMagma(e, dt);
   for (const e of mine) {
     if (!mobs.includes(e)) continue;
     if (e.type === 'archer') { cbArcher(e, dt); continue; }
