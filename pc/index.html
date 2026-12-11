@@ -8815,28 +8815,47 @@ const GK = { fx: null, n: 420, i: 0, life: null, vel: null, col0: null, size: nu
 const _gkV = new THREE.Vector3(), _gkM = new THREE.Matrix4(), _gkQ = new THREE.Quaternion(), _gkS = new THREE.Vector3(), _gkC = new THREE.Color(), _gkP = new THREE.Vector3();
 const GK_HOT = new THREE.Color(.75, 1, .55), GK_COOL = new THREE.Color(.02, .32, .08);
 const GK_PAL = [[GK_COOL, GK_HOT], [new THREE.Color(.3, .06, 0), new THREE.Color(1, .82, .4)], [new THREE.Color(.12, .2, .03), new THREE.Color(.85, 1, .45)]]; // green fire, amber ember, moss spore
-// ----- green flame: one pool of small glowing cubes shared by the aura, the braziers, the orbs and the rings
-function gkFx() {
-  if (GK.fx) return GK.fx;
-  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }), GK.n);
-  m.frustumCulled = false; m.renderOrder = 5; GK.life = new Float32Array(GK.n); GK.max = new Float32Array(GK.n); GK.pos = new Float32Array(GK.n * 3); GK.vel = new Float32Array(GK.n * 3); GK.size = new Float32Array(GK.n); GK.pal = new Uint8Array(GK.n);
-  _gkM.makeScale(0, 0, 0); for (let i = 0; i < GK.n; i++) { m.setMatrixAt(i, _gkM); m.setColorAt(i, GK_HOT); }
-  scene.add(m); return GK.fx = m;
+// ----- glowing particles: soft round sparks drawn as camera-facing points (embers, green flame, spores), and a second
+// pool of soft dust and spore clouds drawn with normal blending; both share one small shader
+function gkPts(n, add) {
+  const g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), A = new Float32Array(n), S = new Float32Array(n), Q = new Float32Array(n);
+  for (let i = 0; i < n; i++) Q[i] = Math.random() * 40;
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 3)); g.setAttribute('aA', new THREE.BufferAttribute(A, 1)); g.setAttribute('aS', new THREE.BufferAttribute(S, 1)); g.setAttribute('aQ', new THREE.BufferAttribute(Q, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uS: { value: 500 } }, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: 'attribute vec3 aCol;attribute float aA,aS,aQ;uniform float uS;varying vec3 vC;varying float vA,vQ;void main(){vC=aCol;vA=aA;vQ=aQ;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aA>0.?min(256.,aS*uS/max(.2,-mv.z)):0.;gl_Position=projectionMatrix*mv;}',
+    fragmentShader: add
+      ? 'varying vec3 vC;varying float vA,vQ;void main(){vec2 c=gl_PointCoord-.5;float r=length(c)*2.;if(r>1.)discard;float a=pow(1.-r,1.7),k=exp(-r*r*12.);gl_FragColor=vec4((vC*a+vec3(1.,.94,.78)*k*.75*min(1.,vA*1.4))*vA,1.);}'
+      : 'varying vec3 vC;varying float vA,vQ;void main(){vec2 c=gl_PointCoord-.5;float r=length(c)*2.;if(r>1.)discard;float n=.7+.3*sin(c.x*17.+vQ)*sin(c.y*13.-vQ*1.3);gl_FragColor=vec4(vC*(.8+.4*(.5-c.y)),(1.-smoothstep(.1,1.,r))*n*vA);}'
+  });
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = add ? 6 : 5; scene.add(pts);
+  return { pts, g, mat, n, i: 0, add, P, C, A, S, live: 0, life: new Float32Array(n), max: new Float32Array(n), vel: new Float32Array(n * 3), size: new Float32Array(n), grow: new Float32Array(n), pal: new Uint8Array(n), drag: new Float32Array(n), grav: new Float32Array(n) };
 }
-function gkFlame(x, y, z, vx, vy, vz, size, life, pal = 0) {
-  gkFx(); const i = GK.i = (GK.i + 1) % GK.n;
-  GK.pos[i * 3] = x; GK.pos[i * 3 + 1] = y; GK.pos[i * 3 + 2] = z; GK.vel[i * 3] = vx; GK.vel[i * 3 + 1] = vy; GK.vel[i * 3 + 2] = vz; GK.size[i] = size; GK.life[i] = GK.max[i] = life; GK.pal[i] = pal;
+function gkFx() { return GK.fx || (GK.fx = gkPts(typeof MOBILE !== 'undefined' && MOBILE ? 520 : 760, true)); }
+function gkDustFx() { return GK.dust || (GK.dust = gkPts(typeof MOBILE !== 'undefined' && MOBILE ? 220 : 340, false)); }
+function gkPut(o, x, y, z, vx, vy, vz, size, life, drag, grav) {
+  const i = o.i = (o.i + 1) % o.n, i3 = i * 3;
+  o.P[i3] = x; o.P[i3 + 1] = y; o.P[i3 + 2] = z; o.vel[i3] = vx; o.vel[i3 + 1] = vy; o.vel[i3 + 2] = vz;
+  o.size[i] = size; o.life[i] = o.max[i] = life; o.drag[i] = drag; o.grav[i] = grav; o.A[i] = .001; o.live++; return i;
 }
-function gkFxTick(dt) {
-  const m = GK.fx; if (!m) return; let any = false;
-  for (let i = 0; i < GK.n; i++) {
-    if (GK.life[i] <= 0) continue; any = true; GK.life[i] -= dt; const k = Math.max(0, GK.life[i] / GK.max[i]);
-    GK.vel[i * 3 + 1] += dt * .8; for (let a = 0; a < 3; a++) GK.pos[i * 3 + a] += GK.vel[i * 3 + a] * dt;
-    const s = GK.life[i] > 0 ? GK.size[i] * (.35 + .65 * k) : 0; _gkS.set(s, s, s); _gkP.set(GK.pos[i * 3], GK.pos[i * 3 + 1], GK.pos[i * 3 + 2]);
-    _gkQ.setFromAxisAngle(_gkV.set(0, 1, 0), i + k * 2); m.setMatrixAt(i, _gkM.compose(_gkP, _gkQ, _gkS)); m.setColorAt(i, _gkC.copy(GK_PAL[GK.pal[i]][0]).lerp(GK_PAL[GK.pal[i]][1], k * k));
+// a glowing spark; pal 0 green flame, 1 amber ember, 2 moss spore
+function gkFlame(x, y, z, vx, vy, vz, size, life, pal = 0) { const o = gkFx(), i = gkPut(o, x, y, z, vx, vy, vz, size * 2.4, life, .4, .8); o.pal[i] = pal; }
+// a soft puff of dust or spores that swells and fades
+function gkDust(x, y, z, vx, vy, vz, size, life, r, g, b, grow = 1.5, grav = -.4, drag = 2.2) { const o = gkDustFx(), i = gkPut(o, x, y, z, vx, vy, vz, size, life, drag, grav); o.grow[i] = grow; o.C[i * 3] = r; o.C[i * 3 + 1] = g; o.C[i * 3 + 2] = b; }
+function gkPtsTick(o, dt) {
+  if (!o || !o.live) return; let live = 0; const L = o.add ? 1 : HH.L;
+  for (let i = 0; i < o.n; i++) {
+    if (o.life[i] <= 0) continue; o.life[i] -= dt; if (o.life[i] <= 0) { o.A[i] = 0; continue; } live++;
+    const k = o.life[i] / o.max[i], u = 1 - k, i3 = i * 3, dr = Math.max(0, 1 - o.drag[i] * dt);
+    o.vel[i3] *= dr; o.vel[i3 + 2] *= dr; o.vel[i3 + 1] = o.vel[i3 + 1] * dr + o.grav[i] * dt;
+    o.P[i3] += o.vel[i3] * dt; o.P[i3 + 1] += o.vel[i3 + 1] * dt; o.P[i3 + 2] += o.vel[i3 + 2] * dt;
+    if (o.add) { const p = GK_PAL[o.pal[i]]; _gkC.copy(p[0]).lerp(p[1], k * k); o.C[i3] = _gkC.r; o.C[i3 + 1] = _gkC.g; o.C[i3 + 2] = _gkC.b; o.A[i] = Math.min(1, k * 1.6); o.S[i] = o.size[i] * (.4 + .6 * k); }
+    else { o.A[i] = .7 * Math.min(1, u * 7) * k * (.35 + .65 * L); o.S[i] = o.size[i] * (1 + o.grow[i] * u); }
   }
-  if (any || m.visible) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  o.live = live; const a = o.g.attributes; a.position.needsUpdate = a.aCol.needsUpdate = a.aA.needsUpdate = a.aS.needsUpdate = true;
+  if (typeof renderer !== 'undefined' && renderer && renderer.domElement && camera && camera.fov) o.mat.uniforms.uS.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
 }
+function gkFxTick(dt) { gkPtsTick(GK.fx, dt); gkPtsTick(GK.dust, dt); hhDebrisTick(dt); hhDecals(dt); hhShocks(dt); }
 // ----- the rune circle on the throne hall floor, drawn once and turned slowly
 function gkRuneTex() {
   if (GK.tex) return GK.tex; const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), C = 256;
@@ -8861,63 +8880,215 @@ function gkDropCircle(id) { const o = GK.circles.get(id); if (!o) return; scene.
 { const { key, name, id, ...helm } = ITEMS[I.iron_head]; defI('antler_crown', 'Antler Crown of the Hollowhorn', Object.assign(helm, { armor: (helm.armor || 2) + 1, adur: (helm.adur || 200) * 2, weight: 1 })); }
 CB_ICON.antler_crown = p => { p('#e8e0c8', [5, 8, 6, 5]); p('#6a4a2a', [2, 2, 1, 5], [3, 5, 3, 1], [1, 3, 1, 1], [13, 2, 1, 5], [10, 5, 3, 1], [14, 3, 1, 1], [4, 3, 1, 2], [11, 3, 1, 2]); p('#ffb040', [6, 10, 1, 1], [9, 10, 1, 1]); p('#4a7a28', [5, 13, 6, 1]); };
 MOBDEF.hollowhorn = { name: 'The Hollowhorn', hp: 220, hw: .55, h: 3.3, speed: 2.1, run: 4, kind: 'hostile', dmg: 7, drops: [['antler_crown', 1, 1], ['iron_ingot', 4, 7], ['rare_pelt', 1, 2]], col: [0x2a1c12, 0x3a5a20, 0xd8d0b8], snd: 55, boss: true };
-const HH = { roots: [], spores: [], rings: [], geo: null, mat: null };
-function hhRootMesh() {
-  if (!HH.geo) { HH.geo = new THREE.ConeGeometry(.22, 1.7, 5); HH.geo.translate(0, .85, 0); HH.mat = new THREE.MeshLambertMaterial({ color: 0x4a3018, emissive: 0x2a0e00 }); }
-  const m = new THREE.Mesh(HH.geo, HH.mat); m.frustumCulled = false; scene.add(m); return m;
+const HH = { roots: [], spores: [], rings: [], decals: [], shocks: [], bosses: new Set(), L: 1, tex: {} };
+const _hhA = new THREE.Vector3(), _hhB = new THREE.Vector3(), _hhD = new THREE.Vector3(0, -1, 0), _hhQ = new THREE.Quaternion(), _hhUp = new THREE.Vector3(0, 1, 0);
+const hhR = (a, b) => a + Math.random() * (b - a);
+function hhCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function hhTex(c) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+function hhGrad(x, cx, cy, r0, r1, stops) { const g = x.createRadialGradient && x.createRadialGradient(cx, cy, r0, cx, cy, r1); if (g && g.addColorStop) { for (const [o, c] of stops) g.addColorStop(o, c); x.fillStyle = g; } return g; }
+// a wavy line, drawn the same way into the colour and glow canvases
+function hhWave(x, pts) { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]); x.stroke(); }
+// ----- bark for the roots: streaked brown along the root's length, dark splits that glow amber inside, moss near the base
+function hhBark() {
+  if (HH.tex.bark) return HH.tex.bark;
+  const [c, x] = hhCanvas(256, 64), [e, y] = hhCanvas(256, 64);
+  x.fillStyle = '#3a2514'; x.fillRect(0, 0, 256, 64); y.fillStyle = '#000'; y.fillRect(0, 0, 256, 64);
+  for (let i = 0; i < 90; i++) { const v = hhR(0, 64), s = hhR(-40, 256), l = hhR(30, 150), pts = []; for (let u = 0; u <= l; u += 12) pts.push([s + u, v + Math.sin(u * .05 + i) * 2.5]); const k = hhR(.6, 1.4); x.strokeStyle = `rgba(${90 * k | 0},${62 * k | 0},${34 * k | 0},${hhR(.25, .6)})`; x.lineWidth = hhR(1, 3); hhWave(x, pts); }
+  for (let i = 0; i < 10; i++) {
+    const v = hhR(0, 64), s = hhR(-30, 200), l = hhR(50, 170), pts = []; for (let u = 0; u <= l; u += 8) pts.push([s + u, v + Math.sin(u * .08 + i * 3) * 3 + hhR(-1, 1)]);
+    x.strokeStyle = '#0f0803'; x.lineWidth = hhR(2.5, 4); hhWave(x, pts);
+    if (i % 2 === 0) { y.strokeStyle = '#ff9a3a'; y.lineWidth = 1.6; y.shadowColor = '#ff7010'; y.shadowBlur = 6; hhWave(y, pts); x.strokeStyle = 'rgba(255,140,50,.55)'; x.lineWidth = 1; hhWave(x, pts); }
+  }
+  for (let i = 0; i < 26; i++) { const u = hhR(0, 55), v = hhR(0, 64), r = hhR(3, 9); x.fillStyle = `rgba(${70 + hhR(0, 40) | 0},${100 + hhR(0, 40) | 0},${30 + hhR(0, 20) | 0},${hhR(.35, .7)})`; x.beginPath(); x.arc(u, v, r, 0, 6.3); x.fill(); }
+  return HH.tex.bark = [hhTex(c), hhTex(e)];
 }
-// a root bursts up through the floor at x,z, standing on the first solid block below y
-function hhRoot(x, y, z, dmg) {
+// ----- three twisted, tapering roots with two small side shoots each, built once and shared by every burst
+function hhMerge(gs) {
+  let nv = 0, ni = 0; for (const g of gs) { nv += g.attributes.position.count; ni += g.index.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni); let ov = 0, oi = 0;
+  for (const g of gs) { const a = g.attributes; P.set(a.position.array, ov * 3); N.set(a.normal.array, ov * 3); U.set(a.uv.array, ov * 2); for (let k = 0; k < g.index.count; k++) I[oi + k] = g.index.array[k] + ov; ov += a.position.count; oi += g.index.count; }
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('uv', new THREE.BufferAttribute(U, 2)); m.setIndex(new THREE.BufferAttribute(I, 1)); return m;
+}
+function hhTube(pts, r0, seg, rad, flare) {
+  const curve = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(curve, seg, 1, rad, false), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let j = 0; j <= seg; j++) { const t = j / seg; curve.getPointAt(t, c); const r = r0 * (.06 + .94 * Math.pow(1 - t, .85)) * (1 + .13 * Math.sin(t * 19 + r0 * 40)) * (1 + Math.max(0, flare - t) * 5);
+    for (let k = 0; k <= rad; k++) { const i = j * (rad + 1) + k; v.fromBufferAttribute(p, i).sub(c).multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z); } }
+  g.computeVertexNormals(); return g;
+}
+function hhRootGeo(seed) {
+  const pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6, w = t * t; pts.push(new THREE.Vector3(Math.sin(seed + t * 3.1) * .16 * w + (k === 6 ? .22 : 0), t * 1.85, Math.cos(seed * 1.7 + t * 2.4) * .16 * w)); }
+  const main = hhTube(pts, .21, 16, 8, .14), parts = [main];
+  for (const [t, a] of [[.32, seed], [.58, seed + 2.6]]) {
+    const o = new THREE.CatmullRomCurve3(pts).getPointAt(t), d = new THREE.Vector3(Math.cos(a), .9, Math.sin(a)).normalize();
+    parts.push(hhTube([o.clone(), o.clone().addScaledVector(d, .22).add(new THREE.Vector3(0, .05, 0)), o.clone().addScaledVector(d, .48).add(new THREE.Vector3(.05, .14, 0))], .07, 6, 5, 0));
+  }
+  return hhMerge(parts);
+}
+function hhRootKit() {
+  if (HH.rootGeo) return; HH.rootGeo = [hhRootGeo(.4), hhRootGeo(2.1), hhRootGeo(4.4)];
+  const [map, em] = hhBark(); map.repeat.set(1, 1); HH.rootMat = new THREE.MeshLambertMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 1 });
+}
+// ----- debris: small chunks of floor, stone and husk that fly out, tumble, bounce once or twice and shrink away
+const HD = { m: null, n: 0, i: 0 };
+function hhDebrisKit() {
+  if (HD.m) return HD.m; const n = HD.n = typeof MOBILE !== 'undefined' && MOBILE ? 110 : 180;
+  const m = HD.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), n); m.frustumCulled = false;
+  HD.p = new Float32Array(n * 3); HD.v = new Float32Array(n * 3); HD.ax = new Float32Array(n * 3); HD.ang = new Float32Array(n); HD.spin = new Float32Array(n); HD.s = new Float32Array(n); HD.life = new Float32Array(n); HD.live = 0;
+  _gkM.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { m.setMatrixAt(i, _gkM); m.setColorAt(i, _gkC.setRGB(1, 1, 1)); } scene.add(m); return m;
+}
+function hhDebris(x, y, z, vx, vy, vz, s, life, col) {
+  const m = hhDebrisKit(), i = HD.i = (HD.i + 1) % HD.n;
+  HD.p.set([x, y, z], i * 3); HD.v.set([vx, vy, vz], i * 3); HD.ax.set([Math.random() - .5, Math.random() - .5, Math.random() - .5], i * 3); HD.ang[i] = Math.random() * 6; HD.spin[i] = hhR(6, 14); HD.s[i] = s; HD.life[i] = life; HD.live++;
+  m.setColorAt(i, _gkC.setHex(col).multiplyScalar(hhR(.8, 1.15)));
+}
+function hhDebrisTick(dt) {
+  if (!HD.m || !HD.live) return; const w = game.w; let live = 0;
+  for (let i = 0; i < HD.n; i++) {
+    if (HD.life[i] <= 0) continue; HD.life[i] -= dt; const i3 = i * 3;
+    if (HD.life[i] <= 0) { HD.m.setMatrixAt(i, _gkM.makeScale(0, 0, 0)); continue; } live++;
+    HD.v[i3 + 1] -= 16 * dt; for (let a = 0; a < 3; a++) HD.p[i3 + a] += HD.v[i3 + a] * dt; HD.ang[i] += HD.spin[i] * dt;
+    if (HD.v[i3 + 1] < 0 && w && isOpq(w.get(Math.floor(HD.p[i3]), Math.floor(HD.p[i3 + 1] - HD.s[i] * .5), Math.floor(HD.p[i3 + 2])))) {
+      HD.p[i3 + 1] = Math.floor(HD.p[i3 + 1] - HD.s[i] * .5) + 1 + HD.s[i] * .5; HD.v[i3 + 1] *= -.3; HD.v[i3] *= .55; HD.v[i3 + 2] *= .55; HD.spin[i] *= .5;
+    }
+    const s = HD.s[i] * Math.min(1, HD.life[i] / .35); _gkS.set(s, s, s); _gkP.set(HD.p[i3], HD.p[i3 + 1], HD.p[i3 + 2]);
+    _gkQ.setFromAxisAngle(_gkV.set(HD.ax[i3], HD.ax[i3 + 1], HD.ax[i3 + 2]).normalize(), HD.ang[i]); HD.m.setMatrixAt(i, _gkM.compose(_gkP, _gkQ, _gkS));
+  }
+  HD.live = live; HD.m.instanceMatrix.needsUpdate = true; if (HD.m.instanceColor) HD.m.instanceColor.needsUpdate = true;
+  HD.m.material.color.setScalar(.35 + .65 * HH.L);
+}
+const HH_DIRT = [0x5a3c22, 0x4a3220, 0x6e6a62, 0x3a2a18];
+function hhBurstDebris(x, y, z, n, sp, up) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, v = hhR(.4, 1) * sp; hhDebris(x + Math.cos(a) * .2, y + .15, z + Math.sin(a) * .2, Math.cos(a) * v, hhR(.6, 1) * up, Math.sin(a) * v, hhR(.06, .15), hhR(.9, 1.6), HH_DIRT[k % 4]); } }
+function hhPuffs(x, y, z, n, sp, size) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, v = hhR(.5, 1) * sp, g = hhR(.22, .32); gkDust(x + Math.cos(a) * .25, y + hhR(.05, .3), z + Math.sin(a) * .25, Math.cos(a) * v, hhR(.2, .8), Math.sin(a) * v, size * hhR(.8, 1.2), hhR(.8, 1.4), g * 1.25, g, g * .75, 1.8, -.2); } }
+// ----- cracks: a scorched, branching crack in the floor with embers glowing in it, fading out
+function hhCrackTex() {
+  if (HH.tex.crack) return HH.tex.crack; const [c, x] = hhCanvas(256, 256);
+  hhGrad(x, 128, 128, 4, 70, [[0, 'rgba(20,10,4,.85)'], [1, 'rgba(20,10,4,0)']]); x.fillRect(0, 0, 256, 256);
+  const lines = [];
+  for (let b = 0; b < 9; b++) { let a = b / 9 * 6.283 + hhR(-.25, .25), r = 6, px = 128, py = 128; const L = hhR(75, 122), pts = [[px, py]];
+    while (r < L) { r += hhR(7, 14); a += hhR(-.35, .35); px = 128 + Math.cos(a) * r; py = 128 + Math.sin(a) * r; pts.push([px, py]); if (Math.random() < .2) { const q = a + hhR(-.9, .9), l = hhR(14, 30); lines.push([[px, py], [px + Math.cos(q) * l * .5, py + Math.sin(q) * l * .5 + hhR(-3, 3)], [px + Math.cos(q) * l, py + Math.sin(q) * l]]); } }
+    lines.push(pts); }
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const p of lines) { x.strokeStyle = 'rgba(12,6,2,.92)'; x.lineWidth = p.length > 4 ? 5 : 3; hhWave(x, p); }
+  x.shadowColor = '#ff6a10'; x.shadowBlur = 8; for (const p of lines) { x.strokeStyle = 'rgba(255,165,70,.95)'; x.lineWidth = p.length > 4 ? 1.8 : 1; hhWave(x, p); }
+  return HH.tex.crack = new THREE.CanvasTexture(c);
+}
+function hhDecal(x, y, z, s, life) {
+  if (!HH.decalGeo) { HH.decalGeo = new THREE.PlaneGeometry(1, 1); HH.decalGeo.rotateX(-Math.PI / 2); }
+  if (HH.decals.length >= 14) { const o = HH.decals.shift(); scene.remove(o.m); o.m.material.dispose(); }
+  const m = new THREE.Mesh(HH.decalGeo, new THREE.MeshBasicMaterial({ map: hhCrackTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: 0 }));
+  m.position.set(x, y + .02, z); m.rotation.y = Math.random() * 6.3; m.scale.setScalar(s); m.renderOrder = 2; scene.add(m); HH.decals.push({ m, t: 0, life });
+}
+function hhDecals(dt) {
+  for (let i = HH.decals.length - 1; i >= 0; i--) { const o = HH.decals[i]; o.t += dt; o.m.material.opacity = Math.min(1, o.t / .06) * (1 - Math.max(0, (o.t - o.life + .9) / .9));
+    if (o.t >= o.life) { scene.remove(o.m); o.m.material.dispose(); HH.decals.splice(i, 1); } }
+}
+// ----- glow sprites (the heart, the spore pods, burst flashes) and the slam's shockwave ring
+function hhGlowTex() {
+  if (HH.tex.glow) return HH.tex.glow; const [c, x] = hhCanvas(128, 128);
+  hhGrad(x, 64, 64, 0, 64, [[0, 'rgba(255,255,255,1)'], [.18, 'rgba(255,235,190,.85)'], [.45, 'rgba(255,170,80,.32)'], [1, 'rgba(255,120,30,0)']]); x.fillRect(0, 0, 128, 128);
+  return HH.tex.glow = new THREE.CanvasTexture(c);
+}
+function hhSprite(col, s, depth = true) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: hhGlowTex(), color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: depth })); m.scale.setScalar(s); m.renderOrder = 7; scene.add(m); return m; }
+function hhRingTex() {
+  if (HH.tex.ring) return HH.tex.ring; const [c, x] = hhCanvas(256, 256);
+  hhGrad(x, 128, 128, 40, 128, [[0, 'rgba(255,150,60,0)'], [.62, 'rgba(255,170,80,.15)'], [.86, 'rgba(255,225,160,.95)'], [.93, 'rgba(255,150,60,.5)'], [1, 'rgba(255,120,40,0)']]); x.fillRect(0, 0, 256, 256);
+  return HH.tex.ring = new THREE.CanvasTexture(c);
+}
+// the slam: a ring of amber light and a wall of dust rolls out across the floor, chunks fly, the floor cracks, the camera shakes
+function hhShock(x, y, z, R, big) {
+  if (!HH.ringGeo) { HH.ringGeo = new THREE.PlaneGeometry(2, 2); HH.ringGeo.rotateX(-Math.PI / 2); }
+  const m = new THREE.Mesh(HH.ringGeo, new THREE.MeshBasicMaterial({ map: hhRingTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb060 }));
+  m.position.set(x, y + .06, z); m.scale.setScalar(.2); m.renderOrder = 6; scene.add(m); HH.shocks.push({ m, t: 0, R, flash: big ? hhSprite(0xffa040, .5, false) : null, x, y, z });
+  for (let k = 0; k < (big ? 30 : 16); k++) { const a = k / (big ? 30 : 16) * 6.283 + hhR(-.1, .1), v = hhR(4.5, 7), g = hhR(.24, .34); gkDust(x + Math.cos(a) * .6, y + .25, z + Math.sin(a) * .6, Math.cos(a) * v, hhR(.3, 1.2), Math.sin(a) * v, hhR(.5, .8), hhR(.9, 1.5), g * 1.2, g, g * .78, 2.2, -.3, 2.6); }
+  if (big) { hhBurstDebris(x, y, z, 12, 5, 7); hhDecal(x, y, z, 3.4, 4); for (let k = 0; k < 18; k++) { const a = Math.random() * 6.283, v = hhR(2, 5); gkFlame(x, y + .3, z, Math.cos(a) * v, hhR(1, 4), Math.sin(a) * v, hhR(.06, .12), hhR(.4, .9), 1); } }
+  const d = Math.hypot(P.pos.x - x, P.pos.z - z); game.shake = Math.max(game.shake || 0, (big ? .75 : .4) * Math.max(0, 1 - d / 22));
+}
+function hhShocks(dt) {
+  for (let i = HH.shocks.length - 1; i >= 0; i--) { const o = HH.shocks[i]; o.t += dt; const u = Math.min(1, o.t / .6);
+    if (o.m.material) { o.m.scale.setScalar(.2 + o.R * (1 - Math.pow(1 - u, 3))); o.m.material.opacity = Math.pow(1 - u, 1.4); }
+    if (o.flash) { const f = Math.min(1, o.t / .22); o.flash.position.set(o.x, o.y + .9, o.z); o.flash.scale.setScalar(.5 + 4.5 * f); o.flash.material.opacity = (1 - f) * .9; }
+    if (u >= 1) { scene.remove(o.m); if (o.m.material) o.m.material.dispose(); if (o.flash) { scene.remove(o.flash); o.flash.material.dispose(); } HH.shocks.splice(i, 1); } }
+}
+// ----- a root bursts up through the floor at x,z, standing on the first solid block below y
+function hhRoot(x, y, z, dmg, small) {
   const w = game.w; let gy = Math.floor(y); for (let k = 0; k < 4 && !isOpq(w.get(Math.floor(x), gy - 1, Math.floor(z))); k++) gy--;
   if (isOpq(w.get(Math.floor(x), gy, Math.floor(z)))) return;
-  const m = hhRootMesh(); m.position.set(x, gy, z); m.rotation.set((Math.random() - .5) * .5, Math.random() * 6.3, (Math.random() - .5) * .5); m.scale.set(1, .01, 1);
-  HH.roots.push({ m, t: 0, x, y: gy, z, dmg, hit: false });
-  for (let q = 0; q < 5; q++) gkFlame(x + (Math.random() - .5) * .6, gy + .1, z + (Math.random() - .5) * .6, (Math.random() - .5) * 1.5, 1 + Math.random() * 1.5, (Math.random() - .5) * 1.5, .12 + Math.random() * .1, .5, q < 2 ? 1 : 2);
+  hhRootKit(); const m = new THREE.Mesh(HH.rootGeo[Math.random() * 3 | 0], HH.rootMat); m.frustumCulled = false; scene.add(m);
+  const s = (small ? .72 : 1) * hhR(.85, 1.15); m.position.set(x, gy - .15, z); m.rotation.set(hhR(-.22, .22), Math.random() * 6.3, hhR(-.22, .22)); m.scale.set(s, .01, s);
+  HH.roots.push({ m, t: 0, x, y: gy, z, dmg, hit: false, s, small, crumbled: false, rx: m.rotation.x, rz: m.rotation.z });
+  hhPuffs(x, gy, z, small ? 2 : 5, 1.6, .45); hhBurstDebris(x, gy, z, small ? 2 : 6, 2.2, 5.5);
+  for (let q = 0; q < (small ? 1 : 3); q++) gkFlame(x + hhR(-.3, .3), gy + .1, z + hhR(-.3, .3), hhR(-.8, .8), hhR(1, 2.5), hhR(-.8, .8), hhR(.06, .1), hhR(.4, .7), 1);
+  if (!small) hhDecal(x, gy, z, hhR(1.1, 1.6), 2.4);
 }
 function hhRoots(dt) {
+  if (HH.rootMat) HH.rootMat.color.setScalar(.35 + .65 * HH.L);
   for (let i = HH.roots.length - 1; i >= 0; i--) {
-    const r = HH.roots[i]; r.t += dt; const up = Math.min(1, r.t / .12), down = Math.max(0, (r.t - .9) / .35), s = Math.max(.01, up * (1 - down));
-    r.m.scale.set(.6 + .4 * s, s * (1 + .1 * Math.sin(r.t * 30) * (1 - up)), .6 + .4 * s);
+    const r = HH.roots[i]; r.t += dt; const a = Math.min(1, r.t / .16), up = 1 + 2.4 * Math.pow(a - 1, 3) + 1.4 * Math.pow(a - 1, 2), down = Math.max(0, (r.t - .95) / .4), hy = Math.max(.01, up * (1 - down * down)), q = r.t < .55 ? Math.sin(r.t * 42) * .05 * (1 - r.t / .55) : 0;
+    r.m.scale.set(r.s * (.75 + .25 * Math.min(1, hy)), r.s * hy, r.s * (.75 + .25 * Math.min(1, hy))); r.m.rotation.x = r.rx + q; r.m.rotation.z = r.rz - q * .7;
+    if (!r.crumbled && down > 0) { r.crumbled = true; hhBurstDebris(r.x, r.y + .6 * r.s, r.z, r.small ? 1 : 3, 1.2, 2); hhPuffs(r.x, r.y, r.z, r.small ? 1 : 2, .8, .4); }
     if (!r.hit && r.t < .3 && !P.dead && Math.abs(P.pos.x - r.x) < .75 && Math.abs(P.pos.z - r.z) < .75 && P.pos.y < r.y + 1.4 && P.pos.y > r.y - 1) { r.hit = true; damage(r.dmg, 'mob', new THREE.Vector3(r.x, r.y, r.z)); P.vel.y = Math.max(P.vel.y, 6); }
-    if (r.t > 1.25) { scene.remove(r.m); HH.roots.splice(i, 1); }
+    if (r.t > 1.35) { scene.remove(r.m); HH.roots.splice(i, 1); }
   }
 }
 // the line of roots it sends toward you when it lands from its leap
 function hhRootLine(e) {
   const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1, n = Math.min(14, Math.ceil(d) + 3);
   for (let k = 1; k <= n; k++) HH.rings.push({ delay: k * .07, x: e.pos.x + dx / d * k * 1.05, y: e.pos.y + 1, z: e.pos.z + dz / d * k * 1.05, line: true });
-  sfx('boom'); tone(55, .8, 'sawtooth', .07, 35);
+  hhShock(e.pos.x, e.pos.y, e.pos.z, 7, true); sfx('boom'); tone(55, .8, 'sawtooth', .07, 35); tone(34, 1.1, 'sine', .12, 22);
   if (!HH.told) { HH.told = 1; toast('Roots burst from the floor toward you: step aside'); }
 }
 // below half health: a ring of roots runs out along the floor from its feet; jump it
-function hhRingStart(e) { HH.rings.push({ ring: true, x: e.pos.x, z: e.pos.z, y: e.pos.y + 1, r: .8, next: .8, hit: false }); tone(48, 1.2, 'sawtooth', .08, 30); sfx('boom'); if (!HH.toldRing) { HH.toldRing = 1; toast('Jump over the ring of roots'); } }
+function hhRingStart(e) { HH.rings.push({ ring: true, x: e.pos.x, z: e.pos.z, y: e.pos.y + 1, r: .8, next: .8, hit: false }); hhShock(e.pos.x, e.pos.y, e.pos.z, 4, false); tone(48, 1.2, 'sawtooth', .08, 30); sfx('boom'); if (!HH.toldRing) { HH.toldRing = 1; toast('Jump over the ring of roots'); } }
 function hhRings(dt) {
   for (let i = HH.rings.length - 1; i >= 0; i--) {
     const r = HH.rings[i];
     if (r.line) { r.delay -= dt; if (r.delay <= 0) { hhRoot(r.x, r.y, r.z, 6); HH.rings.splice(i, 1); } continue; }
     r.r += dt * 5.5;
-    while (r.next < r.r) { const n = Math.ceil(r.next * 2.2); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r.next; hhRoot(r.x + Math.cos(a) * r.next, r.y, r.z + Math.sin(a) * r.next, 5); } r.next += .9; }
+    while (r.next < r.r) { const n = Math.ceil(r.next * 2.2); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r.next; hhRoot(r.x + Math.cos(a) * r.next, r.y, r.z + Math.sin(a) * r.next, 5, true); } r.next += .9; }
     if (r.r > 10) HH.rings.splice(i, 1);
   }
 }
-// an amber spore pod: lobbed in an arc, bursts on landing in a cloud of embers and spores
+// ----- an amber spore pod: a husk of dark plates split by glowing veins, lobbed in an arc, bursting in a cloud of spores
+function hhPodKit() {
+  if (HH.podGeo) return; HH.podGeo = new THREE.IcosahedronGeometry(.21, 2);
+  const [c, x] = hhCanvas(128, 64), [e, y] = hhCanvas(128, 64); x.fillStyle = '#2e1c0e'; x.fillRect(0, 0, 128, 64); y.fillStyle = '#000'; y.fillRect(0, 0, 128, 64);
+  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${70 + hhR(0, 40) | 0},${45 + hhR(0, 25) | 0},${22 + hhR(0, 12) | 0},.6)`; x.beginPath(); x.arc(hhR(0, 128), hhR(0, 64), hhR(3, 9), 0, 6.3); x.fill(); }
+  for (let i = 0; i < 9; i++) { const pts = []; let px = hhR(0, 128), py = hhR(0, 64); for (let k = 0; k < 8; k++) { px += hhR(4, 12); py += hhR(-6, 6); pts.push([px, py]); }
+    x.strokeStyle = '#120802'; x.lineWidth = 3; hhWave(x, pts); for (const z of [x, y]) { z.strokeStyle = '#ffb050'; z.lineWidth = 1.3; z.shadowColor = '#ff7a1a'; z.shadowBlur = 5; hhWave(z, pts); } }
+  HH.podMat = new THREE.MeshLambertMaterial({ map: hhTex(c), emissiveMap: hhTex(e), emissive: 0xffffff, emissiveIntensity: 1.6 });
+}
 function hhSporeThrow(e, n) {
-  const o = gkHandPos(e, new THREE.Vector3()); tone(300, .3, 'triangle', .05, 120);
+  const o = gkHandPos(e, new THREE.Vector3()); tone(300, .3, 'triangle', .05, 120); hhPodKit();
   for (let k = 0; k < n; k++) {
     const a = (k - (n - 1) / 2) * .35, dx = P.pos.x - o.x, dz = P.pos.z - o.z, d = Math.hypot(dx, dz) || 1, t = Math.max(.7, d / 10);
     const ca = Math.cos(a), sa = Math.sin(a), vx = (dx * ca - dz * sa) / t, vz = (dx * sa + dz * ca) / t, vy = (P.pos.y + .5 - o.y) / t + 9 * t / 2;
-    HH.spores.push({ pos: o.clone(), vel: new THREE.Vector3(vx, vy, vz), life: 4 });
+    const m = new THREE.Mesh(HH.podGeo, HH.podMat); m.position.copy(o); scene.add(m);
+    HH.spores.push({ pos: o.clone(), vel: new THREE.Vector3(vx, vy, vz), life: 4, t: 0, m, glow: hhSprite(0xff9a40, .9), spin: new THREE.Vector3(hhR(-6, 6), hhR(-6, 6), hhR(-6, 6)) });
   }
+  for (let k = 0; k < 8; k++) gkFlame(o.x, o.y, o.z, hhR(-1.5, 1.5), hhR(0, 2), hhR(-1.5, 1.5), hhR(.05, .09), hhR(.3, .6), 1);
+}
+function hhSporeBurst(o) {
+  sfx('boom'); tone(180, .35, 'triangle', .05, 60);
+  const fl = hhSprite(0xffb050, .4, false); HH.shocks.push({ m: new THREE.Object3D(), t: 0, R: 0, flash: fl, x: o.pos.x, y: o.pos.y - .7, z: o.pos.z });
+  for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, u = Math.random(), sp = hhR(1.5, 4.5); gkFlame(o.pos.x, o.pos.y + .1, o.pos.z, Math.cos(a) * sp, u * 3, Math.sin(a) * sp, hhR(.05, .11), hhR(.4, .9), k % 4 ? 1 : 2); }
+  for (let k = 0; k < 16; k++) { const a = Math.random() * 6.283, sp = hhR(1, 3), y = k % 3 === 0; gkDust(o.pos.x + hhR(-.2, .2), o.pos.y + hhR(0, .3), o.pos.z + hhR(-.2, .2), Math.cos(a) * sp, hhR(.3, 1.4), Math.sin(a) * sp, hhR(.45, .85), hhR(1.4, 2.4), y ? .78 : .55, y ? .55 : .62, y ? .22 : .2, 1.9, .12, 2.4); }
+  for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, sp = hhR(2, 4); hhDebris(o.pos.x, o.pos.y + .1, o.pos.z, Math.cos(a) * sp, hhR(2, 5), Math.sin(a) * sp, hhR(.05, .09), hhR(.8, 1.3), 0x3a2412); }
+  const w = game.w; let gy = Math.floor(o.pos.y); for (let k = 0; k < 3 && !isOpq(w.get(Math.floor(o.pos.x), gy - 1, Math.floor(o.pos.z))); k++) gy--;
+  if (Math.abs(gy - o.pos.y) < 2) hhDecal(o.pos.x, gy, o.pos.z, hhR(1, 1.4), 2.6);
+  const d = Math.hypot(P.pos.x - o.pos.x, P.pos.z - o.pos.z); game.shake = Math.max(game.shake || 0, .3 * Math.max(0, 1 - d / 10));
 }
 function hhSpores(dt) {
   const w = game.w;
+  if (HH.podMat) HH.podMat.color.setScalar(.4 + .6 * HH.L);
   for (let i = HH.spores.length - 1; i >= 0; i--) {
-    const o = HH.spores[i]; o.life -= dt; o.vel.y -= 9 * dt; o.pos.addScaledVector(o.vel, dt);
-    gkFlame(o.pos.x, o.pos.y, o.pos.z, 0, 0, 0, .34, .06, 1);
-    if (Math.random() < .7) gkFlame(o.pos.x + (Math.random() - .5) * .3, o.pos.y + (Math.random() - .5) * .3, o.pos.z + (Math.random() - .5) * .3, (Math.random() - .5) * .4, .2, (Math.random() - .5) * .4, .14, .4, 2);
+    const o = HH.spores[i]; o.life -= dt; o.t += dt; o.vel.y -= 9 * dt; o.pos.addScaledVector(o.vel, dt);
+    const pu = Math.sin(o.t * 14); o.m.position.copy(o.pos); o.m.rotation.x += o.spin.x * dt; o.m.rotation.y += o.spin.y * dt; o.m.rotation.z += o.spin.z * dt; o.m.scale.setScalar(1 + .09 * pu);
+    o.glow.position.copy(o.pos); o.glow.scale.setScalar(.85 + .22 * pu); o.glow.material.opacity = .75 + .25 * pu;
+    if (Math.random() < .8) gkFlame(o.pos.x + hhR(-.12, .12), o.pos.y + hhR(-.12, .12), o.pos.z + hhR(-.12, .12), hhR(-.3, .3), .3, hhR(-.3, .3), hhR(.04, .07), hhR(.3, .5), 1);
+    if (Math.random() < .5) gkDust(o.pos.x, o.pos.y, o.pos.z, hhR(-.2, .2), hhR(0, .3), hhR(-.2, .2), hhR(.14, .22), hhR(.5, .8), .62, .66, .24, 2.2, .1);
     const hitP = Math.abs(o.pos.x - P.pos.x) < .6 && Math.abs(o.pos.z - P.pos.z) < .6 && o.pos.y > P.pos.y - .2 && o.pos.y < P.pos.y + 2;
     if (hitP || o.life <= 0 || isOpq(w.get(Math.floor(o.pos.x), Math.floor(o.pos.y), Math.floor(o.pos.z)))) {
-      sfx('boom'); for (let k = 0; k < 24; k++) { const a = Math.random() * 6.283, u = Math.random(), sp = 1.5 + Math.random() * 3; gkFlame(o.pos.x, o.pos.y + .2, o.pos.z, Math.cos(a) * sp, u * 2.5, Math.sin(a) * sp, .14 + Math.random() * .14, .5 + Math.random() * .5, k % 3 ? 2 : 1); }
+      hhSporeBurst(o); scene.remove(o.m); scene.remove(o.glow); o.glow.material.dispose();
       const d = Math.hypot(P.pos.x - o.pos.x, P.pos.y + .9 - o.pos.y, P.pos.z - o.pos.z); if (d < 2.3 && !P.dead) damage(d < 1.1 ? 6 : 3, 'mob', o.pos.clone());
       HH.spores.splice(i, 1);
     }
@@ -8947,10 +9118,112 @@ function hhBoss(e, dt) {
     else if (h.sporeT <= 0 && dist > 4 && dist < 20 && cbSight(e)) { h.sporeT = (h.phase > 1 ? 4 : 6) + Math.random() * 2; hhStart(e, 'spore'); }
   }
   // the ember in its chest: drifting amber sparks and falling moss
-  const chest = _gkP.set(e.pos.x, e.pos.y + e.h * .62, e.pos.z), heat = h.phase > 1 ? 2 : 1;
-  if (Math.random() < dt * 14 * heat) gkFlame(chest.x + (Math.random() - .5) * .4, chest.y + (Math.random() - .5) * .4, chest.z + (Math.random() - .5) * .4, (Math.random() - .5) * .4, .6 + Math.random() * .6, (Math.random() - .5) * .4, .07 + Math.random() * .06, .6 + Math.random() * .5, 1);
-  if (Math.random() < dt * 5) gkFlame(e.pos.x + (Math.random() - .5) * 1.2, e.pos.y + e.h * (.3 + Math.random() * .6), e.pos.z + (Math.random() - .5) * 1.2, 0, -.9, 0, .06, 1.2, 2);
-  if (typeof mobLight === 'function') { const L = Math.max(mobLight(e), .55) * 1.15; for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L); if (e.hurtT > 0) m.color.lerp(_gkC.setRGB(1, .15, .1), .6); } }
+  const F = e.hhF, chest = F && F.hp ? F.hp : _gkP.set(e.pos.x, e.pos.y + e.h * .62, e.pos.z), heat = (h.phase > 1 ? 2 : 1) * (F && F.beat > .5 ? 2.2 : 1);
+  if (Math.random() < dt * 12 * heat) gkFlame(chest.x + hhR(-.15, .15), chest.y + hhR(-.15, .15), chest.z + hhR(-.15, .15), hhR(-.25, .25), hhR(.5, 1.1), hhR(-.25, .25), hhR(.035, .07), hhR(.6, 1.1), 1);
+  if (Math.random() < dt * 4) gkDust(e.pos.x + hhR(-.6, .6), e.pos.y + e.h * hhR(.35, .85), e.pos.z + hhR(-.6, .6), 0, -.2, 0, hhR(.12, .2), hhR(1.2, 1.8), .34, .44, .16, 1.2, -.5, 1);
+  if (typeof mobLight === 'function') { const L = Math.max(mobLight(e), .55) * 1.15; HH.L = Math.min(1, mobLight(e) + .15); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L); if (e.hurtT > 0) m.color.lerp(_gkC.setRGB(1, .15, .1), .6); } }
+}
+// ----- how it moves: a heavy body that turns slowly and leans into its stride while the head looks ahead,
+// antlers that sway and settle on every footfall, slow deep breaths, feet that thud and kick up dust,
+// moss and loose roots hanging from its antlers, chin, arms and waist that swing with it, and an ember heart that beats
+// where things grow from, as points on the model's surface in its rest pose (it stands 3.3 tall, facing -z): each is pinned
+// to the nearest vertex and follows that vertex as the body moves
+const HH_STRANDS = [[[-.57, 2.86, -.07], .42, 0], [[.58, 2.86, .12], .4, 0], [[-.76, 3.0, .3], .3, 0], [[.75, 3.05, .31], .32, 0],
+  [[-.1, 2.2, -.17], .5, 0], [[.08, 2.2, -.17], .42, 0], [[-.67, 1.47, .27], .45, 0], [[.68, 1.49, .28], .45, 0],
+  [[-.74, 1.42, .22], .7, 1], [[.74, 1.42, .22], .7, 1], [[-.03, 1.59, -.21], .58, 0], [[.02, 1.67, .5], .66, 1]];
+const HH_HEART = [0, 2.14, -.3];
+const hhDn = a => a instanceof Int16Array ? 1 / 32767 : a instanceof Uint16Array ? 1 / 65535 : a instanceof Int8Array ? 1 / 127 : a instanceof Uint8Array ? 1 / 255 : 1;
+// find the rest-pose vertex nearest each point; returns pins that can be skinned on their own each frame
+function hhPins(e, pts) {
+  const best = pts.map(() => ({ d: 1e9 })), inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), v = new THREE.Vector3();
+  e.mesh.updateMatrixWorld(true); inv.copy(e.mesh.matrixWorld).invert();
+  e.mesh.traverse(o => { if (!o.isSkinnedMesh) return; const pos = o.geometry.attributes.position, f = pos.normalized ? hhDn(pos.array) : 1; rel.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) { v.set(pos.getX(i) * f, pos.getY(i) * f, pos.getZ(i) * f).applyMatrix4(rel);
+      for (let k = 0; k < pts.length; k++) { const q = pts[k], d = (v.x - q[0]) ** 2 + (v.y - q[1]) ** 2 + (v.z - q[2]) ** 2; if (d < best[k].d) best[k] = { d, o, i }; } } });
+  return best.map(b => { if (!b.o) return null; const o = b.o, g = o.geometry.attributes, f = g.position.normalized ? hhDn(g.position.array) : 1, wf = g.skinWeight.normalized ? hhDn(g.skinWeight.array) : 1, pin = { o, p: new THREE.Vector3(g.position.getX(b.i) * f, g.position.getY(b.i) * f, g.position.getZ(b.i) * f).applyMatrix4(o.bindMatrix), k: [], w: [] };
+    let ws = 0; for (const c of ['getX', 'getY', 'getZ', 'getW']) { const w = g.skinWeight[c](b.i) * wf; if (w > 0) { pin.k.push(g.skinIndex[c](b.i)); pin.w.push(w); ws += w; } }
+    pin.w = pin.w.map(w => w / (ws || 1)); return pin; });
+}
+const _hhT = new THREE.Vector3();
+function hhPinAt(pin, out) { out.set(0, 0, 0); const sk = pin.o.skeleton; for (let c = 0; c < pin.k.length; c++) { _hhT.copy(pin.p).applyMatrix4(sk.boneInverses[pin.k[c]]).applyMatrix4(sk.bones[pin.k[c]].matrixWorld); out.addScaledVector(_hhT, pin.w[c]); } return out; }
+function hhStrandKit() {
+  if (HH.strandGeo) return;
+  const a = new THREE.PlaneGeometry(1, 1); a.translate(0, -.5, 0); const b = a.clone(); b.rotateY(Math.PI / 2); HH.strandGeo = hhMerge([a, b]);
+  const [c, x] = hhCanvas(32, 128); x.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const px = hhR(5, 27), l = hhR(70, 126), cols = ['#4f6b22', '#6d8a2e', '#3c5218', '#7f9a38', '#5a6e26']; x.strokeStyle = cols[i % 5]; x.lineWidth = hhR(2, 4.5);
+    x.beginPath(); x.moveTo(px, 0); for (let y = 10; y < l; y += 10) x.lineTo(px + Math.sin(y * .07 + i) * 2.5 * y / l, y); x.stroke(); x.fillStyle = '#9aae4a'; x.beginPath(); x.arc(px + Math.sin(l * .07 + i) * 2.5, l, 1.6, 0, 6.3); x.fill(); }
+  const [r, y] = hhCanvas(32, 128); y.lineCap = 'round';
+  for (const [px, w0, l] of [[16, 9, 124], [11, 3.5, 70]]) for (let k = 0; k < 2; k++) { y.strokeStyle = k ? '#5a3a1e' : '#2a170a'; y.beginPath(); y.moveTo(px, 0); for (let q = 0; q <= l; q += 6) { y.lineWidth = Math.max(.8, (w0 - k * 2.5) * (1 - q / l)); y.lineTo(px + Math.sin(q * .09 + px) * 3, q); y.stroke(); y.beginPath(); y.moveTo(px + Math.sin(q * .09 + px) * 3, q); } }
+  const mk = (cv) => { const m = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), alphaTest: .45, side: THREE.DoubleSide }); m.userData.base = new THREE.Color(1, 1, 1); return m; };
+  HH.strandMat = [mk(c), mk(r)];
+}
+function hhBones(e) { if (!e.hhB) { const B = {}; e.mesh.traverse(o => { if (o.isBone && !B[o.name]) B[o.name] = o; }); e.hhB = B; } return e.hhB; }
+function hhFxOf(e) {
+  if (e.hhF) return e.hhF; const B = hhBones(e); hhStrandKit();
+  const y0 = e.mesh.rotation.y; e.mesh.rotation.y = 0; const pins = hhPins(e, [HH_HEART, ...HH_STRANDS.map(s => s[0])]); e.mesh.rotation.y = y0; e.mesh.updateMatrixWorld(true);
+  const F = e.hhF = { vy: e.yaw, w: 0, sp: 0, t: Math.random() * 9, ra: 0, rv: 0, pa: 0, pv: 0, fy: [0, 0], fv: [0, 0], fc: [0, 0], dead: 0, str: [], heartPin: pins[0], heart: pins[0] ? hhSprite(0xff8a30, .8) : null };
+  HH_STRANDS.forEach(([, len, kind], j) => { const pin = pins[j + 1]; if (!pin) return; const m = new THREE.Mesh(HH.strandGeo, HH.strandMat[kind]); m.frustumCulled = false; m.scale.set(kind ? .13 : .17, len, kind ? .13 : .17); scene.add(m);
+    F.str.push({ pin, len, m, T: new THREE.Vector3(), Tp: new THREE.Vector3(), init: false, tw: Math.random() * 3 }); });
+  for (const m of HH.strandMat) if (!e.mats.includes(m)) e.mats.push(m);
+  for (const m of e.mats) if (m.emissiveMap && m.userData.ei0 === undefined) m.userData.ei0 = m.emissiveIntensity;
+  HH.bosses.add(e); return F;
+}
+function hhDropFx(e) { const F = e.hhF; if (!F) return; if (F.heart) { scene.remove(F.heart); F.heart.material.dispose(); } for (const s of F.str) scene.remove(s.m); e.hhF = null; HH.bosses.delete(e); }
+const hhWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// the heart: a double beat, slow when calm and quick once it is hurt; the glow in its chest and the sprite beat together
+function hhHeart(e, F, dt, alive) {
+  const ph = e.hh && e.hh.phase > 1, T = ph ? .85 : 1.5, q = F.t % T, beat = Math.exp(-Math.pow(q / .09, 2)) + .55 * Math.exp(-Math.pow((q - .24) / .09, 2)), fade = alive ? 1 : Math.max(0, 1 - F.dead / 1.6);
+  F.beat = beat;
+  for (const m of e.mats) if (m.userData.ei0 !== undefined) m.emissiveIntensity = m.userData.ei0 * (.55 + (ph ? 1.1 : .8) * beat) * fade;
+  if (!F.heart) return;
+  hhPinAt(F.heartPin, _hhA); _hhA.x -= Math.sin(F.vy) * .06; _hhA.z -= Math.cos(F.vy) * .06; F.heart.position.copy(_hhA); F.hp = F.hp || new THREE.Vector3(); F.hp.copy(_hhA);
+  F.heart.scale.setScalar((.75 + .55 * beat) * (ph ? 1.3 : 1)); F.heart.material.opacity = (.5 + .5 * beat) * fade;
+}
+// moss and roots hang in the world: each tip falls under its own weight, swings, and is held at its length from where it grows
+function hhStrands(e, F, dt) {
+  const near = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z) < 40, h = Math.min(dt, .04);
+  for (const s of F.str) {
+    hhPinAt(s.pin, _hhA);
+    if (!s.init || !near) { s.T.copy(_hhA); s.T.y -= s.len; s.Tp.copy(s.T); s.init = true; }
+    else {
+      _hhB.subVectors(s.T, s.Tp).multiplyScalar(.965); s.Tp.copy(s.T); s.T.add(_hhB); s.T.y -= 9.8 * h * h;
+      _hhB.set(_hhA.x - e.pos.x, 0, _hhA.z - e.pos.z); const l = _hhB.length() || 1; _hhB.multiplyScalar(.3 * s.len / l); _hhB.y = -s.len; _hhB.add(_hhA); s.T.lerp(_hhB, Math.min(1, h * 3));
+      _hhB.subVectors(s.T, _hhA); const d = _hhB.length() || 1; s.T.copy(_hhA).addScaledVector(_hhB, s.len / d);
+    }
+    _hhB.subVectors(s.T, _hhA).normalize(); s.m.position.copy(_hhA); s.m.quaternion.setFromUnitVectors(_hhD, _hhB); _hhQ.setFromAxisAngle(_hhUp, s.tw); s.m.quaternion.multiply(_hhQ);
+  }
+}
+function hhFoot(e, F, k, p) {
+  F.fc[k] = .28; F.rv += (k ? 1 : -1) * .9; F.pv -= .7;
+  hhPuffs(p.x, e.pos.y, p.z, 4, 1.4, .38); if (Math.random() < .5) hhBurstDebris(p.x, e.pos.y, p.z, 1, 1.2, 2.5);
+  const d = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), v = Math.max(0, 1 - d / 18);
+  if (v > 0) { game.shake = Math.max(game.shake || 0, .22 * v); tone(hhR(38, 46), .24, 'sine', .07 * v, 26); }
+}
+function hhMotion(e, dt) {
+  const F = hhFxOf(e), B = hhBones(e), h = e.hh || {}; F.t += dt;
+  // a heavy body turns slowly; the head and neck lead the turn
+  const dy = hhWrap(e.yaw - F.vy), mx = (h.act >= 0 ? 3.2 : 2.1) * dt, st = Math.max(-mx, Math.min(mx, dy * Math.min(1, dt * 5)));
+  F.vy = hhWrap(F.vy + st); F.w += (st / Math.max(dt, 1e-4) - F.w) * Math.min(1, dt * 6); e.mesh.rotation.y = F.vy; e.mesh.updateMatrixWorld(true);
+  F.sp += (Math.hypot(e.vel.x, e.vel.z) - F.sp) * Math.min(1, dt * 5);
+  const right = _hhA.set(Math.cos(F.vy), 0, -Math.sin(F.vy)).clone(), fwd = _hhB.set(-Math.sin(F.vy), 0, -Math.cos(F.vy)).clone(), lead = Math.max(-.9, Math.min(.9, hhWrap(e.yaw - F.vy)));
+  c3dTurn(B.Neck, _hhUp, lead * .35); c3dTurn(B.Head, _hhUp, lead * .45);
+  // it leans into its stride and banks into turns, and breathes slow and deep, quick and heavy once hurt
+  const ph = h.phase > 1, br = Math.sin(F.t * (ph ? 3.4 : 1.8));
+  c3dTurn(B.Spine1, right, -Math.min(.13, F.sp * .035)); c3dTurn(B.Spine1, fwd, Math.max(-.12, Math.min(.12, -F.w * .07)));
+  c3dTurn(B.Spine2, right, br * (ph ? .045 : .03)); c3dTurn(B.LeftArm, fwd, -br * .03); c3dTurn(B.RightArm, fwd, br * .03);
+  // feet: a thud, a puff of dust and a small shake each time one plants
+  for (let k = 0; k < 2; k++) { const f = B[k ? 'RightFoot' : 'LeftFoot']; F.fc[k] -= dt; if (!f) continue; f.getWorldPosition(_gkV); const y = _gkV.y - e.pos.y, v = (y - F.fy[k]) / Math.max(dt, 1e-4);
+    if (F.fv[k] < -.5 && v > -.1 && y < .55 && F.sp > .3 && F.fc[k] <= 0) hhFoot(e, F, k, _gkV); F.fy[k] = y; F.fv[k] = v; }
+  // antlers: a heavy spring on the head that lags the turns, swings with each step and settles
+  const tr = Math.max(-.2, Math.min(.2, -F.w * .1)) + .03 * Math.sin(F.t * .9), tp = .02 * Math.sin(F.t * .7 + 1);
+  F.rv += (55 * (tr - F.ra) - 6 * F.rv) * dt; F.ra += F.rv * dt; F.pv += (55 * (tp - F.pa) - 6 * F.pv) * dt; F.pa += F.pv * dt;
+  c3dTurn(B.Neck, fwd, F.ra * .4); c3dTurn(B.Head, fwd, F.ra * .6); c3dTurn(B.Head, right, F.pa);
+  e.mesh.updateMatrixWorld(true); hhHeart(e, F, dt, true); hhStrands(e, F, dt);
+}
+// after death the ember fades and the moss keeps swinging on the falling body until it is gone
+function hhAfter(dt) {
+  for (const e of [...HH.bosses]) { if (!e.mesh || !e.mesh.parent) { hhDropFx(e); continue; } if (mobs.includes(e) && e.hp > 0) continue;
+    const F = e.hhF; F.dead += dt; F.t += dt; e.mesh.updateMatrixWorld(true); hhHeart(e, F, dt, false); hhStrands(e, F, dt); }
 }
 const _hhHurt = hurtMob;
 hurtMob = function (e, dmg, from) {
@@ -8967,7 +9240,8 @@ updateMobs = function (dt) {
   for (const e of busy) mobs.splice(mobs.indexOf(e), 1); // it stands its ground while it acts, the clip carries it
   _gkUpdateMobs(dt);
   for (const e of busy) if (e.hp > 0 && e.mesh.parent) { mobs.push(e); e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw; if (e.anim) { e.anim.atkT -= dt; e.anim.mixer.update(dt); } }
-  for (const e of mobs) if (e.type === 'hollowhorn') { hhSetup(e); hhBoss(e, dt); }
+  for (const e of mobs) if (e.type === 'hollowhorn') { hhSetup(e); if (e.mesh && e.anim) hhMotion(e, dt); hhBoss(e, dt); }
+  hhAfter(dt);
   if (!game.w) return;
   gkSanctums(dt); gksTick(dt); hhRings(dt); hhRoots(dt); hhSpores(dt); gkFxTick(dt);
 };
@@ -8983,7 +9257,11 @@ function gkSanctums(dt) {
   }
 }
 const _gkLoad = cbLoadData;
-cbLoadData = function (x) { _gkLoad(x); HH.spores.length = 0; HH.rings.length = 0; for (const r of HH.roots) scene.remove(r.m); HH.roots.length = 0; for (const id of [...GK.circles.keys()]) gkDropCircle(id); if (GK.life) GK.life.fill(0); };
+cbLoadData = function (x) {
+  _gkLoad(x); for (const o of HH.spores) { scene.remove(o.m); scene.remove(o.glow); } HH.spores.length = 0; HH.rings.length = 0; for (const r of HH.roots) scene.remove(r.m); HH.roots.length = 0;
+  for (const o of [...HH.decals, ...HH.shocks]) { scene.remove(o.m); if (o.flash) scene.remove(o.flash); } HH.decals.length = HH.shocks.length = 0; for (const e of [...HH.bosses]) hhDropFx(e);
+  for (const id of [...GK.circles.keys()]) gkDropCircle(id); for (const o of [GK.fx, GK.dust]) if (o) { o.life.fill(0); o.A.fill(0); o.live = 1; } if (HD.life) HD.life.fill(0);
+};
 // ===== The two stone wolves at the mouth of the Hollowhorn's crypts =====
 // Its hunting hounds, carved in weathered, moss-patched granite, sitting up on their pedestals either side of the path and
 // facing out across the forecourt. Nothing on them moves but the eyes and the head: walk near and their amber eyes light,
