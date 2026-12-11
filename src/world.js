@@ -215,6 +215,15 @@ class World {
         st(7, cyb + 2, 7, B.chest); chests.push(pk(ox + 7, cyb + 2, oz + 7));
       }
     }
+    // crystal nodes: rare glowing clusters on open ground, more of them in caves (deep caves favour void crystal)
+    if ((this.gv || 1) >= 3) {
+      const CK = ['ember', 'frost', 'verdant', 'storm', 'void'], rest = id => id !== B.air && !BLOCKS[id].liquid && !BLOCKS[id].cutout;
+      for (let lz = 1; lz < CS - 1; lz++) for (let lx = 1; lx < CS - 1; lx++) {
+        const wx = ox + lx, wz = oz + lz, r = hash3(wx, 91, wz, S), tp = top[lx + lz * CS];
+        if (r < .0016) { const y = tp + 1, bio = cols[lx + lz * CS].bio; if (tp > SEA && y < WH - 1 && at(lx, y, lz) === B.air && rest(at(lx, tp, lz))) st(lx, y, lz, B['crystal_' + (bio === 'volcanic' || bio === 'desert' ? 'ember' : bio === 'tundra' || bio === 'taiga' || bio === 'mountain' ? 'frost' : bio === 'jungle' || bio === 'swamp' || bio === 'forest' ? 'verdant' : 'storm')]); }
+        else if (r < .02 && tp > 12) { for (let y = 3 + ((hash3(wx, 92, wz, S) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
+      }
+    }
     return { d, chests };
   }
   generate(cx, cz, pre) {
@@ -272,6 +281,7 @@ class World {
       case 'boxes': return b.boxes;
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
+        if (b.shape === 'crystal') return [[.12, .05, .12, .88, .85, .88]];
         if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
         if (b.shape === 'campfire') return [[.05, 0, .05, .95, .4, .95]];
         if (b.shape === 'lantern') return [[.3, 0, .3, .7, .6, .7]];
@@ -403,6 +413,27 @@ function meshChunk(w, c, lod = 0) {
         for (const cc of F.c) { const px = ox + x + cc[0], py = y + cc[1] * top, pz = oz + z + cc[2]; pos.push([px, py, pz]); uv.push(F.d[1] ? [px / sc, pz / sc] : [(px + pz) / sc, py / sc]); ls.push([lt[0], lt[1], 1]); }
         quad(pos, uv, ls, false, !lv, lv ? b.faces[f] : 0, f);
       }
+    } else if (b.shape === 'crystal') { // crystal node: a cluster of glowing six-sided spikes growing out of whatever it sits on
+      const so = t => BLOCKS[t].opaque; let A = so(g(x, y - 1, z)) ? [0, 1, 0] : so(g(x, y + 1, z)) ? [0, -1, 0] : null;
+      if (!A) for (const f of [0, 1, 4, 5]) { const D = FACES[f].d; if (so(g(x + D[0], y, z + D[2]))) { A = [-D[0], 0, -D[2]]; break; } }
+      A = A || [0, 1, 0];
+      const lt = light(x, y, z), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), t = b.faces[0], wx = ox + x, wz = oz + z;
+      const cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], nz = p => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
+      const hp = Math.abs(A[1]) < .9 ? [0, 1, 0] : [1, 0, 0], U0 = nz(cr(hp, A)), V0 = cr(A, U0), base = [wx + .5 - A[0] * .5, y + .5 - A[1] * .5, wz + .5 - A[2] * .5];
+      const fOf = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
+      const cnt = lod ? 2 : PCQ ? 5 : MOBILE ? 3 : 4;
+      for (let k = 0; k < cnt; k++) {
+        const h1 = hash3(wx, y, wz, 80 + k), h2 = hash3(wx, y, wz, 90 + k), h3 = hash3(wx, y, wz, 100 + k), main = k === 0;
+        const oa = h1 * 6.283, od = main ? 0 : .12 + .14 * h2, L = main ? .62 + .2 * h3 : .28 + .32 * h3, R = main ? .13 : .06 + .05 * h2, tilt = main ? .12 : .45;
+        const o = [base[0] + (U0[0] * Math.cos(oa) + V0[0] * Math.sin(oa)) * od, base[1] + (U0[1] * Math.cos(oa) + V0[1] * Math.sin(oa)) * od, base[2] + (U0[2] * Math.cos(oa) + V0[2] * Math.sin(oa)) * od];
+        const ax = nz([A[0] + (U0[0] * Math.cos(oa) + V0[0] * Math.sin(oa)) * tilt, A[1] + (U0[1] * Math.cos(oa) + V0[1] * Math.sin(oa)) * tilt, A[2] + (U0[2] * Math.cos(oa) + V0[2] * Math.sin(oa)) * tilt]);
+        const hq = Math.abs(ax[1]) < .9 ? [0, 1, 0] : [1, 0, 0], u = nz(cr(hq, ax)), v = cr(ax, u), body = L * .72, rot = h2 * 1.05;
+        const ring = (s, r) => { const P = []; for (let i = 0; i < 6; i++) { const a = rot + i * Math.PI / 3, c = Math.cos(a) * r, sn = Math.sin(a) * r; P.push([o[0] + ax[0] * s + u[0] * c + v[0] * sn, o[1] + ax[1] * s + u[1] * c + v[1] * sn, o[2] + ax[2] * s + u[2] * c + v[2] * sn]); } return P; };
+        const B0 = ring(-.04, R), B1 = ring(body, R * .82), tip = [o[0] + ax[0] * L, o[1] + ax[1] * L, o[2] + ax[2] * L];
+        for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, u0 = i / 6, u1 = (i + 1) / 6, mid = [(B0[i][0] + B0[j][0]) / 2 - o[0], (B0[i][1] + B0[j][1]) / 2 - o[1], (B0[i][2] + B0[j][2]) / 2 - o[2]], fi = fOf(nz(mid));
+          quad([B0[i], B0[j], B1[j], B1[i]], [[u0, .02], [u1, .02], [u1, .72], [u0, .72]], ls, false, false, t, fi);
+          quad([B1[i], B1[j], tip, tip], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .999], [(u0 + u1) / 2, .999]], ls, false, false, t, fOf(nz([mid[0] + ax[0] * R * 2, mid[1] + ax[1] * R * 2, mid[2] + ax[2] * R * 2]))); }
+      }
     } else if (b.shape === 'cross') {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
       cross(x, y, z, b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
@@ -450,9 +481,9 @@ function meshChunk(w, c, lod = 0) {
       }
     }
   }
-  // Living turf and ore crystals (near chunks only): wind-blown grass tufts on open grass, glowing crystal clusters on exposed ore faces.
+  // Living turf (near chunks only): wind-blown grass tufts on open grass.
   if (!lod) {
-    const tufts = PCQ ? 3 : MOBILE ? 1 : 2, crysMax = PCQ ? 2 : 1, TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b');
+    const tufts = PCQ ? 3 : MOBILE ? 1 : 2, TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b');
     for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
       const id = d[cidx(x, y, z)]; if (id === B.air) continue;
       if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
@@ -460,21 +491,6 @@ function meshChunk(w, c, lod = 0) {
           const cx = wx + .15 + hx * .7, cz = wz + .15 + hz * .7, H = .5 + hh * .45, R = .42 + hh * .2, Y0 = y + 1 - .02, t = hh < .5 ? TA : TB, ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
             quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } } }
-      else if (BLOCKS[id].oreLight) { const wx = ox + x, wz = oz + z, ct = tile('crys_' + BLOCKS[id].key);
-        for (let f = 0; f < 6; f++) { if (f === 3) continue; const D = FACES[f].d, nx = x + D[0], ny = y + D[1], nz = z + D[2]; if (isOpq(g(nx, ny, nz))) continue;
-          const hn = hash3(wx, y, wz, 80 + f), n = hn < .45 ? 0 : 1 + Math.floor((hn - .45) / .55 * crysMax), lt = light(nx, ny, nz), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]);
-          for (let k = 0; k < n; k++) { const h1 = hash3(wx, y, wz, 90 + f * 7 + k), h2 = hash3(wx, y, wz, 140 + f * 7 + k), h3 = hash3(wx, y, wz, 190 + f * 7 + k);
-            // a point on the face, a tilted growth direction and a basis around it
-            const T1 = D[0] ? [0, 1, 0] : [1, 0, 0], T2 = D[2] ? [0, 1, 0] : D[1] ? [0, 0, 1] : [0, 0, 1];
-            const fu = (h1 - .5) * .6, fv = (h2 - .5) * .6, ax = wx + .5 + D[0] * .5 + T1[0] * fu + T2[0] * fv, ay = y + .5 + D[1] * .5 + T1[1] * fu + T2[1] * fv, az = wz + .5 + D[2] * .5 + T1[2] * fu + T2[2] * fv;
-            let dx = D[0] + T1[0] * fu * 1.2 + T2[0] * fv * 1.2, dy = D[1] + T1[1] * fu * 1.2 + T2[1] * fv * 1.2 + (D[1] ? 0 : .25), dz = D[2] + T1[2] * fu * 1.2 + T2[2] * fv * 1.2; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
-            let ux = dy * 0 - dz * 1, uy = dz * 0 - dx * 0, uz = dx * 1 - dy * 0; if (Math.abs(dy) > .9) { ux = 0; uy = -dz; uz = dy; } const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
-            const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
-            const L = .2 + h3 * .32, rad = .045 + h3 * .05, b0 = [ax - dx * .08, ay - dy * .08, az - dz * .08], tb = [ax + dx * L * .72, ay + dy * L * .72, az + dz * L * .72], ap = [ax + dx * L, ay + dy * L, az + dz * L];
-            const ring = (c, r, a) => [c[0] + (ux * Math.cos(a) + vx * Math.sin(a)) * r, c[1] + (uy * Math.cos(a) + vy * Math.sin(a)) * r, c[2] + (uz * Math.cos(a) + vz * Math.sin(a)) * r];
-            for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3 + h1, a1 = a0 + Math.PI / 3, u0 = i / 6 + .002, u1 = (i + 1) / 6 - .002;
-              quad([ring(b0, rad, a0), ring(b0, rad, a1), ring(tb, rad * .92, a1), ring(tb, rad * .92, a0)], [[u0, .002], [u1, .002], [u1, .72], [u0, .72]], ls, false, false, ct, f);
-              quad([ring(tb, rad * .92, a0), ring(tb, rad * .92, a1), ap, ap], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .998], [(u0 + u1) / 2, .998]], ls, false, false, ct, f); } } } }
     }
   }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };

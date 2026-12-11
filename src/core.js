@@ -163,7 +163,10 @@ for (let i = 0; i < 4; i++) defB('wheat_' + i, i === 3 ? 'Ripe wheat' : 'Wheat s
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
 // ores glow where they are open to the air: radius and light colour slot (0 is torch warm, 7 is lava)
-const CRYS = [['coal_ore', '#3a332e', '#8a7a6c', '#120f0e', '#ff8f3a'], ['copper_ore', '#e07a32', '#ffd2a6', '#7a3512', '#ff8a3a'], ['tin_ore', '#c9d6e2', '#ffffff', '#6f7f8e', '#bfe8ff'], ['iron_ore', '#cf9a76', '#fbe4d0', '#80523a', '#ffb98a'], ['glow_ore', '#2fe6d2', '#e8fffb', '#0b6e64', '#4ffff0'], ['voidsteel_ore', '#8d55ff', '#efe0ff', '#3b1676', '#b46cff']];
+// Crystal nodes: glowing clusters (not ore) found on open ground and in caves. [key, body, tip, root, glow, light colour slot, name, what it is for]
+const CRYS = [['ember', '#ff7a2a', '#ffe2b8', '#7a1e08', '#ff6a1a', 7, 'Ember'], ['frost', '#8fdcff', '#f4fdff', '#2a6f9a', '#9fe8ff', 3, 'Frost'], ['verdant', '#4fe86a', '#e4ffe8', '#14692a', '#6dff8a', 8, 'Verdant'], ['storm', '#ffd93a', '#fffbe2', '#8a6a08', '#ffe066', 9, 'Storm'], ['void', '#9a5cff', '#f1e4ff', '#3a1478', '#b46cff', 6, 'Void']];
+for (const c of CRYS) { defB('crystal_' + c[0], c[6] + ' crystal node', { solid: false, opaque: false, shape: 'crystal', hard: 2.4, tool: 'pick', tier: 1, light: 7, lightHue: c[5], drop: c[0] + '_crystal', tex: 'crys_' + c[0] });
+  defB('lamp_' + c[0], c[6] + ' crystal lamp', { hard: 1.5, tool: 'pick', light: 14, lightHue: c[5] }); }
 for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
 for (const k of ['lava', 'lflow1', 'lflow2', 'lflow3']) BLOCKS[B[k]].lightHue = 7;
 const isDoor = id => id >= B.door_cx && id <= B.door_oz;
@@ -179,7 +182,7 @@ ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
 defI('coal', 'Coal'); defI('copper_ingot', 'Copper ingot'); defI('iron_ingot', 'Iron ingot'); defI('moss_clump', 'Moss clump', { use: 'moss' });
-defI('ember_core', 'Ember core'); defI('relic', 'Shrine relic', { stack: 1 });
+defI('ember_core', 'Ember core'); for (const c of CRYS) defI(c[0] + '_crystal', c[6] + ' crystal', { crys: c[0] }); defI('cooling_tonic', 'Cooling tonic', { use: 'fx', fx: 'cool', stack: 16 }); defI('relic', 'Shrine relic', { stack: 1 });
 defI('berries', 'Berries', { food: { hunger: 3, heal: 0 } });
 defI('raw_meat', 'Raw meat', { food: { hunger: 3, heal: 0 } });
 defI('cooked_meat', 'Roast meat', { food: { hunger: 8, heal: 3 } });
@@ -256,7 +259,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -293,13 +296,16 @@ const RECIPES = [
   ['vial', 3, [['glass', 1]], 'chem'], ['healing_salve', 1, [['vial', 1], ['flower_red', 1], ['kelp', 1], ['fiber', 1]], 'chem'], ['bandage', 3, [['fiber', 2], ['flower_yellow', 1]], 'chem'],
   ['stamina_tonic', 1, [['vial', 1], ['flower_yellow', 2], ['berries', 1]], 'chem'], ['warming_draught', 1, [['vial', 1], ['cactus', 1], ['flower_red', 1], ['coal', 1]], 'chem'],
   ['night_tonic', 1, [['vial', 1], ['flower_blue', 2], ['kelp', 1]], 'chem'],
+  ['warming_draught', 2, [['ember_crystal', 1], ['water_vial', 1]], 'chem'], ['cooling_tonic', 2, [['frost_crystal', 1], ['water_vial', 1]], 'chem'], ['healing_salve', 2, [['verdant_crystal', 1], ['water_vial', 1]], 'chem'],
+  ['stamina_tonic', 2, [['storm_crystal', 1], ['water_vial', 1]], 'chem'], ['night_tonic', 2, [['void_crystal', 1], ['water_vial', 1]], 'chem'],
+  ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']),
   ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
 ].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
 // forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
 const SMELT_T = 8, SMELT = {}, FUEL = {}, COOK = {}, DRY = {};
 for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['tin_ore', 'tin_ingot', 1, 10], ['voidsteel_ore', 'voidsteel_ingot', 1, 16], ['bronze_mix', 'bronze_ingot', 1, 12], ['dough', 'bread', 1, 6], ['perch', 'cooked_fish', 1, 5], ['trout', 'cooked_fish', 1, 5], ['sea_bass', 'cooked_fish', 1, 5], ['catfish', 'cooked_fish', 1, 5], ['salmon', 'cooked_fish', 1, 5], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
-for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
+for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['ember_crystal', 24], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
 // campfire cooks one item per slot; it also slowly chars logs into coal. The drying rack turns raw meat into jerky.
 for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['dough', 'bread', 18], ['perch', 'cooked_fish', 12], ['trout', 'cooked_fish', 12], ['sea_bass', 'cooked_fish', 12], ['catfish', 'cooked_fish', 12], ['salmon', 'cooked_fish', 12], ['golden_koi', 'cooked_fish', 12], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
 DRY[I.raw_meat] = [I.jerky, 90];
@@ -534,11 +540,13 @@ function buildArt() {
       for (let yy = 0; yy < h; yy++) { const t = yy / h, cx = x0 + lean * t * t, hw = w0 * (1 - t) + .25; for (let xx = Math.floor(cx - hw); xx <= Math.ceil(cx + hw); xx++) { if (xx < 0 || xx > 31 || Math.abs(xx + .5 - cx) > hw) continue; const py = 31 - yy;
         const g = [GRD[0] * .7 + (GRL[0] * 1.05 - GRD[0] * .7) * t, GRD[1] * .7 + (GRL[1] * 1.05 - GRD[1] * .7) * t, GRD[2] * .7 + (GRL[2] * 1.05 - GRD[2] * .7) * t]; buf[py * 32 + xx] = sh(g, tone * (xx + .5 < cx ? 1.08 : .9)); } } }
     drawTile(nm, (x, y, r) => buf[y * 32 + x] ? [...buf[y * 32 + x], 255] : [0, 0, 0, 0], true); }
+  for (const [k, base, hi] of CRYS) { const B0 = hexRGB(base), H0 = hexRGB(hi); drawTile('lamp_' + k, (x, y, r) => { const e = Math.min(x, y, 31 - x, 31 - y); if (e < 3) return jit(hexRGB(e === 0 ? '#2c2c30' : '#55565c'), r, .1);
+    const d = Math.hypot(x - 15.5, y - 15.5); if ((x === 15 || x === 16 || y === 15 || y === 16) && d > 7) return jit(hexRGB('#45464c'), r, .1); const t = Math.max(0, 1 - d / 14); return jit([B0[0] + (H0[0] - B0[0]) * t, B0[1] + (H0[1] - B0[1]) * t, B0[2] + (H0[2] - B0[2]) * t], r, .06); }, true); }
   // ore crystals: six faceted sides, dark root to a bright tip, with a glow map of their own
   for (const [k, base, hi, lo, gl] of CRYS) { const B0 = hexRGB(base), H0 = hexRGB(hi), L0 = hexRGB(lo), G0 = hexRGB(gl), FAC = [1.08, .9, .72, .62, .76, .96];
     drawTile('crys_' + k, (x, y, r) => { const f = Math.min(5, Math.floor(x / 5.34)), fx = x - f * 5.34, t = 1 - y / 31; let c = t < .5 ? [L0[0] + (B0[0] - L0[0]) * t * 2, L0[1] + (B0[1] - L0[1]) * t * 2, L0[2] + (B0[2] - L0[2]) * t * 2] : [B0[0] + (H0[0] - B0[0]) * (t - .5) * 2, B0[1] + (H0[1] - B0[1]) * (t - .5) * 2, B0[2] + (H0[2] - B0[2]) * (t - .5) * 2];
       c = sh(c, FAC[f]); if (fx < .9) c = sh(H0, .95); if (hash3(x, y, f, 31) < .012) c = H0; return jit(c, r, .05); }, true);
-    glowTile('crys_' + k, (x, y) => { const t = 1 - y / 31, f = Math.floor(x / 5.34), e = (x - f * 5.34 < .9 ? 1.25 : 1) * (.2 + .5 * t) * (k === 'coal_ore' ? .5 : 1); return [G0[0] * e, G0[1] * e, G0[2] * e]; }, true); }
+    glowTile('crys_' + k, (x, y) => { const t = 1 - y / 31, f = Math.floor(x / 5.34), e = (x - f * 5.34 < .9 ? 1.25 : 1) * (.2 + .5 * t); return [G0[0] * e, G0[1] * e, G0[2] * e]; }, true); }
   const planksHi = (x, y, r) => { const row = y >> 3, ly = y & 7, seam = ((row * 13 + 5) % 32); let c = jit(sh(WOOD, .92 + hash3(row, 0, 0, 4) * .14), r, .06); c = sh(c, 1 + N2(x * .25, y * 2 + row * 9, 2) * .1); if (ly === 7) c = sh(c, .55); else if (ly === 0) c = sh(c, 1.1); if (x === seam) c = sh(c, .6); if ((x === (seam + 2) % 32 || x === (seam + 29) % 32) && ly === 3) c = hexRGB('#4a3a2a'); return c; };
   drawTile('planks', planksHi, true);
   drawTile('log_side', (x, y, r) => { let c = jit(BARK, r, .14); const rid = N2(x * 1.8, y * .12, 1.2); c = sh(c, 1 + rid * .28); if (hash3(x, y >> 2, 0, 6) < .05) c = sh(c, .6); if (N2(x, y + 70, 5) > .5) c = jit(hexRGB('#4f7a2e'), r, .25); return c; }, true);
@@ -609,6 +617,7 @@ function itemIcon(id) {
       x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
       x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
     }
+  } else if (it.crys) { const cr = CRYS.find(q => q[0] === it.crys), [b0, h0, l0] = [cr[1], cr[2], cr[3]]; c = pix(p => { p(l0, [7, 12, 3, 3], [4, 11, 2, 3], [11, 10, 2, 4]); p(b0, [7, 4, 3, 8], [4, 7, 2, 4], [11, 6, 2, 4]); p(h0, [8, 2, 1, 3], [7, 4, 1, 6], [4, 6, 1, 2], [11, 5, 1, 2]); });
   } else if (it.tool) { const m = it.key.split('_')[0]; c = toolIcon(it.tool.type, m === 'club' || m === 'wood' ? 'wood' : m); }
   else {
     const k = it.key;

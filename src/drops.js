@@ -36,8 +36,8 @@ function voxelIcon(cv) {
 function dropGeo(id) {
   let r = DROPS.geo.get(id); if (r) return r;
   const it = ITEMS[id], b = it.block !== undefined && it.key !== 'blast_charge' ? BLOCKS[it.block] : null;
-  const cr = CRYS.find(c => c[0] === (b && b.oreLight ? b.key : it.key === 'coal' ? 'coal_ore' : ''));
-  if (cr) { r = { g: crystalGeo(cr), m: 'crys_' + cr[0], h: .26 }; if (!DROPS.mats[r.m]) DROPS.mats[r.m] = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x666666, emissive: new THREE.Color(cr[4]).multiplyScalar(cr[0] === 'coal_ore' ? .25 : .45) }); }
+  const ck = it.crys || (b && b.shape === 'crystal' ? b.key.slice(8) : ''), cr = ck ? CRYS.find(c => c[0] === ck) : null;
+  if (cr) { r = { g: crystalGeo(cr), m: 'crys_' + cr[0], h: .26 }; if (!DROPS.mats[r.m]) DROPS.mats[r.m] = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x666666, emissive: new THREE.Color(cr[4]).multiplyScalar(.45) }); }
   else if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
     const sy = b.shape === 'slab' ? .5 : 1, g = new THREE.BoxGeometry(.3, .3 * sy, .3), uv = g.attributes.uv;
     for (let f = 0; f < 6; f++) { const t = b.faces[f]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }

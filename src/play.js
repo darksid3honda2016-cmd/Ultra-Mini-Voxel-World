@@ -90,7 +90,7 @@ function updatePlayer(dt) {
   if (cr.hunger && !P.spectator) bodyTick(dt, bx, bz);
   else { P.cold = 0; P.temp = 37; BODY.air = airTemp(P.pos.x, P.pos.y, P.pos.z); }
   P.hurtT = Math.max(0, P.hurtT - dt);
-  for (const k in P.fx) { P.fx[k] -= dt; if (P.fx[k] <= 0) { delete P.fx[k]; toast({ stam: 'The stamina tonic wore off', warm: 'The warming draught wore off', night: 'Your night sight fades' }[k] || ''); } }
+  for (const k in P.fx) { P.fx[k] -= dt; if (P.fx[k] <= 0) { delete P.fx[k]; toast({ stam: 'The stamina tonic wore off', warm: 'The warming draught wore off', night: 'Your night sight fades', cool: 'The cooling tonic wore off' }[k] || ''); } }
   if (P.fx.stam > 0) P.stamina = 100;
   return moving;
 }
@@ -127,6 +127,7 @@ function bodyTick(dt, bx, bz) {
   const gs = gearStats();
   if (felt < 20) felt = Math.min(20, felt + gs.cold * 1.2); else if (felt > 27) felt = Math.max(27, felt - gs.heat * 1.2);
   if (P.fx.warm > 0) felt += 16;
+  if (P.fx.cool > 0 && felt > 22) felt = Math.max(22, felt - 18);
   if (P.inWater) felt -= 7;
   BODY.felt = felt;
   const t0 = P.temp;
@@ -365,7 +366,7 @@ function useAction() {
   }
   if (it && it.use === 'drink') { if (P.water < 20 || P.temp > 37.5) { drink(it.drink, .8); useHeld(); if (!R().unlimited) addItem(I.vial, 1); toast('Refreshing'); } return; }
   if (it && it.food) { if (P.hunger < 20 || P.hp < 20) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
-  if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
+  if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } if (it.fx === 'cool') P.temp = Math.min(P.temp, 37); useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
