@@ -1,0 +1,385 @@
+// ===== Ultra Mini Voxel: core (math, noise, block + item registry, procedural art) =====
+const CS = 16, WH = 64, SEA = 22, MN = 4, MF = 16; // chunk size, world height, sea level, micro subdivisions per metre (25 cm)
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash3(x, y, z, s) { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function strSeed(s) { if (/^-?\d+$/.test(s)) return parseInt(s) | 0; let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h | 0; }
+
+// --- Simplex noise (Gustavson), seeded ---
+function makeNoise(seed) {
+  const r = mulberry32(seed), p = new Uint8Array(512), perm = [];
+  for (let i = 0; i < 256; i++) perm[i] = i;
+  for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0; [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  for (let i = 0; i < 512; i++) p[i] = perm[i & 255];
+  const g3 = [1,1,0,-1,1,0,1,-1,0,-1,-1,0,1,0,1,-1,0,1,1,0,-1,-1,0,-1,0,1,1,0,-1,1,0,1,-1,0,-1,-1];
+  const F2 = .5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6, F3 = 1 / 3, G3 = 1 / 6;
+  function n2(x, y) {
+    const s = (x + y) * F2, i = Math.floor(x + s), j = Math.floor(y + s), t = (i + j) * G2;
+    const x0 = x - i + t, y0 = y - j + t, i1 = x0 > y0 ? 1 : 0, j1 = 1 - i1;
+    const x1 = x0 - i1 + G2, y1 = y0 - j1 + G2, x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2;
+    const ii = i & 255, jj = j & 255; let n = 0, tt, g;
+    tt = .5 - x0 * x0 - y0 * y0; if (tt > 0) { g = (p[ii + p[jj]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x0 + g3[g + 1] * y0); }
+    tt = .5 - x1 * x1 - y1 * y1; if (tt > 0) { g = (p[ii + i1 + p[jj + j1]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x1 + g3[g + 1] * y1); }
+    tt = .5 - x2 * x2 - y2 * y2; if (tt > 0) { g = (p[ii + 1 + p[jj + 1]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x2 + g3[g + 1] * y2); }
+    return 70 * n;
+  }
+  function n3(x, y, z) {
+    const s = (x + y + z) * F3, i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s), t = (i + j + k) * G3;
+    const x0 = x - i + t, y0 = y - j + t, z0 = z - k + t; let i1, j1, k1, i2, j2, k2;
+    if (x0 >= y0) { if (y0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 1; k2 = 0; } else if (x0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 0; k2 = 1; } else { i1 = 0; j1 = 0; k1 = 1; i2 = 1; j2 = 0; k2 = 1; } }
+    else { if (y0 < z0) { i1 = 0; j1 = 0; k1 = 1; i2 = 0; j2 = 1; k2 = 1; } else if (x0 < z0) { i1 = 0; j1 = 1; k1 = 0; i2 = 0; j2 = 1; k2 = 1; } else { i1 = 0; j1 = 1; k1 = 0; i2 = 1; j2 = 1; k2 = 0; } }
+    const x1 = x0 - i1 + G3, y1 = y0 - j1 + G3, z1 = z0 - k1 + G3, x2 = x0 - i2 + 2 * G3, y2 = y0 - j2 + 2 * G3, z2 = z0 - k2 + 2 * G3, x3 = x0 - 1 + .5, y3 = y0 - 1 + .5, z3 = z0 - 1 + .5;
+    const ii = i & 255, jj = j & 255, kk = k & 255; let n = 0, tt, g;
+    tt = .6 - x0 * x0 - y0 * y0 - z0 * z0; if (tt > 0) { g = (p[ii + p[jj + p[kk]]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x0 + g3[g + 1] * y0 + g3[g + 2] * z0); }
+    tt = .6 - x1 * x1 - y1 * y1 - z1 * z1; if (tt > 0) { g = (p[ii + i1 + p[jj + j1 + p[kk + k1]]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x1 + g3[g + 1] * y1 + g3[g + 2] * z1); }
+    tt = .6 - x2 * x2 - y2 * y2 - z2 * z2; if (tt > 0) { g = (p[ii + i2 + p[jj + j2 + p[kk + k2]]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x2 + g3[g + 1] * y2 + g3[g + 2] * z2); }
+    tt = .6 - x3 * x3 - y3 * y3 - z3 * z3; if (tt > 0) { g = (p[ii + 1 + p[jj + 1 + p[kk + 1]]] % 12) * 3; tt *= tt; n += tt * tt * (g3[g] * x3 + g3[g + 1] * y3 + g3[g + 2] * z3); }
+    return 32 * n;
+  }
+  function fbm2(x, y, o = 4) { let a = 1, f = 1, s = 0, m = 0; for (let i = 0; i < o; i++) { s += a * n2(x * f, y * f); m += a; a *= .5; f *= 2; } return s / m; }
+  return { n2, n3, fbm2 };
+}
+
+// ===== Blocks =====
+const BLOCKS = [], B = {};
+const TILES = {}; let tileCount = 0;
+const tile = n => (n in TILES) ? TILES[n] : (TILES[n] = tileCount++);
+function defB(key, name, o = {}) {
+  const d = Object.assign({ key, name, solid: true, opaque: true, cutout: false, liquid: false, shape: 'cube', hard: 1, tool: null, tier: 0, light: 0, drop: key }, o);
+  const t = o.tex || key; let f;
+  if (typeof t === 'string') f = [t, t, t, t, t, t];
+  else if (t.length === 3) f = [t[2], t[2], t[0], t[1], t[2], t[2]]; // [top,bottom,side]
+  else f = t;
+  d.faces = f.map(tile); d.id = BLOCKS.length; BLOCKS.push(d); B[key] = d.id; return d;
+}
+defB('air', 'Air', { solid: false, opaque: false, shape: 'none', drop: null });
+defB('bedrock', 'Bedrock', { hard: Infinity, drop: null });
+defB('stone', 'Stone', { hard: 4, tool: 'pick', tier: 1, drop: 'cobble' });
+defB('cobble', 'Cobblestone', { hard: 4, tool: 'pick', tier: 1 });
+defB('dirt', 'Dirt', { hard: 1, tool: 'shovel' });
+defB('grass', 'Grass block', { hard: 1.1, tool: 'shovel', drop: 'dirt', tex: ['grass_top', 'dirt', 'grass_side'] });
+defB('sand', 'Sand', { hard: .9, tool: 'shovel' });
+defB('gravel', 'Gravel', { hard: 1.1, tool: 'shovel' });
+defB('clay', 'Clay', { hard: 1.2, tool: 'shovel' });
+defB('sandstone', 'Sandstone', { hard: 3.2, tool: 'pick', tier: 1 });
+defB('snow', 'Snowy dirt', { hard: 1, tool: 'shovel', drop: 'dirt', tex: ['snow', 'dirt', 'snow_side'] });
+defB('water', 'Water', { solid: false, opaque: false, liquid: true, shape: 'liquid', hard: Infinity, drop: null, lvl: 0 });
+for (let i = 1; i <= 4; i++) defB('flow' + i, 'Water', { solid: false, opaque: false, liquid: true, shape: 'liquid', hard: Infinity, drop: null, tex: 'water', lvl: i });
+defB('log', 'Log', { hard: 2.6, tool: 'axe', tex: ['log_top', 'log_top', 'log_side'] });
+defB('log_x', 'Log', { hard: 2.6, tool: 'axe', drop: 'log', tex: ['log_side_r', 'log_side_r', 'log_side_r', 'log_side_r', 'log_top', 'log_top'].map((t, i) => i < 2 ? 'log_top' : t) });
+defB('log_z', 'Log', { hard: 2.6, tool: 'axe', drop: 'log', tex: ['log_side_r', 'log_side_r', 'log_side', 'log_side', 'log_top', 'log_top'] });
+BLOCKS[B.log_x].faces = ['log_top', 'log_top', 'log_side_r', 'log_side_r', 'log_side_r', 'log_side_r'].map(tile);
+defB('leaves', 'Leaves', { opaque: false, cutout: true, hard: .35, drop: null });
+defB('pine_leaves', 'Pine needles', { opaque: false, cutout: true, hard: .35, drop: null });
+defB('planks', 'Planks', { hard: 2, tool: 'axe' });
+defB('plank_slab', 'Plank slab', { opaque: false, shape: 'slab', hard: 1.5, tool: 'axe', tex: 'planks' });
+defB('moss_stone', 'Mossy stone', { hard: 4, tool: 'pick', tier: 1, drop: 'cobble' });
+defB('lichen_stone', 'Lichen stone', { hard: 4, tool: 'pick', tier: 1, drop: 'cobble' });
+defB('cracked_stone', 'Cracked stone', { hard: 3, tool: 'pick', tier: 1, drop: 'cobble' });
+defB('coal_ore', 'Coal ore', { hard: 5, tool: 'pick', tier: 1, drop: 'coal' });
+defB('copper_ore', 'Copper ore', { hard: 6, tool: 'pick', tier: 2 });
+defB('iron_ore', 'Iron ore', { hard: 7, tool: 'pick', tier: 3 });
+defB('brick', 'Brick', { hard: 5, tool: 'pick', tier: 1 });
+defB('glass', 'Glass', { opaque: false, cutout: true, hard: .5, drop: null });
+defB('concrete', 'Concrete', { hard: 6, tool: 'pick', tier: 1 });
+defB('metal_block', 'Iron block', { hard: 8, tool: 'pick', tier: 3 });
+defB('thatch', 'Thatch', { hard: .7 });
+const plant = { solid: false, opaque: false, cutout: true, shape: 'cross', hard: 0.05 };
+defB('tallgrass', 'Tall grass', Object.assign({}, plant, { drop: null }));
+defB('flower_red', 'Red poppy', plant); defB('flower_yellow', 'Sunbell', plant); defB('flower_blue', 'Blue cornflower', plant);
+defB('berry_bush', 'Berry bush', Object.assign({}, plant, { hard: .3 }));
+defB('bush_empty', 'Picked bush', Object.assign({}, plant, { hard: .3, drop: 'berry_bush' }));
+defB('deadbush', 'Dead bush', Object.assign({}, plant, { drop: 'stick' }));
+defB('cactus', 'Cactus', { hard: .8, tex: ['cactus_top', 'cactus_top', 'cactus_side'] });
+defB('torch', 'Torch', Object.assign({}, plant, { light: 12 }));
+defB('campfire', 'Campfire', { solid: false, opaque: false, shape: 'campfire', hard: 1, tool: 'axe', light: 14, tex: 'log_side' });
+defB('workbench', 'Workbench', { hard: 2, tool: 'axe', tex: ['bench_top', 'planks', 'bench_side'] });
+defB('kiln', 'Kiln', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
+BLOCKS[B.kiln].faces = ['kiln_side', 'kiln_side', 'kiln_top', 'cobble', 'kiln_front', 'kiln_front'].map(tile);
+defB('chest', 'Chest', { hard: 2, tool: 'axe' });
+BLOCKS[B.chest].faces = ['chest_side', 'chest_side', 'chest_top', 'chest_top', 'chest_front', 'chest_front'].map(tile);
+for (const k of ['door_cx', 'door_cz', 'door_ox', 'door_oz']) defB(k, 'Door', { opaque: false, shape: 'door', hard: 1.8, tool: 'axe', drop: 'door', tex: 'door', solid: k[5] === 'c' || true });
+defB('roots', 'Rooted dirt', { hard: 1.2, tool: 'shovel', drop: 'dirt' });
+defB('brazier', 'Brazier', { hard: Infinity, tex: ['brazier_top', 'cobble', 'brazier_side'], drop: null });
+defB('brazier_lit', 'Lit brazier', { hard: Infinity, shape: 'brazier', light: 15, tex: ['brazier_lit', 'cobble', 'brazier_side'], drop: null });
+defB('gate', 'Iron bars', { opaque: false, cutout: true, hard: Infinity, drop: null });
+defB('lantern', 'Lantern', { solid: false, opaque: false, shape: 'lantern', hard: .8, light: 15 });
+defB('micro', 'Carved block', { opaque: false, shape: 'micro', hard: .4, drop: null });
+defB('charge', 'Blast charge', { solid: false, opaque: false, shape: 'charge', hard: 0.05 });
+defB('pine_log', 'Pine log', { hard: 2.6, tool: 'axe', drop: 'log', tex: ['log_top', 'log_top', 'pine_side'] });
+defB('stone_bricks', 'Stone bricks', { hard: 4.5, tool: 'pick', tier: 1 });
+defB('mossy_bricks', 'Mossy stone bricks', { hard: 4.5, tool: 'pick', tier: 1 });
+defB('cracked_bricks', 'Cracked stone bricks', { hard: 3.5, tool: 'pick', tier: 1 });
+
+const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
+const isLiquid = id => BLOCKS[id].liquid;
+const isDoor = id => id >= B.door_cx && id <= B.door_oz;
+
+// ===== Items =====
+const ITEMS = [], I = {};
+function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 64 }, o); d.id = ITEMS.length; ITEMS.push(d); I[key] = d.id; return d; }
+// block items first, same ids as blocks
+for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
+ITEMS[B.air].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock']) ITEMS[B[k]].hidden = true;
+ITEMS[B.door_cx].hidden = true;
+const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
+defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
+defI('coal', 'Coal'); defI('copper_ingot', 'Copper ingot'); defI('iron_ingot', 'Iron ingot'); defI('moss_clump', 'Moss clump', { use: 'moss' });
+defI('ember_core', 'Ember core'); defI('relic', 'Shrine relic', { stack: 1 });
+defI('berries', 'Berries', { food: { hunger: 3, heal: 0 } });
+defI('raw_meat', 'Raw meat', { food: { hunger: 3, heal: 0 } });
+defI('cooked_meat', 'Roast meat', { food: { hunger: 8, heal: 3 } });
+defI('bandage', 'Fiber bandage', { use: 'heal', heal: 6 });
+defI('door', 'Wooden door', { door: true });
+defI('blast_charge', 'Blast charge', { block: B.charge });
+defI('club', 'Wooden club', tl('club', 0, 1, 4, 80));
+defI('flint_axe', 'Flint axe', tl('axe', 1, 2.4, 3, 70));
+defI('flint_pick', 'Flint pick', tl('pick', 1, 2.5, 2, 70));
+defI('stone_pick', 'Stone pick', tl('pick', 2, 3.6, 3, 150));
+defI('stone_axe', 'Stone axe', tl('axe', 2, 3.6, 4, 150));
+defI('stone_shovel', 'Stone shovel', tl('shovel', 2, 3.6, 2, 150));
+defI('stone_spear', 'Stone spear', tl('spear', 0, 1, 6, 130, { reach: 4.8 }));
+defI('copper_pick', 'Copper pick', tl('pick', 3, 5, 4, 260));
+defI('copper_axe', 'Copper axe', tl('axe', 3, 5, 5, 260));
+defI('copper_sword', 'Copper sword', tl('sword', 0, 1, 7, 240));
+defI('iron_pick', 'Iron pick', tl('pick', 4, 7, 5, 520));
+defI('iron_axe', 'Iron axe', tl('axe', 4, 7, 6, 520));
+defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
+defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
+defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
+defI('hide_armor', 'Hide armor', { stack: 1, armor: .22 });
+defI('copper_armor', 'Copper armor', { stack: 1, armor: .38 });
+defI('iron_armor', 'Iron armor', { stack: 1, armor: .52 });
+for (const [k, n] of [['raise', 'Raise'], ['dig', 'Dig'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
+
+// recipes: st = hand | bench | kiln | fire
+const RECIPES = [
+  ['planks', 4, [['log', 1]], 'hand'], ['stick', 4, [['planks', 2]], 'hand'], ['workbench', 1, [['planks', 4]], 'hand'],
+  ['club', 1, [['log', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
+  ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'hand'], ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'],
+  ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'], ['campfire', 1, [['log', 2], ['stick', 2], ['flint', 1]], 'hand'],
+  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
+  ['stone_pick', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'], ['stone_axe', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'],
+  ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'], ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
+  ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
+  ['kiln', 1, [['cobble', 8], ['clay', 2]], 'bench'], ['hide_armor', 1, [['hide', 5], ['fiber', 2]], 'bench'],
+  ['copper_pick', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'], ['copper_axe', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'],
+  ['copper_sword', 1, [['copper_ingot', 2], ['stick', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'],
+  ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'],
+  ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'],
+  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
+  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['cobble', 1, [['stone', 1]], 'hand'], ['stone_bricks', 4, [['stone', 4]], 'bench'], ['mossy_bricks', 1, [['stone_bricks', 1], ['moss_clump', 1]], 'hand'],
+  ['coal', 1, [['log', 2]], 'kiln'], ['copper_ingot', 1, [['copper_ore', 1], ['coal', 1]], 'kiln'], ['iron_ingot', 1, [['iron_ore', 1], ['coal', 2]], 'kiln'],
+  ['glass', 2, [['sand', 2], ['coal', 1]], 'kiln'], ['brick', 2, [['clay', 2], ['coal', 1]], 'kiln'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'kiln'],
+  ['sandstone', 1, [['sand', 2]], 'kiln'], ['cooked_meat', 1, [['raw_meat', 1]], 'fire'], ['berries', 1, [['berries', 1]], 'never'],
+].filter(r => r[3] !== 'never').map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
+const STATIONS = { hand: 'Hands', bench: 'Workbench', kiln: 'Kiln', fire: 'Campfire' };
+
+// ===== Procedural pixel art =====
+const TS = 32, ATW = 16; // tile px, atlas tiles per row
+const atlas = document.createElement('canvas'); atlas.width = atlas.height = TS * ATW;
+const actx = atlas.getContext('2d');
+const tileAvg = [], tileCov = [];
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function drawTile(name, fn, hi) {
+  const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
+  let ar = 0, ag = 0, ab = 0, an = 0;
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const c = hi ? fn(x, y, r) : fn(x >> 1, y >> 1, r); const o = (y * TS + x) * 4;
+    img.data[o] = clamp(c[0], 0, 255); img.data[o + 1] = clamp(c[1], 0, 255); img.data[o + 2] = clamp(c[2], 0, 255); img.data[o + 3] = c[3] === undefined ? 255 : c[3];
+    if (img.data[o + 3] > 100) { ar += c[0]; ag += c[1]; ab += c[2]; an++; }
+  }
+  actx.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS);
+  tileAvg[i] = an ? [ar / an, ag / an, ab / an] : [128, 128, 128]; tileCov[i] = an / (TS * TS);
+}
+const vn = (() => { const nz = makeNoise(4242); return (x, y, s) => nz.n2(x / s, y / s); })();
+const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const jit = (c, r, a) => sh(c, 1 + (r() - .5) * a);
+function voronoi(seedN, n, x, y) { const rr = mulberry32(seedN); let best = 9, second = 9, id = 0; for (let i = 0; i < n; i++) { const px = rr() * 16, py = rr() * 16; for (const ox of [-16, 0, 16]) for (const oy of [-16, 0, 16]) { const d = Math.hypot(x - px - ox, y - py - oy); if (d < best) { second = best; best = d; id = i; } else if (d < second) second = d; } } return { d: second - best, id }; }
+function crackAt(seedN, x, y, n) { const rr = mulberry32(seedN); for (let k = 0; k < n; k++) { let cx = rr() * 16, cy = rr() * 16; for (let s = 0; s < 9; s++) { if (Math.round(cx) === x && Math.round(cy) === y) return true; cx += rr() * 2 - 1; cy += rr() * 2 - .3; } } return false; }
+function buildArt() {
+  const STONE = hexRGB('#86837d'), DIRT = hexRGB('#7a5232'), GR = hexRGB('#5f9a3a'), SAND = hexRGB('#dcc98e'), BARK = hexRGB('#5a3d22'), WOOD = hexRGB('#b0844c');
+  const stone = (x, y, r) => { let c = jit(STONE, r, .14); c = sh(c, 1 + vn(x + 3, y, 5) * .12); if (crackAt(5, x, y, 2)) c = sh(c, .68); return c; };
+  drawTile('stone', stone);
+  drawTile('bedrock', (x, y, r) => jit(hexRGB(r() < .5 ? '#2c2a29' : '#4a4644'), r, .3));
+  const cob = (x, y, r, tint) => { const v = voronoi(77, 7, x, y); let c = jit(hexRGB(['#7d7a74', '#8e8a83', '#6f6c66', '#9a958c'][v.id % 4]), r, .12); if (v.d < 1.3) c = hexRGB('#3e3b37'); return tint ? tint(c, x, y, r) : c; };
+  drawTile('cobble', cob);
+  drawTile('moss_stone', (x, y, r) => cob(x, y, r, (c, x, y, r) => vn(x, y + 9, 4) > .05 ? jit(hexRGB(r() < .3 ? '#5c8a34' : '#4c7a2c'), r, .2) : c));
+  drawTile('lichen_stone', (x, y, r) => { const c = stone(x, y, r); return vn(x * 2, y * 2 + 40, 3) > .45 ? jit(hexRGB('#c4c25a'), r, .2) : c; });
+  drawTile('cracked_stone', (x, y, r) => { const c = stone(x, y, r); return crackAt(91, x, y, 6) ? sh(c, .45) : c; });
+  const dirt = (x, y, r) => { let c = jit(DIRT, r, .2); if (r() < .06) c = hexRGB('#9a8a74'); return sh(c, 1 + vn(x, y, 4) * .1); };
+  drawTile('dirt', dirt);
+  drawTile('roots', (x, y, r) => (crackAt(13, x, y, 4) ? jit(hexRGB('#c9a777'), r, .1) : dirt(x, y, r)));
+  drawTile('grass_top', (x, y, r) => { let c = jit(GR, r, .22); c = sh(c, 1 + vn(x, y, 3) * .15); if (r() < .05) c = hexRGB('#86c050'); return c; });
+  drawTile('grass_side', (x, y, r) => { const edge = 3 + ((hash3(x, 0, 0, 3) * 3) | 0); return y < edge ? sh(jit(GR, r, .2), y === edge - 1 ? .8 : 1) : dirt(x, y, r); });
+  drawTile('snow', (x, y, r) => jit(hexRGB('#eef3f7'), r, .06));
+  drawTile('snow_side', (x, y, r) => { const edge = 3 + ((hash3(x, 0, 0, 7) * 2) | 0); return y < edge ? jit(hexRGB('#eef3f7'), r, .06) : dirt(x, y, r); });
+  drawTile('sand', (x, y, r) => { let c = jit(SAND, r, .08); if ((y + Math.round(Math.sin(x * .7) * 1.2)) % 5 === 0) c = sh(c, .93); return c; });
+  drawTile('sandstone', (x, y, r) => { let c = jit(hexRGB('#d2b97a'), r, .06); if (y % 5 === 0) c = sh(c, .82); if (y % 5 === 1) c = sh(c, 1.06); return c; });
+  drawTile('gravel', (x, y, r) => { const v = voronoi(31, 11, x, y); let c = jit(hexRGB(['#8a857f', '#6b6763', '#a39d94', '#7a6f66'][v.id % 4]), r, .14); if (v.d < .9) c = hexRGB('#4a4642'); return c; });
+  drawTile('clay', (x, y, r) => { let c = jit(hexRGB('#9ea7b3'), r, .05); if ((x + y * 3) % 11 === 0) c = sh(c, .9); return c; });
+  drawTile('water', (x, y, r) => { let c = jit(hexRGB('#2f74c0'), r, .06); if (Math.sin(x * .8 + y * .35) > .92) c = hexRGB('#7fb4ea'); return [...c, 190]; });
+  drawTile('log_side', (x, y, r) => { let c = jit(BARK, r, .15); if ((x + ((hash3(0, y >> 2, 0, 1) * 3) | 0)) % 4 === 0) c = sh(c, .7); return c; });
+  drawTile('pine_side', (x, y, r) => { let c = jit(hexRGB('#4a3020'), r, .15); if ((x * 2 + (y >> 1)) % 5 === 0) c = sh(c, .65); return c; });
+  drawTile('log_side_r', (x, y, r) => { let c = jit(BARK, r, .15); if ((y + ((hash3(x >> 2, 0, 0, 1) * 3) | 0)) % 4 === 0) c = sh(c, .7); return c; });
+  drawTile('log_top', (x, y, r) => { const d = Math.hypot(x - 7.5, y - 7.5); if (d > 7) return jit(BARK, r, .15); return jit(sh(WOOD, Math.floor(d) % 2 ? .82 : 1), r, .06); });
+  const leaf = col => (x, y, r) => { if (r() < .14) return [0, 0, 0, 0]; let c = jit(hexRGB(col), r, .3); return sh(c, 1 + vn(x, y, 2) * .2); };
+  // leaves: overlapping leaf clusters with soft shading and a few see-through gaps (tileable, low noise)
+  const leafHi = (col, seedN, needle) => { const rr = mulberry32(seedN), L = []; for (let i = 0; i < (needle ? 46 : 30); i++) L.push([rr() * 32, rr() * 32, needle ? 1.2 + rr() * .8 : 3 + rr() * 2.6, needle ? 3.5 + rr() * 2.5 : 2.2 + rr() * 1.8, rr() * Math.PI, .82 + rr() * .3]);
+    const base = hexRGB(col);
+    return (x, y, r) => { let best = null, bd = 9;
+      for (const l of L) for (const ox of [-32, 0, 32]) for (const oy of [-32, 0, 32]) { const dx = x + .5 - l[0] - ox, dy = y + .5 - l[1] - oy, ca = Math.cos(l[4]), sa = Math.sin(l[4]); const u = (dx * ca + dy * sa) / l[2], v = (-dx * sa + dy * ca) / l[3], q = u * u + v * v; if (q < 1 && q < bd + .35) { if (!best || l[1] + oy < best[1] + 99) { best = [l, u, v, q, oy]; bd = q; } } }
+      if (!best) { const h = hash3(x >> 1, y >> 1, seedN, 4); return h < .5 ? [0, 0, 0, 0] : sh(base, .42); }
+      const [l, u, v, q] = best; let c = sh(base, l[5] * (1.12 - q * .38 - v * .1)); if (Math.abs(v) < .14 && !needle) c = sh(c, .86); return jit(c, r, .06); }; };
+  drawTile('leaves', leafHi('#4a8a2e', 71, false), true); drawTile('pine_leaves', leafHi('#2f6440', 72, true), true);
+  const planks = (x, y, r) => { let c = jit(WOOD, r, .07); if (y % 4 === 3) c = sh(c, .62); if (x === ((y >> 2) * 5 + 3) % 16) c = sh(c, .7); if ((x + y * 7) % 13 === 0) c = sh(c, .9); return c; };
+  drawTile('planks', planks);
+  const ore = (spec) => (x, y, r) => { const c = stone(x, y, r); const v = voronoi(spec.s, 5, x, y); return v.d > 2.2 && hash3(v.id, 0, 0, spec.s) < .8 ? jit(hexRGB(spec.c[(x + y) % spec.c.length]), r, .15) : c; };
+  drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
+  drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
+  drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  drawTile('brick', (x, y, r) => { const row = y >> 2, off = row % 2 ? 4 : 0; if (y % 4 === 3 || (x + off) % 8 === 7) return jit(hexRGB('#c8c0b2'), r, .05); return jit(hexRGB('#a24a32'), r, .12); });
+  drawTile('glass', (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15) ? [210, 228, 235, 255] : (x - y === 3 || x - y === 5) && x > 3 && x < 12 ? [255, 255, 255, 200] : [200, 230, 240, 45]);
+  drawTile('concrete', (x, y, r) => jit(hexRGB('#b8b6b0'), r, .04));
+  drawTile('metal_block', (x, y, r) => { let c = jit(hexRGB('#b9c0c6'), r, .04); if (x === 0 || y === 0) c = sh(c, 1.15); if (x === 15 || y === 15) c = sh(c, .7); if ((x === 2 || x === 13) && (y === 2 || y === 13)) c = hexRGB('#6d757c'); return c; });
+  drawTile('thatch', (x, y, r) => { let c = jit(hexRGB('#c9a54e'), r, .12); if ((x + y * 2) % 4 === 0) c = sh(c, .78); if (y % 6 === 5) c = sh(c, .7); return c; });
+  const cross = fn => (x, y, r) => { const c = fn(x, y, r); return c || [0, 0, 0, 0]; };
+  drawTile('tallgrass', cross((x, y, r) => { for (const bx of [3, 6, 8, 11, 13]) { const lean = Math.round((15 - y) * ((bx % 3) - 1) * .15); if (x === bx + lean && y > 3 + (bx * 7) % 5) return jit(hexRGB(bx % 2 ? '#5f9a3a' : '#79b04a'), r, .2); } }));
+  const flower = col => cross((x, y, r) => { if (x === 8 && y > 6) return hexRGB('#3f7d2a'); if ((x === 6 || x === 10) && y === 11) return hexRGB('#4f8d34'); const d = Math.hypot(x - 8, y - 5); if (d < 1) return hexRGB('#f3d34a'); if (d < 3.2) return jit(hexRGB(col), r, .1); });
+  drawTile('flower_red', flower('#d9332b')); drawTile('flower_yellow', flower('#f0b72c')); drawTile('flower_blue', flower('#4a6fe0'));
+  const bush = berry => cross((x, y, r) => { const d = Math.hypot(x - 8, (y - 9) * 1.2); if (d > 7) return; if (berry && hash3(x, y, 0, 11) < .12) return hexRGB('#c8233a'); return r() < .12 ? null : jit(hexRGB('#2f6a2a'), r, .3); });
+  drawTile('berry_bush', bush(true)); drawTile('bush_empty', bush(false));
+  drawTile('deadbush', cross((x, y, r) => { if (crackAt(17, x, 15 - y, 4) && y > 3) return jit(hexRGB('#8a6a3a'), r, .2); }));
+  drawTile('cactus_side', (x, y, r) => { let c = jit(hexRGB('#3f8a3c'), r, .1); if (x % 4 === 1) c = sh(c, .78); if (x % 4 === 3 && y % 5 === 2) c = hexRGB('#e8e2b0'); return c; });
+  drawTile('cactus_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 5 ? '#6ab04f' : '#3f8a3c'), r, .1));
+  drawTile('torch', cross((x, y, r) => { if (x >= 7 && x <= 8 && y >= 6) return hexRGB(y > 12 ? '#5a3d22' : '#7a5232'); if (x >= 6 && x <= 9 && y >= 2 && y < 6) return hexRGB(y < 4 ? '#ffe07a' : '#ff8a2a'); }));
+  drawTile('fire', cross((x, y, r) => { const w = (15 - y) * .45 - Math.abs(x - 7.5) + vn(x, y, 2) * 2; if (w > 2.5) return hexRGB(w > 4.5 ? '#fff0a0' : w > 3.4 ? '#ffb030' : '#ff5a1a'); }));
+  drawTile('bench_top', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || y === 0 || x === 15 || y === 15) return sh(c, .6); if ((x === 4 || x === 11) && y > 2 && y < 13) return hexRGB('#5a4a3a'); return c; });
+  drawTile('bench_side', (x, y, r) => { const c = planks(x, y, r); if (y < 3) return sh(c, .75); if ((x > 2 && x < 6 && y > 5 && y < 12)) return hexRGB(y < 8 ? '#a7a7a7' : '#6a4a2a'); return c; });
+  drawTile('kiln_side', (x, y, r) => cob(x, y, r));
+  drawTile('kiln_top', (x, y, r) => Math.hypot(x - 7.5, y - 7.5) < 4 ? jit(hexRGB('#2a2522'), r, .2) : cob(x, y, r));
+  drawTile('kiln_front', (x, y, r) => { if (x > 3 && x < 12 && y > 7 && y < 14) return y > 11 ? jit(hexRGB('#ff8a2a'), r, .3) : hexRGB('#1a1614'); return cob(x, y, r); });
+  drawTile('chest_side', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
+  drawTile('chest_top', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
+  drawTile('chest_front', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || x === 15 || y === 0 || y === 15 || y === 6) return sh(c, .55); if (x >= 7 && x <= 8 && y >= 5 && y <= 8) return hexRGB('#d8c070'); return c; });
+  drawTile('door', (x, y, r) => { let c = jit(hexRGB('#9c7040'), r, .07); if (x % 5 === 0) c = sh(c, .7); if (x === 0 || x === 15 || y === 0 || y === 15) c = sh(c, .55); if (x === 12 && y === 8) c = hexRGB('#2a2a2a'); return c; });
+  drawTile('brazier_side', (x, y, r) => { const c = cob(x, y, r); return y < 3 ? sh(c, 1.2) : c; });
+  drawTile('brazier_top', (x, y, r) => (x < 2 || y < 2 || x > 13 || y > 13) ? cob(x, y, r) : jit(hexRGB('#2a2522'), r, .3));
+  drawTile('brazier_lit', (x, y, r) => (x < 2 || y < 2 || x > 13 || y > 13) ? cob(x, y, r) : jit(hexRGB(r() < .5 ? '#ff7a2a' : '#ffd060'), r, .2));
+  drawTile('gate', (x, y, r) => (x % 5 === 2 || y === 1 || y === 14) ? jit(hexRGB('#5a5f66'), r, .15) : [0, 0, 0, 0]);
+  drawTile('lantern', (x, y, r) => (x < 2 || x > 13 || y < 2 || y > 13) ? hexRGB('#3a3d42') : jit(hexRGB('#ffc860'), r, .12));
+  drawTile('charge', (x, y, r) => { if (y < 3 && x > 6 && x < 9) return hexRGB('#ddd'); return jit(hexRGB((x + y) % 6 < 2 ? '#c8372d' : '#6a2a1a'), r, .1); });
+  // ---- 32 px high-detail materials: 1 m block built from 3 cm texels with material layers, fine cracks and moss ----
+  const N2 = (x, y, sc) => vn(x, y, sc);
+  const crackSet = (seed, n, len) => { const rr = mulberry32(seed), S = new Set(); for (let k = 0; k < n; k++) { let x = rr() * 32, y = rr() * 32, a = rr() * 6.28; for (let t = 0; t < len; t++) { S.add(((Math.round(x) + 32) % 32) + ((Math.round(y) + 32) % 32) * 32); a += (rr() - .5) * 1.1; x += Math.cos(a); y += Math.sin(a); if (rr() < .08) { S.add(((Math.round(x + 1) + 32) % 32) + ((Math.round(y) + 32) % 32) * 32); } } } return S; };
+  const brickAt = (x, y, rowH, bw) => { const row = Math.floor(y / rowH), off = row % 2 ? bw / 2 : 0, xx = (x + off) % 32, col = Math.floor(xx / bw); return { id: row * 7 + col, lx: xx % bw, ly: y % rowH, row, col, rowH, bw }; };
+  const MOSS = ['#4f7f2a', '#5e9a34', '#3f6a24', '#6fae3e', '#87c24a'].map(hexRGB);
+  const mossMask = (x, y, seed, amt, mortar) => N2(x * .9 + seed, y * .9, 7) * .55 + N2(x + seed * 3, y, 2.6) * .35 + (1 - y / 32) * .35 + (mortar ? .25 : 0) + amt;
+  const mossCol = (x, y, r, m) => { let c = MOSS[(r() * 5) | 0]; c = jit(c, r, .25); if (m < .62) c = sh(c, .72); if (N2(x * 3, y * 3, 1.3) > .55) c = sh(c, 1.18); return c; };
+  const stoneBrick = (opt) => { const cr = crackSet(opt.seed || 1, opt.cracks || 2, opt.clen || 9); return (x, y, r) => {
+    const b = brickAt(x, y, 8, 16), mortar = b.lx === 0 || b.ly === 0;
+    let c; if (mortar) c = jit(hexRGB('#4a4740'), r, .2); else {
+      const tone = .86 + hash3(b.id, 3, opt.seed || 1, 5) * .26; c = sh(jit(hexRGB('#8d8a83'), r, .16), tone * (1 + N2(x, y, 3) * .1));
+      if (b.ly === 1) c = sh(c, 1.14); else if (b.ly === 7) c = sh(c, .76); if (b.lx === 1) c = sh(c, 1.06); else if (b.lx === 15) c = sh(c, .84);
+      if (r() < .05) c = sh(c, .8); if (cr.has(x + y * 32)) c = sh(c, .42); }
+    if (opt.moss) { const m = mossMask(x, y, opt.seed || 1, opt.moss - 1, mortar); if (m > .55) return mossCol(x, y, r, m); }
+    return c; }; };
+  drawTile('stone_bricks', stoneBrick({ seed: 11, cracks: 2, clen: 7 }), true);
+  drawTile('mossy_bricks', stoneBrick({ seed: 12, cracks: 3, clen: 9, moss: 1.04 }), true);
+  drawTile('cracked_bricks', stoneBrick({ seed: 13, cracks: 9, clen: 14 }), true);
+  const stoneCr = crackSet(5, 3, 10);
+  const stoneHi = (x, y, r) => { let c = jit(STONE, r, .12); const st = N2(x * .25, y * 1.6, 4); c = sh(c, 1 + st * .13 + N2(x, y, 6) * .08); if (r() < .06) c = sh(c, r() < .5 ? 1.18 : .8); if (stoneCr.has(x + y * 32)) c = sh(c, .58); return c; };
+  drawTile('stone', stoneHi, true);
+  const vor32 = (seedN, n) => { const rr = mulberry32(seedN), pts = []; for (let i = 0; i < n; i++) pts.push([rr() * 32, rr() * 32]); return (x, y) => { let b = 1e9, s2 = 1e9, id = 0; for (let i = 0; i < n; i++) for (const ox of [-32, 0, 32]) for (const oy of [-32, 0, 32]) { const d = Math.hypot(x + .5 - pts[i][0] - ox, y + .5 - pts[i][1] - oy); if (d < b) { s2 = b; b = d; id = i; } else if (d < s2) s2 = d; } return { d: s2 - b, id }; }; };
+  const cobV = vor32(203, 11);
+  const cobHi = (x, y, r) => { const v = cobV(x, y); let c = jit(hexRGB(['#7d7a74', '#8e8a83', '#6f6c66', '#9a958c', '#85827a'][v.id % 5]), r, .12); c = sh(c, 1 + N2(x, y, 2) * .08); if (v.d < 1.3) c = jit(hexRGB('#57534c'), r, .15); else if (v.d < 2.4) c = sh(c, .82); else if (v.d > 6) c = sh(c, 1.08); return c; };
+  drawTile('cobble', cobHi, true); drawTile('kiln_side', cobHi, true);
+  drawTile('moss_stone', (x, y, r) => { const v = cobV(x, y), m = mossMask(x, y, 21, .02, v.d < 2.4); return m > .55 ? mossCol(x, y, r, m) : cobHi(x, y, r); }, true);
+  const crk = crackSet(91, 7, 14);
+  drawTile('cracked_stone', (x, y, r) => { const c = stoneHi(x, y, r); return crk.has(x + y * 32) ? sh(c, .38) : c; }, true);
+  drawTile('lichen_stone', (x, y, r) => { const c = stoneHi(x, y, r); const l = N2(x * 1.3, y * 1.3 + 40, 3); return l > .52 && r() < .75 ? jit(hexRGB(l > .66 ? '#c9c46a' : '#a9a85a'), r, .18) : c; }, true);
+  const dirtHi = (x, y, r) => { let c = jit(DIRT, r, .18); c = sh(c, 1 + N2(x, y, 4) * .12); const pb = N2(x * 2.2, y * 2.2, 1.6); if (pb > .62) c = jit(hexRGB('#9a8a74'), r, .15); else if (pb < -.6) c = sh(c, .75); return c; };
+  drawTile('dirt', dirtHi, true);
+  const grassTop = (x, y, r) => { let c = jit(GR, r, .24); c = sh(c, 1 + N2(x, y, 3) * .14 + N2(x * 2, y * 2, 1.2) * .08); const bl = hash3(x, y, 1, 8); if (bl < .07) c = hexRGB('#8cc656'); else if (bl > .95) c = sh(c, .72); return c; };
+  drawTile('grass_top', grassTop, true);
+  drawTile('grass_side', (x, y, r) => { const edge = 6 + Math.round(N2(x * 2, 0, 3) * 3 + hash3(x, 0, 0, 3) * 4); if (y < edge) return sh(jit(GR, r, .2), y >= edge - 1 ? .72 : 1 - y * .012); if (y === edge && hash3(x, 1, 0, 9) < .4) return sh(jit(GR, r, .2), .62); return dirtHi(x, y, r); }, true);
+  const planksHi = (x, y, r) => { const row = y >> 3, ly = y & 7, seam = ((row * 13 + 5) % 32); let c = jit(sh(WOOD, .92 + hash3(row, 0, 0, 4) * .14), r, .06); c = sh(c, 1 + N2(x * .25, y * 2 + row * 9, 2) * .1); if (ly === 7) c = sh(c, .55); else if (ly === 0) c = sh(c, 1.1); if (x === seam) c = sh(c, .6); if ((x === (seam + 2) % 32 || x === (seam + 29) % 32) && ly === 3) c = hexRGB('#4a3a2a'); return c; };
+  drawTile('planks', planksHi, true);
+  drawTile('log_side', (x, y, r) => { let c = jit(BARK, r, .14); const rid = N2(x * 1.8, y * .12, 1.2); c = sh(c, 1 + rid * .28); if (hash3(x, y >> 2, 0, 6) < .05) c = sh(c, .6); if (N2(x, y + 70, 5) > .5) c = jit(hexRGB('#4f7a2e'), r, .25); return c; }, true);
+  drawTile('brick', (x, y, r) => { const b = brickAt(x, y, 8, 16); if (b.lx === 0 || b.ly === 0) return jit(hexRGB('#c8c0b2'), r, .06); let c = sh(jit(hexRGB('#a24a32'), r, .12), .88 + hash3(b.id, 2, 2, 3) * .24); if (b.ly === 1) c = sh(c, 1.12); if (b.ly === 7) c = sh(c, .8); return c; }, true);
+  drawTile('sand', (x, y, r) => { let c = jit(SAND, r, .08); const rp = Math.sin(x * .38 + N2(x, y, 6) * 3 + y * .9); if (rp > .82) c = sh(c, .9); if (r() < .03) c = sh(c, 1.12); return c; }, true);
+  drawTile('gravel', (x, y, r) => { const v = voronoi(31, 16, x / 2, y / 2); let c = jit(hexRGB(['#8a857f', '#6b6763', '#a39d94', '#7a6f66'][v.id % 4]), r, .14); if (v.d < .6) c = hexRGB('#45413d'); else if (v.d > 2) c = sh(c, 1.08); return c; }, true);
+  for (let s = 0; s < 4; s++) drawTile('crack' + s, (x, y) => crackAt(200 + s, x, y, 2 + s * 3) ? [20, 15, 10, 220] : [0, 0, 0, 0]);
+}
+
+// water texture (own, tiled with world UVs)
+function makeWaterCanvas() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const im = x.createImageData(64, 64); const nz = makeNoise(99);
+  for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const v = nz.n2(i / 9, j / 9) * .5 + nz.n2(i / 4, j / 4) * .25; const o = (j * 64 + i) * 4; const l = v > .35 ? 1.35 : 1 + v * .2; im.data[o] = 40 * l; im.data[o + 1] = 110 * l; im.data[o + 2] = 185 * l; im.data[o + 3] = 175; }
+  x.putImageData(im, 0, 0); return c;
+}
+
+// ===== Icons =====
+const iconCache = {};
+function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
+function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
+const TIERC = { flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
+function toolIcon(type, mat) {
+  const h = TIERC[mat] || '#999', hd = '#6a4a2a';
+  return pix(p => {
+    const handle = () => { for (let i = 0; i < 10; i++) p(hd, [3 + i, 12 - i]); for (let i = 0; i < 9; i++) p('#8a6236', [4 + i, 12 - i]); };
+    if (type === 'pick') { handle(); p(h, [6, 1, 6, 2], [4, 2, 2, 2], [12, 2, 2, 2], [3, 4, 1, 2], [14, 4, 1, 2]); }
+    else if (type === 'axe') { handle(); p(h, [9, 1, 4, 6], [13, 2, 1, 4], [8, 2, 1, 3]); }
+    else if (type === 'shovel') { handle(); p(h, [11, 1, 4, 4], [10, 2, 1, 2]); }
+    else if (type === 'sword') { for (let i = 0; i < 9; i++) p(h, [5 + i, 10 - i, 2, 2]); p('#e8e8e8', [6, 9]); p(hd, [2, 12, 3, 3], [4, 10, 1, 4], [2, 9, 4, 1]); }
+    else if (type === 'spear') { for (let i = 0; i < 11; i++) p(hd, [2 + i, 14 - i]); p(h, [12, 1, 3, 3], [13, 0, 2, 1], [11, 3, 2, 1]); p('#c9b27a', [10, 5, 2, 2]); }
+    else if (type === 'club') { for (let i = 0; i < 7; i++) p(hd, [2 + i, 14 - i]); p('#9a6a36', [8, 2, 6, 6], [9, 1, 4, 1], [14, 4, 1, 3]); p('#6a4a2a', [10, 4, 2, 2]); }
+    else if (type === 'chisel') { for (let i = 0; i < 6; i++) p(hd, [3 + i, 13 - i, 2, 2]); p('#8a8a92', [9, 4, 2, 2], [10, 3, 2, 2], [11, 2, 2, 2], [12, 1, 2, 2]); }
+  });
+}
+function itemIcon(id) {
+  if (iconCache[id]) return iconCache[id];
+  const it = ITEMS[id]; let c;
+  if (it.block !== undefined && it.key !== 'blast_charge') {
+    const b = BLOCKS[it.block];
+    if (b.shape === 'cross' || b.shape === 'none') c = tileCanvas(b.faces[0]);
+    else {
+      c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+      const top = tileCanvas(b.faces[2]), side = tileCanvas(b.faces[4]), side2 = tileCanvas(b.faces[0]);
+      const sy = b.shape === 'slab' ? .5 : 1;
+      x.setTransform(.85, .45, -.85, .45, 16, 1 + (1 - sy) * 14); x.drawImage(top, 0, 0);
+      x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
+      x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
+    }
+  } else if (it.tool) { const m = it.key.split('_')[0]; c = toolIcon(it.tool.type, m === 'club' ? 'wood' : m); }
+  else {
+    const k = it.key;
+    c = pix(p => {
+      if (k === 'stick') { for (let i = 0; i < 12; i++) p('#8a6236', [2 + i, 13 - i]); }
+      else if (k === 'flint') p('#3a3a42', [5, 4, 6, 8], [4, 6, 1, 5], [11, 5, 2, 5]), p('#6a6a78', [6, 5, 2, 2]);
+      else if (k === 'fiber') { for (let i = 0; i < 4; i++) for (let j = 0; j < 12; j++) p(i % 2 ? '#8fb04a' : '#6f9a3a', [4 + i * 2 + (j > 6 ? 1 : 0), 2 + j]); p('#c9b27a', [3, 8, 10, 2]); }
+      else if (k === 'hide') p('#a8774a', [3, 3, 10, 10], [2, 5, 1, 6], [13, 5, 1, 6], [5, 2, 6, 1], [5, 13, 6, 1]), p('#8a5a32', [6, 6, 3, 3]);
+      else if (k === 'bone') p('#efe6d2', [4, 7, 8, 2], [2, 5, 3, 3], [2, 9, 3, 2], [11, 5, 3, 3], [11, 9, 3, 2]);
+      else if (k === 'coal') p('#222', [4, 5, 8, 7], [5, 4, 5, 9]), p('#555', [6, 6, 2, 1]);
+      else if (k.endsWith('ingot')) { const col = k[0] === 'c' ? ['#d0773a', '#f0a060'] : ['#c0c6cc', '#eef2f5']; p(col[0], [2, 7, 12, 5]); p(col[1], [4, 5, 10, 2]); }
+      else if (k === 'moss_clump') p('#4c7a2c', [3, 6, 10, 7], [5, 4, 6, 2]), p('#6fa040', [5, 6, 3, 2], [9, 8, 2, 2]);
+      else if (k === 'ember_core') p('#ff5a1a', [5, 4, 6, 8], [4, 6, 8, 4]), p('#ffd060', [7, 6, 2, 3]);
+      else if (k === 'relic') p('#3fd0c0', [6, 2, 4, 12], [4, 5, 8, 6]), p('#b8fff4', [7, 4, 1, 4]);
+      else if (k === 'berries') p('#c8233a', [4, 7, 3, 3], [8, 8, 3, 3], [6, 4, 3, 3], [9, 4, 3, 3]), p('#3f7d2a', [7, 2, 2, 2]);
+      else if (k === 'raw_meat') p('#d0505a', [3, 5, 10, 7]), p('#efc0c0', [5, 7, 4, 2]), p('#efe6d2', [12, 6, 2, 2]);
+      else if (k === 'cooked_meat') p('#8a4a22', [3, 5, 10, 7]), p('#b8703a', [5, 6, 5, 3]), p('#efe6d2', [12, 6, 2, 2]);
+      else if (k === 'bandage') p('#efe6d2', [3, 4, 10, 8]), p('#c9b27a', [3, 7, 10, 2]), p('#c8372d', [7, 5, 2, 6]);
+      else if (k === 'door') p('#9c7040', [4, 1, 8, 14]), p('#6a4a2a', [4, 1, 8, 1], [4, 14, 8, 1], [7, 2, 1, 12]), p('#222', [10, 8, 1, 1]);
+      else if (k === 'blast_charge') p('#c8372d', [4, 5, 8, 9]), p('#6a2a1a', [4, 8, 8, 2]), p('#ddd', [7, 1, 2, 4]);
+      else if (k.endsWith('armor')) { const col = k[0] === 'h' ? '#a8774a' : k[0] === 'c' ? '#d0773a' : '#c8ced4'; p(col, [3, 2, 3, 3], [10, 2, 3, 3], [3, 4, 10, 10]); p('#000', [6, 2, 4, 2]); p('rgba(0,0,0,.25)', [7, 6, 2, 7]); }
+      else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c' }[it.brush]; p(col, [5, 1, 6, 4]); }
+      else p('#f0f', [4, 4, 8, 8]);
+    });
+  }
+  return iconCache[id] = c.toDataURL();
+}
+for (const k of ['stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
