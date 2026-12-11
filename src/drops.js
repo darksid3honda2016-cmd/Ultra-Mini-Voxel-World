@@ -36,15 +36,29 @@ function voxelIcon(cv) {
 function dropGeo(id) {
   let r = DROPS.geo.get(id); if (r) return r;
   const it = ITEMS[id], b = it.block !== undefined && it.key !== 'blast_charge' ? BLOCKS[it.block] : null;
-  if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
+  const cr = CRYS.find(c => c[0] === (b && b.oreLight ? b.key : it.key === 'coal' ? 'coal_ore' : ''));
+  if (cr) { r = { g: crystalGeo(cr), m: 'crys_' + cr[0], h: .26 }; if (!DROPS.mats[r.m]) DROPS.mats[r.m] = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x666666, emissive: new THREE.Color(cr[4]).multiplyScalar(cr[0] === 'coal_ore' ? .25 : .45) }); }
+  else if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
     const sy = b.shape === 'slab' ? .5 : 1, g = new THREE.BoxGeometry(.3, .3 * sy, .3), uv = g.attributes.uv;
     for (let f = 0; f < 6; f++) { const t = b.faces[f]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     r = { g, m: 'cube', h: .15 * sy };
   } else r = { g: voxelIcon((itemIcon(id), iconCvs[id])), m: 'vox', h: .2 };
   DROPS.geo.set(id, r); return r;
 }
+// A small cluster of faceted crystals in the ore's colours, dark at the root and bright at the tips.
+function crystalGeo(cr) {
+  const P = [], C = [], lo = new THREE.Color(cr[3]), mid = new THREE.Color(cr[1]), hi = new THREE.Color(cr[2]);
+  const tri = (a, b, c, ca, cb, cc) => { P.push(...a, ...b, ...c); C.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b); };
+  for (const [tx, tz, L, R, ox, oz] of [[0, 0, .34, .075, 0, 0], [.35, .2, .24, .055, .06, .03], [-.3, -.25, .2, .05, -.05, -.03], [.15, -.4, .16, .04, .02, -.06]]) {
+    const d = new THREE.Vector3(tx, 1, tz).normalize(), u = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize(), v = new THREE.Vector3().crossVectors(d, u), o = new THREE.Vector3(ox, -.12, oz);
+    const at = (h, r, a) => o.clone().addScaledVector(d, h).addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).toArray(), ap = o.clone().addScaledVector(d, L).toArray();
+    for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3, a1 = a0 + Math.PI / 3, b0 = at(0, R, a0), b1 = at(0, R, a1), t0 = at(L * .72, R * .92, a0), t1 = at(L * .72, R * .92, a1), sh = .75 + .25 * Math.cos(a0 - 1), m2 = mid.clone().multiplyScalar(sh), h2 = hi.clone().multiplyScalar(sh);
+      tri(b0, b1, t1, lo, lo, m2); tri(b0, t1, t0, lo, m2, m2); tri(t0, t1, ap, m2, m2, h2); tri(b1, b0, o.toArray(), lo, lo, lo); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+}
 function dropCopies(d) {
-  const want = d.n >= 16 ? 3 : d.n >= 2 ? 2 : 1, r = dropGeo(d.id); if (d.g.children.length === want) return;
+  const want = d.n >= 16 ? 3 : d.n >= 2 ? 2 : 1, r = dropGeo(d.id); d.lift = r.m.startsWith('crys_') ? .26 : 0; if (d.g.children.length === want) return;
   while (d.g.children.length) d.g.remove(d.g.children[0]);
   for (let k = 0; k < want; k++) { const m = new THREE.Mesh(r.g, DROPS.mats[r.m]); m.position.set(k * .09 - (want - 1) * .045, k * .05, k * .07 - (want - 1) * .035); m.rotation.y = k * .5; d.g.add(m); }
 }
@@ -80,7 +94,7 @@ function updateDrops(dt) {
     } else if (!dropSolid(w.get(Math.floor(d.x), Math.floor(d.y - .3), Math.floor(d.z)))) d.land = false; // ground was dug out under it
     if (d.age > 300) { dropRemove(d); continue; }
     // float and turn slowly over a soft shadow
-    d.rot += dt * 1.5; const bob = d.land ? .16 + Math.sin(d.age * 2.6 + d.ph) * .06 : 0, far = dist > 56;
+    d.rot += dt * 1.5; const bob = d.land ? .16 + (d.lift || 0) + Math.sin(d.age * 2.6 + d.ph) * (.06 + (d.lift || 0) * .2) : 0, far = dist > 56;
     d.g.visible = !far; d.g.position.set(d.x, d.y + bob, d.z); d.g.rotation.set(0, d.rot, 0);
     if (!far && (d.land || d.age % .25 < dt)) { let gy = Math.floor(d.y - .15); for (let k = 0; k < 6 && gy > 0 && !dropSolid(w.get(Math.floor(d.x), gy, Math.floor(d.z))); k++) gy--; d.gy = gy + 1; }
     const hgt = d.y + bob - d.gy, sc = .42 * Math.max(.35, 1 - hgt * .35); d.sh.visible = !far && hgt < 4; d.sh.position.set(d.x, d.gy + .02, d.z); d.sh.scale.set(sc, 1, sc);

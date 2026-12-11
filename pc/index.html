@@ -4753,6 +4753,7 @@ for (let i = 0; i < 4; i++) defB('wheat_' + i, i === 3 ? 'Ripe wheat' : 'Wheat s
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
 // ores glow where they are open to the air: radius and light colour slot (0 is torch warm, 7 is lava)
+const CRYS = [['coal_ore', '#3a332e', '#8a7a6c', '#120f0e', '#ff8f3a'], ['copper_ore', '#e07a32', '#ffd2a6', '#7a3512', '#ff8a3a'], ['tin_ore', '#c9d6e2', '#ffffff', '#6f7f8e', '#bfe8ff'], ['iron_ore', '#cf9a76', '#fbe4d0', '#80523a', '#ffb98a'], ['glow_ore', '#2fe6d2', '#e8fffb', '#0b6e64', '#4ffff0'], ['voidsteel_ore', '#8d55ff', '#efe0ff', '#3b1676', '#b46cff']];
 for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
 for (const k of ['lava', 'lflow1', 'lflow2', 'lflow3']) BLOCKS[B[k]].lightHue = 7;
 const isDoor = id => id >= B.door_cx && id <= B.door_oz;
@@ -4911,8 +4912,8 @@ const tileAvg = [], tileCov = [], tileGrid = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 const glowCv = document.createElement('canvas'); glowCv.width = glowCv.height = TS * ATW; { const g = glowCv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, glowCv.width, glowCv.height); }
 // what a tile gives off in the dark: fn(x, y) on the 16 grid returns [r, g, b] or null
-function glowTile(name, fn) { const i = tile(name), g = glowCv.getContext('2d'), img = g.createImageData(TS, TS);
-  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x >> 1, y >> 1), o = (y * TS + x) * 4; if (c) { img.data[o] = Math.min(255, c[0]); img.data[o + 1] = Math.min(255, c[1]); img.data[o + 2] = Math.min(255, c[2]); } img.data[o + 3] = 255; }
+function glowTile(name, fn, hi) { const i = tile(name), g = glowCv.getContext('2d'), img = g.createImageData(TS, TS);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = hi ? fn(x, y) : fn(x >> 1, y >> 1), o = (y * TS + x) * 4; if (c) { img.data[o] = Math.min(255, c[0]); img.data[o + 1] = Math.min(255, c[1]); img.data[o + 2] = Math.min(255, c[2]); } img.data[o + 3] = 255; }
   g.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS); }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
@@ -5105,6 +5106,29 @@ function buildArt() {
   const grassTop = (x, y, r) => { let c = jit(GR, r, .24); c = sh(c, 1 + N2(x, y, 3) * .14 + N2(x * 2, y * 2, 1.2) * .08); const bl = hash3(x, y, 1, 8); if (bl < .07) c = hexRGB('#8cc656'); else if (bl > .95) c = sh(c, .72); return c; };
   drawTile('grass_top', grassTop, true);
   drawTile('grass_side', (x, y, r) => { const edge = 6 + Math.round(N2(x * 2, 0, 3) * 3 + hash3(x, 0, 0, 3) * 4); if (y < edge) return sh(jit(GR, r, .2), y >= edge - 1 ? .72 : 1 - y * .012); if (y === edge && hash3(x, 1, 0, 9) < .4) return sh(jit(GR, r, .2), .62); return dirtHi(x, y, r); }, true);
+  // ---- realistic soil and turf: lit pebbles, clods, mineral specks, streaked blades and a ragged turf edge ----
+  const pebR = mulberry32(4711), PEB = []; for (let i = 0; i < 20; i++) PEB.push([pebR() * 32, pebR() * 32, .8 + pebR() * pebR() * 2.3, hexRGB(['#8f7f68', '#7a6c5a', '#a08f78', '#635a4e', '#86765f'][i % 5])]);
+  const pebAt = (x, y) => { let best = null; for (const p of PEB) { let dx = x + .5 - p[0], dy = y + .5 - p[1]; dx -= Math.round(dx / 32) * 32; dy -= Math.round(dy / 32) * 32; const d = Math.hypot(dx, dy) / p[2]; if (d < 1.35 && (!best || d < best.d)) best = { d, dx: dx / p[2], dy: dy / p[2], c: p[3] }; } return best; };
+  const dirtReal = (x, y, r) => { let c = jit(DIRT, r, .12); c = sh(c, .9 + N2(x * .7, y * .7, 5) * .17 + N2(x * 2.6, y * 2.6, 1.4) * .09); if (N2(x * 1.3 + 17, y * 1.3, 3) < -.42) c = sh(c, .76);
+    const pb = pebAt(x, y); if (pb) { if (pb.d < 1) { c = jit(pb.c, r, .1); c = sh(c, 1.12 - (pb.dx + pb.dy) * .22 - pb.d * pb.d * .18); } else if (pb.dx + pb.dy > 0) c = sh(c, .66); }
+    if (r() < .018) c = sh(c, 1.45); return c; };
+  drawTile('dirt', dirtReal, true);
+  const GRD = hexRGB('#3f7426'), GRL = hexRGB('#93c95a');
+  const grassReal = (x, y, r) => { const st = N2(x * 1.9, y * .38, 1.2) * .5 + .5, tip = hash3(x, y >> 1, 2, 8); let k = clamp(st * .85 + N2(x, y, 4) * .25 + (tip > .9 ? .3 : 0), 0, 1);
+    let c = [GRD[0] + (GRL[0] - GRD[0]) * k, GRD[1] + (GRL[1] - GRD[1]) * k, GRD[2] + (GRL[2] - GRD[2]) * k]; if (tip < .06) c = sh(c, .62); return jit(c, r, .08); };
+  drawTile('grass_top', grassReal, true);
+  drawTile('grass_side', (x, y, r) => { const edge = 5 + Math.round(N2(x * 2.3, 0, 3) * 2.5 + hash3(x, 0, 0, 3) * 3) + (hash3(x, 2, 0, 5) < .3 ? 4 : 0); if (y < edge) return sh(grassReal(x, y, r), y >= edge - 2 ? .7 : 1 - y * .015); if (y < edge + 2) return sh(dirtReal(x, y, r), .6); return dirtReal(x, y, r); }, true);
+  // grass tufts (cut-out blades) that stand on grass blocks and lean with the wind
+  for (const [nm, sd, nb] of [['grass_tuft_a', 51, 15], ['grass_tuft_b', 52, 12]]) { const rr = mulberry32(sd), buf = new Array(1024).fill(null);
+    for (let i = 0; i < nb; i++) { const x0 = 2 + rr() * 28, h = 14 + rr() * 17, lean = (rr() - .5) * 12, w0 = 1.2 + rr() * 1.2, tone = .75 + rr() * .45;
+      for (let yy = 0; yy < h; yy++) { const t = yy / h, cx = x0 + lean * t * t, hw = w0 * (1 - t) + .25; for (let xx = Math.floor(cx - hw); xx <= Math.ceil(cx + hw); xx++) { if (xx < 0 || xx > 31 || Math.abs(xx + .5 - cx) > hw) continue; const py = 31 - yy;
+        const g = [GRD[0] * .7 + (GRL[0] * 1.05 - GRD[0] * .7) * t, GRD[1] * .7 + (GRL[1] * 1.05 - GRD[1] * .7) * t, GRD[2] * .7 + (GRL[2] * 1.05 - GRD[2] * .7) * t]; buf[py * 32 + xx] = sh(g, tone * (xx + .5 < cx ? 1.08 : .9)); } } }
+    drawTile(nm, (x, y, r) => buf[y * 32 + x] ? [...buf[y * 32 + x], 255] : [0, 0, 0, 0], true); }
+  // ore crystals: six faceted sides, dark root to a bright tip, with a glow map of their own
+  for (const [k, base, hi, lo, gl] of CRYS) { const B0 = hexRGB(base), H0 = hexRGB(hi), L0 = hexRGB(lo), G0 = hexRGB(gl), FAC = [1.08, .9, .72, .62, .76, .96];
+    drawTile('crys_' + k, (x, y, r) => { const f = Math.min(5, Math.floor(x / 5.34)), fx = x - f * 5.34, t = 1 - y / 31; let c = t < .5 ? [L0[0] + (B0[0] - L0[0]) * t * 2, L0[1] + (B0[1] - L0[1]) * t * 2, L0[2] + (B0[2] - L0[2]) * t * 2] : [B0[0] + (H0[0] - B0[0]) * (t - .5) * 2, B0[1] + (H0[1] - B0[1]) * (t - .5) * 2, B0[2] + (H0[2] - B0[2]) * (t - .5) * 2];
+      c = sh(c, FAC[f]); if (fx < .9) c = sh(H0, .95); if (hash3(x, y, f, 31) < .012) c = H0; return jit(c, r, .05); }, true);
+    glowTile('crys_' + k, (x, y) => { const t = 1 - y / 31, f = Math.floor(x / 5.34), e = (x - f * 5.34 < .9 ? 1.25 : 1) * (.2 + .5 * t) * (k === 'coal_ore' ? .5 : 1); return [G0[0] * e, G0[1] * e, G0[2] * e]; }, true); }
   const planksHi = (x, y, r) => { const row = y >> 3, ly = y & 7, seam = ((row * 13 + 5) % 32); let c = jit(sh(WOOD, .92 + hash3(row, 0, 0, 4) * .14), r, .06); c = sh(c, 1 + N2(x * .25, y * 2 + row * 9, 2) * .1); if (ly === 7) c = sh(c, .55); else if (ly === 0) c = sh(c, 1.1); if (x === seam) c = sh(c, .6); if ((x === (seam + 2) % 32 || x === (seam + 29) % 32) && ly === 3) c = hexRGB('#4a3a2a'); return c; };
   drawTile('planks', planksHi, true);
   drawTile('log_side', (x, y, r) => { let c = jit(BARK, r, .14); const rid = N2(x * 1.8, y * .12, 1.2); c = sh(c, 1 + rid * .28); if (hash3(x, y >> 2, 0, 6) < .05) c = sh(c, .6); if (N2(x, y + 70, 5) > .5) c = jit(hexRGB('#4f7a2e'), r, .25); return c; }, true);
@@ -5724,6 +5748,33 @@ function meshChunk(w, c, lod = 0) {
       }
     }
   }
+  // Living turf and ore crystals (near chunks only): wind-blown grass tufts on open grass, glowing crystal clusters on exposed ore faces.
+  if (!lod) {
+    const tufts = PCQ ? 3 : MOBILE ? 1 : 2, crysMax = PCQ ? 2 : 1, TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b');
+    for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
+      const id = d[cidx(x, y, z)]; if (id === B.air) continue;
+      if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
+        for (let k = 0; k < tufts; k++) { const hx = hash3(wx, y, wz, 40 + k), hz = hash3(wx, y, wz, 50 + k), ha = hash3(wx, y, wz, 60 + k) * Math.PI, hh = hash3(wx, y, wz, 70 + k);
+          const cx = wx + .15 + hx * .7, cz = wz + .15 + hz * .7, H = .5 + hh * .45, R = .42 + hh * .2, Y0 = y + 1 - .02, t = hh < .5 ? TA : TB, ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
+          for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
+            quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } } }
+      else if (BLOCKS[id].oreLight) { const wx = ox + x, wz = oz + z, ct = tile('crys_' + BLOCKS[id].key);
+        for (let f = 0; f < 6; f++) { if (f === 3) continue; const D = FACES[f].d, nx = x + D[0], ny = y + D[1], nz = z + D[2]; if (isOpq(g(nx, ny, nz))) continue;
+          const hn = hash3(wx, y, wz, 80 + f), n = hn < .45 ? 0 : 1 + Math.floor((hn - .45) / .55 * crysMax), lt = light(nx, ny, nz), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]);
+          for (let k = 0; k < n; k++) { const h1 = hash3(wx, y, wz, 90 + f * 7 + k), h2 = hash3(wx, y, wz, 140 + f * 7 + k), h3 = hash3(wx, y, wz, 190 + f * 7 + k);
+            // a point on the face, a tilted growth direction and a basis around it
+            const T1 = D[0] ? [0, 1, 0] : [1, 0, 0], T2 = D[2] ? [0, 1, 0] : D[1] ? [0, 0, 1] : [0, 0, 1];
+            const fu = (h1 - .5) * .6, fv = (h2 - .5) * .6, ax = wx + .5 + D[0] * .5 + T1[0] * fu + T2[0] * fv, ay = y + .5 + D[1] * .5 + T1[1] * fu + T2[1] * fv, az = wz + .5 + D[2] * .5 + T1[2] * fu + T2[2] * fv;
+            let dx = D[0] + T1[0] * fu * 1.2 + T2[0] * fv * 1.2, dy = D[1] + T1[1] * fu * 1.2 + T2[1] * fv * 1.2 + (D[1] ? 0 : .25), dz = D[2] + T1[2] * fu * 1.2 + T2[2] * fv * 1.2; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+            let ux = dy * 0 - dz * 1, uy = dz * 0 - dx * 0, uz = dx * 1 - dy * 0; if (Math.abs(dy) > .9) { ux = 0; uy = -dz; uz = dy; } const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+            const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+            const L = .2 + h3 * .32, rad = .045 + h3 * .05, b0 = [ax - dx * .08, ay - dy * .08, az - dz * .08], tb = [ax + dx * L * .72, ay + dy * L * .72, az + dz * L * .72], ap = [ax + dx * L, ay + dy * L, az + dz * L];
+            const ring = (c, r, a) => [c[0] + (ux * Math.cos(a) + vx * Math.sin(a)) * r, c[1] + (uy * Math.cos(a) + vy * Math.sin(a)) * r, c[2] + (uz * Math.cos(a) + vz * Math.sin(a)) * r];
+            for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3 + h1, a1 = a0 + Math.PI / 3, u0 = i / 6 + .002, u1 = (i + 1) / 6 - .002;
+              quad([ring(b0, rad, a0), ring(b0, rad, a1), ring(tb, rad * .92, a1), ring(tb, rad * .92, a0)], [[u0, .002], [u1, .002], [u1, .72], [u0, .72]], ls, false, false, ct, f);
+              quad([ring(tb, rad * .92, a0), ring(tb, rad * .92, a1), ap, ap], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .998], [(u0 + u1) / 2, .998]], ls, false, false, ct, f); } } } }
+    }
+  }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
   return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), tris: (X.length + WX.length) / 3 };
 }
@@ -5737,7 +5788,7 @@ const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ?
 // ores glow in the dark: each ore's tile, the colour of its flecks, and the colour it glows
 const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#d0773a', '#ff8a3a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#7ff7e6', '#4ffff0'], ['voidsteel_ore', '#8a5cf0', '#b46cff'], ['magma', '#ffa53a', '#ff6a1a']];
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
-const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
+const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
   uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
@@ -5747,7 +5798,7 @@ const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;u
 const SWAY = `vec3 sway(vec3 p,float fi,float t,float v){vec3 o=vec3(0.0);if(uSwayOn<.5)return o;
 if(fi>5.5&&fi<6.5){if(abs(t-uTorchT)<.5||abs(t-uFireT)<.5)return o;float h=clamp(v,0.0,1.0);h*=h;float ph=p.x*.37+p.z*.29;
 if(abs(t-uSeaT)<.5){o.xz=vec2(sin(uTime*.9+ph)*.7+sin(uTime*1.7+ph*1.9)*.3,cos(uTime*.8+ph*1.3)*.6)*.16*h;return o;}
-float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float w=uWind*(.6+.4*g);float s=sin(uTime*(1.6+uWind)+ph)*.6+sin(uTime*(2.9+uWind*2.0)+ph*1.7)*.3;
+float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float rw=sin(dot(p.xz,uWindDir)*.32-uTime*(1.1+uWind*2.6))*.5+.5;float w=uWind*(.45+.35*g+.55*rw*rw);float s=sin(uTime*(1.6+uWind)+ph)*.6+sin(uTime*(2.9+uWind*2.0)+ph*1.7)*.3;
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;o.y=-length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
@@ -5767,7 +5818,7 @@ vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
-uniform float uOreT[7];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[7];uniform vec3 uOreC[7];
+uniform float uOreT[13];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[7];uniform vec3 uOreC[7];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
@@ -5797,7 +5848,7 @@ vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);flo
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
 col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
-if(uWater<.5){float ot=floor(vT+.5);float og=0.0;for(int i=0;i<7;i++){if(abs(ot-uOreT[i])<.5)og=1.0;}if(og>.5){vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;}}
+if(uWater<.5){float ot=floor(vT+.5);float og=0.0;for(int i=0;i<13;i++){if(abs(ot-uOreT[i])<.5)og=1.0;}if(og>.5){vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;}}
 if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){float pl=1.0+.18*sin(uTime*1.4+vWp.x*.45+vWp.z*.37);col=mix(col,c.rgb*1.3*pl,.92);}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
@@ -6213,7 +6264,7 @@ function strike(w, cp) {
 }
 function updateWeather(dt, w, cp, under) {
   const rain = game.rain;
-  WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.32 + rain * .78) - WX.wind) * Math.min(1, dt * .2);
+  WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.18 + .32 * (.5 + .5 * Math.sin(performance.now() / 61000) * Math.sin(performance.now() / 23000 + 1.3)) + rain * .78) - WX.wind) * Math.min(1, dt * .2);
   UNI.uWind.value = WX.wind * (.85 + .15 * Math.sin(performance.now() / 3100)); UNI.uWindDir.value.set(Math.cos(WX.ang), Math.sin(WX.ang));
   // ground soaks up rain over a minute or so and dries more slowly once it stops
   const snow = SZN.cold > .5; WX.wet = rain > .25 && !snow ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);
@@ -9000,15 +9051,29 @@ function voxelIcon(cv) {
 function dropGeo(id) {
   let r = DROPS.geo.get(id); if (r) return r;
   const it = ITEMS[id], b = it.block !== undefined && it.key !== 'blast_charge' ? BLOCKS[it.block] : null;
-  if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
+  const cr = CRYS.find(c => c[0] === (b && b.oreLight ? b.key : it.key === 'coal' ? 'coal_ore' : ''));
+  if (cr) { r = { g: crystalGeo(cr), m: 'crys_' + cr[0], h: .26 }; if (!DROPS.mats[r.m]) DROPS.mats[r.m] = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x666666, emissive: new THREE.Color(cr[4]).multiplyScalar(cr[0] === 'coal_ore' ? .25 : .45) }); }
+  else if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
     const sy = b.shape === 'slab' ? .5 : 1, g = new THREE.BoxGeometry(.3, .3 * sy, .3), uv = g.attributes.uv;
     for (let f = 0; f < 6; f++) { const t = b.faces[f]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     r = { g, m: 'cube', h: .15 * sy };
   } else r = { g: voxelIcon((itemIcon(id), iconCvs[id])), m: 'vox', h: .2 };
   DROPS.geo.set(id, r); return r;
 }
+// A small cluster of faceted crystals in the ore's colours, dark at the root and bright at the tips.
+function crystalGeo(cr) {
+  const P = [], C = [], lo = new THREE.Color(cr[3]), mid = new THREE.Color(cr[1]), hi = new THREE.Color(cr[2]);
+  const tri = (a, b, c, ca, cb, cc) => { P.push(...a, ...b, ...c); C.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b); };
+  for (const [tx, tz, L, R, ox, oz] of [[0, 0, .34, .075, 0, 0], [.35, .2, .24, .055, .06, .03], [-.3, -.25, .2, .05, -.05, -.03], [.15, -.4, .16, .04, .02, -.06]]) {
+    const d = new THREE.Vector3(tx, 1, tz).normalize(), u = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize(), v = new THREE.Vector3().crossVectors(d, u), o = new THREE.Vector3(ox, -.12, oz);
+    const at = (h, r, a) => o.clone().addScaledVector(d, h).addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).toArray(), ap = o.clone().addScaledVector(d, L).toArray();
+    for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3, a1 = a0 + Math.PI / 3, b0 = at(0, R, a0), b1 = at(0, R, a1), t0 = at(L * .72, R * .92, a0), t1 = at(L * .72, R * .92, a1), sh = .75 + .25 * Math.cos(a0 - 1), m2 = mid.clone().multiplyScalar(sh), h2 = hi.clone().multiplyScalar(sh);
+      tri(b0, b1, t1, lo, lo, m2); tri(b0, t1, t0, lo, m2, m2); tri(t0, t1, ap, m2, m2, h2); tri(b1, b0, o.toArray(), lo, lo, lo); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+}
 function dropCopies(d) {
-  const want = d.n >= 16 ? 3 : d.n >= 2 ? 2 : 1, r = dropGeo(d.id); if (d.g.children.length === want) return;
+  const want = d.n >= 16 ? 3 : d.n >= 2 ? 2 : 1, r = dropGeo(d.id); d.lift = r.m.startsWith('crys_') ? .26 : 0; if (d.g.children.length === want) return;
   while (d.g.children.length) d.g.remove(d.g.children[0]);
   for (let k = 0; k < want; k++) { const m = new THREE.Mesh(r.g, DROPS.mats[r.m]); m.position.set(k * .09 - (want - 1) * .045, k * .05, k * .07 - (want - 1) * .035); m.rotation.y = k * .5; d.g.add(m); }
 }
@@ -9044,7 +9109,7 @@ function updateDrops(dt) {
     } else if (!dropSolid(w.get(Math.floor(d.x), Math.floor(d.y - .3), Math.floor(d.z)))) d.land = false; // ground was dug out under it
     if (d.age > 300) { dropRemove(d); continue; }
     // float and turn slowly over a soft shadow
-    d.rot += dt * 1.5; const bob = d.land ? .16 + Math.sin(d.age * 2.6 + d.ph) * .06 : 0, far = dist > 56;
+    d.rot += dt * 1.5; const bob = d.land ? .16 + (d.lift || 0) + Math.sin(d.age * 2.6 + d.ph) * (.06 + (d.lift || 0) * .2) : 0, far = dist > 56;
     d.g.visible = !far; d.g.position.set(d.x, d.y + bob, d.z); d.g.rotation.set(0, d.rot, 0);
     if (!far && (d.land || d.age % .25 < dt)) { let gy = Math.floor(d.y - .15); for (let k = 0; k < 6 && gy > 0 && !dropSolid(w.get(Math.floor(d.x), gy, Math.floor(d.z))); k++) gy--; d.gy = gy + 1; }
     const hgt = d.y + bob - d.gy, sc = .42 * Math.max(.35, 1 - hgt * .35); d.sh.visible = !far && hgt < 4; d.sh.position.set(d.x, d.gy + .02, d.z); d.sh.scale.set(sc, 1, sc);

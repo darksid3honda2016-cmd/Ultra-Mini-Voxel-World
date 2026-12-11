@@ -450,6 +450,33 @@ function meshChunk(w, c, lod = 0) {
       }
     }
   }
+  // Living turf and ore crystals (near chunks only): wind-blown grass tufts on open grass, glowing crystal clusters on exposed ore faces.
+  if (!lod) {
+    const tufts = PCQ ? 3 : MOBILE ? 1 : 2, crysMax = PCQ ? 2 : 1, TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b');
+    for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
+      const id = d[cidx(x, y, z)]; if (id === B.air) continue;
+      if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
+        for (let k = 0; k < tufts; k++) { const hx = hash3(wx, y, wz, 40 + k), hz = hash3(wx, y, wz, 50 + k), ha = hash3(wx, y, wz, 60 + k) * Math.PI, hh = hash3(wx, y, wz, 70 + k);
+          const cx = wx + .15 + hx * .7, cz = wz + .15 + hz * .7, H = .5 + hh * .45, R = .42 + hh * .2, Y0 = y + 1 - .02, t = hh < .5 ? TA : TB, ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
+          for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
+            quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } } }
+      else if (BLOCKS[id].oreLight) { const wx = ox + x, wz = oz + z, ct = tile('crys_' + BLOCKS[id].key);
+        for (let f = 0; f < 6; f++) { if (f === 3) continue; const D = FACES[f].d, nx = x + D[0], ny = y + D[1], nz = z + D[2]; if (isOpq(g(nx, ny, nz))) continue;
+          const hn = hash3(wx, y, wz, 80 + f), n = hn < .45 ? 0 : 1 + Math.floor((hn - .45) / .55 * crysMax), lt = light(nx, ny, nz), ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]);
+          for (let k = 0; k < n; k++) { const h1 = hash3(wx, y, wz, 90 + f * 7 + k), h2 = hash3(wx, y, wz, 140 + f * 7 + k), h3 = hash3(wx, y, wz, 190 + f * 7 + k);
+            // a point on the face, a tilted growth direction and a basis around it
+            const T1 = D[0] ? [0, 1, 0] : [1, 0, 0], T2 = D[2] ? [0, 1, 0] : D[1] ? [0, 0, 1] : [0, 0, 1];
+            const fu = (h1 - .5) * .6, fv = (h2 - .5) * .6, ax = wx + .5 + D[0] * .5 + T1[0] * fu + T2[0] * fv, ay = y + .5 + D[1] * .5 + T1[1] * fu + T2[1] * fv, az = wz + .5 + D[2] * .5 + T1[2] * fu + T2[2] * fv;
+            let dx = D[0] + T1[0] * fu * 1.2 + T2[0] * fv * 1.2, dy = D[1] + T1[1] * fu * 1.2 + T2[1] * fv * 1.2 + (D[1] ? 0 : .25), dz = D[2] + T1[2] * fu * 1.2 + T2[2] * fv * 1.2; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+            let ux = dy * 0 - dz * 1, uy = dz * 0 - dx * 0, uz = dx * 1 - dy * 0; if (Math.abs(dy) > .9) { ux = 0; uy = -dz; uz = dy; } const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+            const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+            const L = .2 + h3 * .32, rad = .045 + h3 * .05, b0 = [ax - dx * .08, ay - dy * .08, az - dz * .08], tb = [ax + dx * L * .72, ay + dy * L * .72, az + dz * L * .72], ap = [ax + dx * L, ay + dy * L, az + dz * L];
+            const ring = (c, r, a) => [c[0] + (ux * Math.cos(a) + vx * Math.sin(a)) * r, c[1] + (uy * Math.cos(a) + vy * Math.sin(a)) * r, c[2] + (uz * Math.cos(a) + vz * Math.sin(a)) * r];
+            for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3 + h1, a1 = a0 + Math.PI / 3, u0 = i / 6 + .002, u1 = (i + 1) / 6 - .002;
+              quad([ring(b0, rad, a0), ring(b0, rad, a1), ring(tb, rad * .92, a1), ring(tb, rad * .92, a0)], [[u0, .002], [u1, .002], [u1, .72], [u0, .72]], ls, false, false, ct, f);
+              quad([ring(tb, rad * .92, a0), ring(tb, rad * .92, a1), ap, ap], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .998], [(u0 + u1) / 2, .998]], ls, false, false, ct, f); } } } }
+    }
+  }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
   return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), tris: (X.length + WX.length) / 3 };
 }

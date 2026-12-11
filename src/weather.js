@@ -33,7 +33,7 @@ function strike(w, cp) {
 }
 function updateWeather(dt, w, cp, under) {
   const rain = game.rain;
-  WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.32 + rain * .78) - WX.wind) * Math.min(1, dt * .2);
+  WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.18 + .32 * (.5 + .5 * Math.sin(performance.now() / 61000) * Math.sin(performance.now() / 23000 + 1.3)) + rain * .78) - WX.wind) * Math.min(1, dt * .2);
   UNI.uWind.value = WX.wind * (.85 + .15 * Math.sin(performance.now() / 3100)); UNI.uWindDir.value.set(Math.cos(WX.ang), Math.sin(WX.ang));
   // ground soaks up rain over a minute or so and dries more slowly once it stops
   const snow = SZN.cold > .5; WX.wet = rain > .25 && !snow ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);

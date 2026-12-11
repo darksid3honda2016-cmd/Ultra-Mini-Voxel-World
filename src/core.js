@@ -163,6 +163,7 @@ for (let i = 0; i < 4; i++) defB('wheat_' + i, i === 3 ? 'Ripe wheat' : 'Wheat s
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
 // ores glow where they are open to the air: radius and light colour slot (0 is torch warm, 7 is lava)
+const CRYS = [['coal_ore', '#3a332e', '#8a7a6c', '#120f0e', '#ff8f3a'], ['copper_ore', '#e07a32', '#ffd2a6', '#7a3512', '#ff8a3a'], ['tin_ore', '#c9d6e2', '#ffffff', '#6f7f8e', '#bfe8ff'], ['iron_ore', '#cf9a76', '#fbe4d0', '#80523a', '#ffb98a'], ['glow_ore', '#2fe6d2', '#e8fffb', '#0b6e64', '#4ffff0'], ['voidsteel_ore', '#8d55ff', '#efe0ff', '#3b1676', '#b46cff']];
 for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
 for (const k of ['lava', 'lflow1', 'lflow2', 'lflow3']) BLOCKS[B[k]].lightHue = 7;
 const isDoor = id => id >= B.door_cx && id <= B.door_oz;
@@ -321,8 +322,8 @@ const tileAvg = [], tileCov = [], tileGrid = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 const glowCv = document.createElement('canvas'); glowCv.width = glowCv.height = TS * ATW; { const g = glowCv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, glowCv.width, glowCv.height); }
 // what a tile gives off in the dark: fn(x, y) on the 16 grid returns [r, g, b] or null
-function glowTile(name, fn) { const i = tile(name), g = glowCv.getContext('2d'), img = g.createImageData(TS, TS);
-  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x >> 1, y >> 1), o = (y * TS + x) * 4; if (c) { img.data[o] = Math.min(255, c[0]); img.data[o + 1] = Math.min(255, c[1]); img.data[o + 2] = Math.min(255, c[2]); } img.data[o + 3] = 255; }
+function glowTile(name, fn, hi) { const i = tile(name), g = glowCv.getContext('2d'), img = g.createImageData(TS, TS);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = hi ? fn(x, y) : fn(x >> 1, y >> 1), o = (y * TS + x) * 4; if (c) { img.data[o] = Math.min(255, c[0]); img.data[o + 1] = Math.min(255, c[1]); img.data[o + 2] = Math.min(255, c[2]); } img.data[o + 3] = 255; }
   g.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS); }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
@@ -515,6 +516,29 @@ function buildArt() {
   const grassTop = (x, y, r) => { let c = jit(GR, r, .24); c = sh(c, 1 + N2(x, y, 3) * .14 + N2(x * 2, y * 2, 1.2) * .08); const bl = hash3(x, y, 1, 8); if (bl < .07) c = hexRGB('#8cc656'); else if (bl > .95) c = sh(c, .72); return c; };
   drawTile('grass_top', grassTop, true);
   drawTile('grass_side', (x, y, r) => { const edge = 6 + Math.round(N2(x * 2, 0, 3) * 3 + hash3(x, 0, 0, 3) * 4); if (y < edge) return sh(jit(GR, r, .2), y >= edge - 1 ? .72 : 1 - y * .012); if (y === edge && hash3(x, 1, 0, 9) < .4) return sh(jit(GR, r, .2), .62); return dirtHi(x, y, r); }, true);
+  // ---- realistic soil and turf: lit pebbles, clods, mineral specks, streaked blades and a ragged turf edge ----
+  const pebR = mulberry32(4711), PEB = []; for (let i = 0; i < 20; i++) PEB.push([pebR() * 32, pebR() * 32, .8 + pebR() * pebR() * 2.3, hexRGB(['#8f7f68', '#7a6c5a', '#a08f78', '#635a4e', '#86765f'][i % 5])]);
+  const pebAt = (x, y) => { let best = null; for (const p of PEB) { let dx = x + .5 - p[0], dy = y + .5 - p[1]; dx -= Math.round(dx / 32) * 32; dy -= Math.round(dy / 32) * 32; const d = Math.hypot(dx, dy) / p[2]; if (d < 1.35 && (!best || d < best.d)) best = { d, dx: dx / p[2], dy: dy / p[2], c: p[3] }; } return best; };
+  const dirtReal = (x, y, r) => { let c = jit(DIRT, r, .12); c = sh(c, .9 + N2(x * .7, y * .7, 5) * .17 + N2(x * 2.6, y * 2.6, 1.4) * .09); if (N2(x * 1.3 + 17, y * 1.3, 3) < -.42) c = sh(c, .76);
+    const pb = pebAt(x, y); if (pb) { if (pb.d < 1) { c = jit(pb.c, r, .1); c = sh(c, 1.12 - (pb.dx + pb.dy) * .22 - pb.d * pb.d * .18); } else if (pb.dx + pb.dy > 0) c = sh(c, .66); }
+    if (r() < .018) c = sh(c, 1.45); return c; };
+  drawTile('dirt', dirtReal, true);
+  const GRD = hexRGB('#3f7426'), GRL = hexRGB('#93c95a');
+  const grassReal = (x, y, r) => { const st = N2(x * 1.9, y * .38, 1.2) * .5 + .5, tip = hash3(x, y >> 1, 2, 8); let k = clamp(st * .85 + N2(x, y, 4) * .25 + (tip > .9 ? .3 : 0), 0, 1);
+    let c = [GRD[0] + (GRL[0] - GRD[0]) * k, GRD[1] + (GRL[1] - GRD[1]) * k, GRD[2] + (GRL[2] - GRD[2]) * k]; if (tip < .06) c = sh(c, .62); return jit(c, r, .08); };
+  drawTile('grass_top', grassReal, true);
+  drawTile('grass_side', (x, y, r) => { const edge = 5 + Math.round(N2(x * 2.3, 0, 3) * 2.5 + hash3(x, 0, 0, 3) * 3) + (hash3(x, 2, 0, 5) < .3 ? 4 : 0); if (y < edge) return sh(grassReal(x, y, r), y >= edge - 2 ? .7 : 1 - y * .015); if (y < edge + 2) return sh(dirtReal(x, y, r), .6); return dirtReal(x, y, r); }, true);
+  // grass tufts (cut-out blades) that stand on grass blocks and lean with the wind
+  for (const [nm, sd, nb] of [['grass_tuft_a', 51, 15], ['grass_tuft_b', 52, 12]]) { const rr = mulberry32(sd), buf = new Array(1024).fill(null);
+    for (let i = 0; i < nb; i++) { const x0 = 2 + rr() * 28, h = 14 + rr() * 17, lean = (rr() - .5) * 12, w0 = 1.2 + rr() * 1.2, tone = .75 + rr() * .45;
+      for (let yy = 0; yy < h; yy++) { const t = yy / h, cx = x0 + lean * t * t, hw = w0 * (1 - t) + .25; for (let xx = Math.floor(cx - hw); xx <= Math.ceil(cx + hw); xx++) { if (xx < 0 || xx > 31 || Math.abs(xx + .5 - cx) > hw) continue; const py = 31 - yy;
+        const g = [GRD[0] * .7 + (GRL[0] * 1.05 - GRD[0] * .7) * t, GRD[1] * .7 + (GRL[1] * 1.05 - GRD[1] * .7) * t, GRD[2] * .7 + (GRL[2] * 1.05 - GRD[2] * .7) * t]; buf[py * 32 + xx] = sh(g, tone * (xx + .5 < cx ? 1.08 : .9)); } } }
+    drawTile(nm, (x, y, r) => buf[y * 32 + x] ? [...buf[y * 32 + x], 255] : [0, 0, 0, 0], true); }
+  // ore crystals: six faceted sides, dark root to a bright tip, with a glow map of their own
+  for (const [k, base, hi, lo, gl] of CRYS) { const B0 = hexRGB(base), H0 = hexRGB(hi), L0 = hexRGB(lo), G0 = hexRGB(gl), FAC = [1.08, .9, .72, .62, .76, .96];
+    drawTile('crys_' + k, (x, y, r) => { const f = Math.min(5, Math.floor(x / 5.34)), fx = x - f * 5.34, t = 1 - y / 31; let c = t < .5 ? [L0[0] + (B0[0] - L0[0]) * t * 2, L0[1] + (B0[1] - L0[1]) * t * 2, L0[2] + (B0[2] - L0[2]) * t * 2] : [B0[0] + (H0[0] - B0[0]) * (t - .5) * 2, B0[1] + (H0[1] - B0[1]) * (t - .5) * 2, B0[2] + (H0[2] - B0[2]) * (t - .5) * 2];
+      c = sh(c, FAC[f]); if (fx < .9) c = sh(H0, .95); if (hash3(x, y, f, 31) < .012) c = H0; return jit(c, r, .05); }, true);
+    glowTile('crys_' + k, (x, y) => { const t = 1 - y / 31, f = Math.floor(x / 5.34), e = (x - f * 5.34 < .9 ? 1.25 : 1) * (.2 + .5 * t) * (k === 'coal_ore' ? .5 : 1); return [G0[0] * e, G0[1] * e, G0[2] * e]; }, true); }
   const planksHi = (x, y, r) => { const row = y >> 3, ly = y & 7, seam = ((row * 13 + 5) % 32); let c = jit(sh(WOOD, .92 + hash3(row, 0, 0, 4) * .14), r, .06); c = sh(c, 1 + N2(x * .25, y * 2 + row * 9, 2) * .1); if (ly === 7) c = sh(c, .55); else if (ly === 0) c = sh(c, 1.1); if (x === seam) c = sh(c, .6); if ((x === (seam + 2) % 32 || x === (seam + 29) % 32) && ly === 3) c = hexRGB('#4a3a2a'); return c; };
   drawTile('planks', planksHi, true);
   drawTile('log_side', (x, y, r) => { let c = jit(BARK, r, .14); const rid = N2(x * 1.8, y * .12, 1.2); c = sh(c, 1 + rid * .28); if (hash3(x, y >> 2, 0, 6) < .05) c = sh(c, .6); if (N2(x, y + 70, 5) > .5) c = jit(hexRGB('#4f7a2e'), r, .25); return c; }, true);
