@@ -112,6 +112,7 @@ class World {
             else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
             else if (y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
             else if (y < 24 && o.n3(wx / 4 + 200, y / 4, wz / 4) > .72) id = B.iron_ore;
+            else if (y < 16 && o.n3(wx / 3 + 520, y / 3, wz / 3 - 80) > .8 && o.n2(wx / 48 + 77, wz / 48 - 31) > .45) id = B.glow_ore;
             else if (o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
             else if (y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
           }

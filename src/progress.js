@@ -106,6 +106,7 @@ const QUESTS = [
 const MILES = {
   tame: ['Tame an animal', [['raw_meat', 4]]], crypt: ['Clear a crypt', [['iron_ingot', 4]]], wheat: ['Harvest wheat', [['wheat_seeds', 6]]],
   fish: ['Catch a fish', [['stick', 6]]], koi: ['Catch a golden koi', [['bronze_ingot', 3]]], bronze: ['Smelt bronze', [['tin_ingot', 2]]],
+  glow: ['Mine glowing crystal ore', [['torch', 6]]], ruins: ['Find hidden ruins', [['bronze_ingot', 2]]],
   skill10: ['Reach level 10 in a skill', [['iron_ingot', 3]]], nights: ['Survive 5 nights', [['cooked_meat', 5]]],
 };
 function newJournal() { return { q: 0, m: {}, fish: 0 }; }
@@ -120,7 +121,7 @@ function jrTick(dt) {
   jrT -= dt; if (jrT > 0) return; jrT = 1;
   const j = game.jr, q = QUESTS[j.q];
   if (q && q.ok()) { j.q++; toast('Quest done: ' + q.t + ' · reward ' + jrReward(q.rw)); sfx('win'); }
-  if (P.known.has(I.bronze_ingot)) jrMile('bronze');
+  discTick(); if (P.known.has(I.bronze_ingot)) jrMile('bronze'); if (P.known.has(I.glow_shard)) jrMile('glow');
   if (game.day >= 6) jrMile('nights');
   for (const e of mobs) if (e.tame && !e._jr) { e._jr = 1; gainXP('tame', 25); jrMile('tame'); }
   const L = skLvl('tame'); if (L) for (const e of mobs) if (e.tame && e.hp > 0 && MOBDEF[e.type] && e.hp < MOBDEF[e.type].hp) e.hp = Math.min(MOBDEF[e.type].hp, e.hp + L * .1);
@@ -139,7 +140,7 @@ function journalHTML() {
   const j = game.jr || newJournal();
   const qs = QUESTS.map((q, i) => `<li class="${i < j.q ? 'done' : i === j.q ? 'cur' : ''}">${q.t}${i === j.q ? ' <i>' + q.d + '</i>' : ''}</li>`).join('');
   const ms = Object.keys(MILES).map(k => `<li class="${j.m[k] ? 'done' : ''}">${MILES[k][0]}</li>`).join('');
-  return `<h3>Journal</h3><div class="jcols"><div><h4>Getting started</h4><ol class="jl">${qs}</ol></div><div><h4>Milestones</h4><ul class="jl">${ms}</ul></div></div>${skillsHTML(true)}<p class="note">Fish caught: ${j.fish || 0}. Press J${PAD.on ? ' or ' + padLabel(8) : ''} to close.</p>`;
+  return `<h3>Journal</h3><div class="jcols"><div><h4>Getting started</h4><ol class="jl">${qs}</ol></div><div><h4>Milestones</h4><ul class="jl">${ms}</ul></div></div>${skillsHTML(true)}<p class="note">Recipes found: ${(j.rk || []).length} of ${RECIPES.length}. Fish caught: ${j.fish || 0}. Press J${PAD.on ? ' or ' + padLabel(8) : ''} to close.</p>`;
 }
 function skillsHTML(full) {
   if (!P.skills) return '';

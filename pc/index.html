@@ -75,7 +75,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 #info{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));font-size:13px;font-weight:700;text-shadow:0 1px 2px #000;line-height:1.5}
 @media (max-width:560px){body.touch #info{top:calc(max(10px,env(safe-area-inset-top)) + 70px);max-width:60vw}}
 #info .pill{display:inline-block;background:rgba(20,18,15,.65);border:1px solid var(--edge);border-radius:20px;padding:2px 10px;margin:0 4px 4px 0}
-#jtrk{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(56px,calc(env(safe-area-inset-top) + 50px));width:min(230px,42vw);background:rgba(20,18,15,.62);border:2px solid var(--edge);border-radius:10px;padding:7px 10px;font-size:12px;pointer-events:auto;cursor:pointer}#jtrk b{display:block;font-size:13px}#jtrk span{opacity:.8}.jcols{display:flex;gap:18px;flex-wrap:wrap}.jcols>div{flex:1;min-width:200px}.jl{margin:4px 0 10px;padding-left:20px;font-size:13px;line-height:1.6}.jl li.done{opacity:.5;text-decoration:line-through}.jl li.cur{color:#ffd66b}.jl i{display:block;opacity:.8;font-style:normal;font-size:12px}.sks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin:6px 0}.sks span{display:inline-flex;align-items:center;gap:5px}.sks em{font-style:normal;opacity:.7}.skb{display:inline-block;width:40px;height:5px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}.skb i{display:block;height:100%;background:#7fc85a}
+.rec[data-new] .nm::after{content:'New';margin-left:6px;font-size:10px;background:#ffd66b;color:#222;border-radius:4px;padding:1px 4px}#jtrk{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(56px,calc(env(safe-area-inset-top) + 50px));width:min(230px,42vw);background:rgba(20,18,15,.62);border:2px solid var(--edge);border-radius:10px;padding:7px 10px;font-size:12px;pointer-events:auto;cursor:pointer}#jtrk b{display:block;font-size:13px}#jtrk span{opacity:.8}.jcols{display:flex;gap:18px;flex-wrap:wrap}.jcols>div{flex:1;min-width:200px}.jl{margin:4px 0 10px;padding-left:20px;font-size:13px;line-height:1.6}.jl li.done{opacity:.5;text-decoration:line-through}.jl li.cur{color:#ffd66b}.jl i{display:block;opacity:.8;font-style:normal;font-size:12px}.sks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin:6px 0}.sks span{display:inline-flex;align-items:center;gap:5px}.sks em{font-style:normal;opacity:.7}.skb{display:inline-block;width:40px;height:5px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}.skb i{display:block;height:100%;background:#7fc85a}
 #obj{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(56px,calc(env(safe-area-inset-top) + 50px));width:min(270px,46vw);background:rgba(20,18,15,.72);border:2px solid var(--edge);border-radius:10px;padding:10px 12px;font-size:13px}
 #obj b{font-family:Cinzel,serif;color:var(--ember2);display:block;margin-bottom:4px}
 #obj .o{opacity:.55}#obj .o.cur{opacity:1;font-weight:800}#obj .o.done{text-decoration:line-through;opacity:.45}
@@ -369,6 +369,8 @@ body.pad #touch{display:none}
       <kbd>Skills</kbd><span>Mining, woodcutting, farming, combat and taming level up as you use them, each with its own bonus.</span>
       <kbd>Tools</kbd><span>Scythe cuts plants in a sweep, sickle harvests and replants wheat, hammer breaks building blocks fast, hoe tills a patch, knife skins extra hide and meat, shears keep leaves. Flint knife, sickle and hammer by hand, the rest at the bench.</span>
       <kbd>Fishing</kbd><span>Use a fishing rod at water, wait for the splash, then use it again. Each biome, season and hour has its own fish, and the golden koi is rare.</span>
+      <kbd>Discovery</kbd><span>New recipes unlock the first time you pick up one of their materials.</span>
+      <kbd>Explore</kbd><span>Rare glowing crystal veins lie deep underground and need an iron pick; their shards make glow lamps. Old ruins hide a sealed cellar under a cracked floor tile.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -4706,6 +4708,9 @@ defB('log_wall', 'Log wall', { hard: 3, tool: 'axe', tex: ['log_top', 'log_top',
 defB('wood_roof', 'Shingle roof', { opaque: false, shape: 'slab', hard: 1.5, tool: 'axe', tex: ['shingles', 'planks', 'shingles'] });
 defB('thatch_roof', 'Thatch roof', { opaque: false, shape: 'slab', hard: .7, tex: 'thatch' });
 defB('tin_ore', 'Tin ore', { hard: 6, tool: 'pick', tier: 2 });
+// rare glowing crystal veins deep underground, and the lamps made from their shards
+defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, light: 6, drop: 'glow_shard' });
+defB('glow_lamp', 'Glow lamp', { hard: 1.5, tool: 'pick', light: 15 });
 // farming: till dirt or grass with a shovel, plant wheat seeds, keep the soil wet
 defB('farmland', 'Farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland', 'dirt', 'dirt'] });
 defB('farmland_wet', 'Watered farmland', { hard: .6, tool: 'shovel', drop: 'dirt', tex: ['farmland_wet', 'dirt', 'dirt'] });
@@ -4766,6 +4771,7 @@ for (const [m, tr, pw, du, nm] of [['flint', 1, 2.5, 70, 'Flint'], ['bronze', 3,
 defI('bronze_shears', 'Bronze shears', tl('shears', 3, 6, 1, 380)); defI('iron_shears', 'Iron shears', tl('shears', 4, 7, 1, 520));
 defI('wood_rod', 'Fishing rod', tl('rod', 1, 1, 1, 90)); defI('bronze_rod', 'Bronze fishing rod', tl('rod', 3, 1, 1, 300));
 // fish change with the biome, the season and the time of day; all of them cook into a fillet
+defI('glow_shard', 'Glow shard');
 for (const [k, n, h] of [['perch', 'Perch', 2], ['trout', 'Trout', 2], ['sea_bass', 'Sea bass', 3], ['catfish', 'Catfish', 3], ['salmon', 'Salmon', 3], ['golden_koi', 'Golden koi', 4]]) defI(k, n, { food: { hunger: h, heal: k === 'golden_koi' ? 6 : 0 } });
 defI('cooked_fish', 'Cooked fish', { food: { hunger: 7, heal: 2 } });
 defI('wheat_seeds', 'Wheat seeds'); defI('wheat', 'Wheat'); defI('dough', 'Dough');
@@ -4800,7 +4806,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4829,7 +4835,7 @@ const RECIPES = [
   ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
   ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
-  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
+  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
   ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
@@ -4925,6 +4931,8 @@ function buildArt() {
   drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
   drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
   drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  drawTile('glow_ore', ore({ s: 13, c: ['#7ff7e6', '#3fe0d0', '#d8fff8'] }));
+  drawTile('glow_lamp', (x, y, r) => (x < 1 || x > 14 || y < 1 || y > 14) ? hexRGB('#4a5a60') : jit(hexRGB((x * 3 + y) % 7 ? '#9ffcf0' : '#e8fffb'), r, .08));
   drawTile('tin_ore', ore({ s: 9, c: ['#dfe3e6', '#b9c0c6', '#f4f6f7'] }));
   const furrow = (base, wet) => (x, y, r) => { let c = jit(hexRGB(base), r, .14); if (y % 4 === 0) c = sh(c, .62); else if (y % 4 === 1) c = sh(c, .82); if (wet && r() < .04) c = sh(c, 1.3); return c; };
   drawTile('farmland', furrow('#7a5a3c'));
@@ -5089,6 +5097,7 @@ function itemIcon(id) {
       else if (k === 'bread') p('#b8742c', [2, 6, 12, 6], [4, 5, 8, 1]), p('#e0a050', [4, 6, 2, 1], [8, 6, 2, 1], [12, 7, 1, 1]);
       else if (k === 'moss_clump') p('#4c7a2c', [3, 6, 10, 7], [5, 4, 6, 2]), p('#6fa040', [5, 6, 3, 2], [9, 8, 2, 2]);
       else if (k === 'ember_core') p('#ff5a1a', [5, 4, 6, 8], [4, 6, 8, 4]), p('#ffd060', [7, 6, 2, 3]);
+      else if (k === 'glow_shard') p('#3fe0d0', [6, 2, 4, 12], [4, 6, 8, 5]), p('#d8fff8', [7, 4, 1, 6]);
       else if (k === 'relic') p('#3fd0c0', [6, 2, 4, 12], [4, 5, 8, 6]), p('#b8fff4', [7, 4, 1, 4]);
       else if (k === 'berries') p('#c8233a', [4, 7, 3, 3], [8, 8, 3, 3], [6, 4, 3, 3], [9, 4, 3, 3]), p('#3f7d2a', [7, 2, 2, 2]);
       else if (k === 'raw_meat') p('#d0505a', [3, 5, 10, 7]), p('#efc0c0', [5, 7, 4, 2]), p('#efe6d2', [12, 6, 2, 2]);
@@ -5295,6 +5304,7 @@ class World {
             else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
             else if (y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
             else if (y < 24 && o.n3(wx / 4 + 200, y / 4, wz / 4) > .72) id = B.iron_ore;
+            else if (y < 16 && o.n3(wx / 3 + 520, y / 3, wz / 3 - 80) > .8 && o.n2(wx / 48 + 77, wz / 48 - 31) > .45) id = B.glow_ore;
             else if (o.n3(wx / 11 + 300, y / 9, wz / 11) > .7) id = B.gravel;
             else if (y < 30 && o.n3(wx / 10 + 400, y / 8, wz / 10) > .74) id = B.clay;
           }
@@ -8099,6 +8109,7 @@ const QUESTS = [
 const MILES = {
   tame: ['Tame an animal', [['raw_meat', 4]]], crypt: ['Clear a crypt', [['iron_ingot', 4]]], wheat: ['Harvest wheat', [['wheat_seeds', 6]]],
   fish: ['Catch a fish', [['stick', 6]]], koi: ['Catch a golden koi', [['bronze_ingot', 3]]], bronze: ['Smelt bronze', [['tin_ingot', 2]]],
+  glow: ['Mine glowing crystal ore', [['torch', 6]]], ruins: ['Find hidden ruins', [['bronze_ingot', 2]]],
   skill10: ['Reach level 10 in a skill', [['iron_ingot', 3]]], nights: ['Survive 5 nights', [['cooked_meat', 5]]],
 };
 function newJournal() { return { q: 0, m: {}, fish: 0 }; }
@@ -8113,7 +8124,7 @@ function jrTick(dt) {
   jrT -= dt; if (jrT > 0) return; jrT = 1;
   const j = game.jr, q = QUESTS[j.q];
   if (q && q.ok()) { j.q++; toast('Quest done: ' + q.t + ' · reward ' + jrReward(q.rw)); sfx('win'); }
-  if (P.known.has(I.bronze_ingot)) jrMile('bronze');
+  discTick(); if (P.known.has(I.bronze_ingot)) jrMile('bronze'); if (P.known.has(I.glow_shard)) jrMile('glow');
   if (game.day >= 6) jrMile('nights');
   for (const e of mobs) if (e.tame && !e._jr) { e._jr = 1; gainXP('tame', 25); jrMile('tame'); }
   const L = skLvl('tame'); if (L) for (const e of mobs) if (e.tame && e.hp > 0 && MOBDEF[e.type] && e.hp < MOBDEF[e.type].hp) e.hp = Math.min(MOBDEF[e.type].hp, e.hp + L * .1);
@@ -8132,7 +8143,7 @@ function journalHTML() {
   const j = game.jr || newJournal();
   const qs = QUESTS.map((q, i) => `<li class="${i < j.q ? 'done' : i === j.q ? 'cur' : ''}">${q.t}${i === j.q ? ' <i>' + q.d + '</i>' : ''}</li>`).join('');
   const ms = Object.keys(MILES).map(k => `<li class="${j.m[k] ? 'done' : ''}">${MILES[k][0]}</li>`).join('');
-  return `<h3>Journal</h3><div class="jcols"><div><h4>Getting started</h4><ol class="jl">${qs}</ol></div><div><h4>Milestones</h4><ul class="jl">${ms}</ul></div></div>${skillsHTML(true)}<p class="note">Fish caught: ${j.fish || 0}. Press J${PAD.on ? ' or ' + padLabel(8) : ''} to close.</p>`;
+  return `<h3>Journal</h3><div class="jcols"><div><h4>Getting started</h4><ol class="jl">${qs}</ol></div><div><h4>Milestones</h4><ul class="jl">${ms}</ul></div></div>${skillsHTML(true)}<p class="note">Recipes found: ${(j.rk || []).length} of ${RECIPES.length}. Fish caught: ${j.fish || 0}. Press J${PAD.on ? ' or ' + padLabel(8) : ''} to close.</p>`;
 }
 function skillsHTML(full) {
   if (!P.skills) return '';
@@ -8212,6 +8223,78 @@ function fishTick(dt) {
 }
 const _pUP = updatePlayer;
 updatePlayer = function (dt) { const r = _pUP(dt); try { fishTick(dt); jrTick(dt); } catch (e) { } return r; };
+
+// ---------- discovery: recipes unlock as you find materials, and hidden ruins hold old supplies ----------
+const DISC = { fresh: new Set(), n: -1 };
+const recKey = r => ITEMS[r.out].key + '@' + r.st;
+const recFound = r => r.ins.some(([id]) => P.known.has(id)) || P.known.has(r.out);
+function discTick() {
+  const j = game.jr; if (!j) return;
+  if (!j.rk) { j.rk = RECIPES.filter(recFound).map(recKey); DISC.n = P.known.size; return; } // older saves: count what is known, quietly
+  if (P.known.size === DISC.n) return; DISC.n = P.known.size;
+  const have = new Set(j.rk), fresh = RECIPES.filter(r => !have.has(recKey(r)) && recFound(r));
+  if (!fresh.length) return;
+  for (const r of fresh) { j.rk.push(recKey(r)); DISC.fresh.add(RECIPES.indexOf(r)); }
+  const names = [...new Set(fresh.map(r => ITEMS[r.out].name.toLowerCase()))];
+  if (progOn()) toast('New recipe' + (names.length > 1 ? 's' : '') + ': ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : ''));
+}
+const _dsRB = renderBook;
+renderBook = function () {
+  _dsRB(); if (!DISC.fresh.size) return;
+  const box = $('recipes'); let h = box.innerHTML; for (const i of DISC.fresh) h = h.replace(`data-r="${i}"`, `data-r="${i}" data-new="1"`); box.innerHTML = h;
+};
+const _dsCI = closeInv; closeInv = function () { DISC.fresh.clear(); return _dsCI(); };
+
+// hidden ruins: broken walls on the surface, and a sealed cellar under the floor with a chest
+const RU = { size: 96 };
+function ruSite(w, rx, rz) {
+  if (!w._ru) w._ru = new Map();
+  const key = rx + ',' + rz; if (w._ru.has(key)) return w._ru.get(key);
+  let site = null;
+  if (!game.map && dgRand(w, rx, rz, 31) < .5) {
+    const sx = rx * RU.size + 12 + Math.floor(dgRand(w, rx, rz, 32) * 72), sz = rz * RU.size + 12 + Math.floor(dgRand(w, rx, rz, 33) * 72);
+    const dg = dgSite(w, Math.floor(sx / DG.size), Math.floor(sz / DG.size)), col = w.column(sx, sz), h = col.h;
+    if ((!dg || Math.hypot(dg.sx + 25 - sx, dg.sz - sz) > 42) && h >= SEA + 2 && h <= SEA + 28 && col.bio !== 'beach') site = ruBuild(w, sx, sz, h);
+  }
+  w._ru.set(key, site); return site;
+}
+function ruBuild(w, sx, sz, h) {
+  const L = [], put = (x, y, z, b) => { if (y > 1 && y < WH - 1) L.push([x, y, z, b]); }, R = 4;
+  const hs = (x, y, z, s) => hash3(x, y, z, w.seed + s), brick = (x, y, z) => { const r = hs(x, y, z, 41); return r < .4 ? B.mossy_bricks : r < .6 ? B.cracked_bricks : B.stone_bricks; };
+  for (let x = sx - R; x <= sx + R; x++) for (let z = sz - R; z <= sz + R; z++) {
+    const g = w.column(x, z).h, edge = Math.abs(x - sx) === R || Math.abs(z - sz) === R, over = Math.abs(x - sx) <= 2 && Math.abs(z - sz) <= 2;
+    for (let y = g + 1; y < h; y++) put(x, y, z, B.dirt); // level the ground under the floor
+    if (over || hs(x, 0, z, 42) > .28) put(x, h, z, x === sx && z === sz ? B.cracked_bricks : brick(x, h, z)); // floor, whole over the cellar
+    const wh = edge ? Math.floor(hs(x, 1, z, 43) * 4) : 0, corner = Math.abs(x - sx) === R && Math.abs(z - sz) === R, top = corner ? 3 + Math.floor(hs(x, 2, z, 44) * 3) : wh;
+    for (let y = h + 1; y <= Math.max(top + h, Math.min(g, h + 5)); y++) put(x, y, z, y <= h + top ? brick(x, y, z) : B.air);
+  }
+  // the cellar: 3 x 3 inside, three blocks high, with no way in but through the floor
+  const fy = h - 5;
+  for (let x = sx - 2; x <= sx + 2; x++) for (let z = sz - 2; z <= sz + 2; z++) for (let y = fy; y < h; y++) {
+    const edge = Math.abs(x - sx) === 2 || Math.abs(z - sz) === 2 || y === fy; put(x, y, z, edge ? brick(x, y, z) : B.air);
+  }
+  const chest = [sx + 1, fy + 1, sz + 1]; put(...chest, B.chest);
+  w.addStructure(L); w.genChests.add(pk(...chest)); if (!w._ruC) w._ruC = new Set(); w._ruC.add(pk(...chest));
+  return { sx, sz, h, chest };
+}
+const _ruGen = World.prototype.generate;
+World.prototype.generate = function (cx, cz, pre) {
+  const rx = Math.floor(cx * CS / RU.size), rz = Math.floor(cz * CS / RU.size);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) ruSite(this, rx + a, rz + b);
+  return _ruGen.call(this, cx, cz, pre);
+};
+const _ruLoot = rollLoot;
+rollLoot = function (key) {
+  const w = game.w; if (!(w._ruC && w._ruC.has(key))) return _ruLoot(key);
+  const r = mulberry32(strSeed(key) ^ w.seed ^ 0x5eed), out = Array(18).fill(null), ok = k => I[k] !== undefined;
+  const table = [['bronze_ingot', 2, 5], ['tin_ingot', 2, 4], ['copper_ingot', 2, 5], ['glow_shard', 1, 3], ['wheat_seeds', 3, 8], ['cooked_fish', 2, 4], ['torch', 4, 8], ['bandage', 1, 3]].filter(t => ok(t[0]));
+  const n = 4 + Math.floor(r() * 3); for (let k = 0; k < n; k++) { const [it, a, b] = table[Math.floor(r() * table.length)]; out[Math.floor(r() * 18)] = { id: I[it], n: a + Math.floor(r() * (b - a + 1)) }; }
+  const rare = ['bronze_rod', 'bronze_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'iron_shears'].filter(ok), rk = I[rare[Math.floor(r() * rare.length)]];
+  let s = Math.floor(r() * 18); while (out[s]) s = (s + 1) % 18; out[s] = { id: rk, n: 1, dur: ITEMS[rk].tool.dur };
+  return out;
+};
+const _ruOpen = openInv;
+openInv = function (ctx) { if (ctx && ctx.chest && game.w._ruC && game.w._ruC.has(ctx.chest)) jrMile('ruins'); return _ruOpen(ctx); };
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
