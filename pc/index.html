@@ -10459,11 +10459,34 @@ function gkGoKing() {
   };
   step();
 }
+// the same for Nyxhorn: a button that takes you to the doors of the nearest star gate temple
+function gkGoNyx() {
+  const w = game.w, RG = typeof COSMIC_RG === 'number' ? COSMIC_RG : 448, rx0 = Math.floor(P.pos.x / RG), rz0 = Math.floor(P.pos.z / RG), all = [];
+  for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) { const s = sgSite(w, rx0 + a, rz0 + b); if (s) all.push(s); }
+  if (!all.length) { toast('No star gate temple within 3,500 blocks'); return; }
+  all.sort((p, q) => Math.hypot(p.door[0] - P.pos.x, p.door[1] - P.pos.z) - Math.hypot(q.door[0] - P.pos.x, q.door[1] - P.pos.z));
+  const fresh = all.filter(s => !GK.nyxSeen || !GK.nyxSeen.has(s.id)); if (!fresh.length) GK.nyxSeen.clear();
+  const s = (fresh.length ? fresh : all)[0]; (GK.nyxSeen || (GK.nyxSeen = new Set())).add(s.id);
+  const x = s.door[0] + .5, z = s.door[1] + .5;
+  $('pause').classList.add('hide'); game.state = 'loading'; $('loading').classList.remove('hide'); $('loadTxt').textContent = 'Travelling to a star gate temple';
+  P.pos.set(x, WH, z); P.vel.set(0, 0, 0);
+  const step = () => {
+    stream(x, z, 30); const p = streamDone(x, z); $('loading').querySelector('i').style.width = Math.round(p * 100) + '%';
+    if (p < 1) return requestAnimationFrame(step);
+    let y = game.w.topAt(Math.floor(x), Math.floor(z)) + 1; while (y < WH - 2 && (isOpq(game.w.get(Math.floor(x), y, Math.floor(z))) || isOpq(game.w.get(Math.floor(x), y + 1, Math.floor(z))))) y++;
+    P.pos.set(x, y + .01, z); P.vel.set(0, 0, 0); P.peakY = P.pos.y; P.yaw = s.ry; P.pitch = 0;
+    $('loading').classList.add('hide'); game.state = 'pause'; resume();
+    toast('Nyxhorn waits inside. Walk in to wake it. Press again for the next temple');
+  };
+  step();
+}
 const _gkPause = pauseGame;
 pauseGame = function () {
   const r = _gkPause.apply(this, arguments); let b = $('bGoKing');
   if (!b) { b = document.createElement('button'); b.className = 'btn'; b.id = 'bGoKing'; b.textContent = 'Go to a G.O.A.T. crypt'; b.onclick = gkGoKing; const after = $('bResume'); after.parentNode.insertBefore(b, after.nextSibling); }
-  b.classList.toggle('hide', game.mode !== 'creative'); return r;
+  b.classList.toggle('hide', game.mode !== 'creative');
+  let n = $('bGoNyx'); if (!n) { n = document.createElement('button'); n.className = 'btn'; n.id = 'bGoNyx'; n.textContent = 'Go to Nyxhorn (star gate)'; n.onclick = gkGoNyx; b.parentNode.insertBefore(n, b.nextSibling); }
+  n.classList.toggle('hide', game.mode !== 'creative'); return r;
 };
 // ===== Floating item drops: what you break or harvest pops out as a small 3D item that hovers, spins and sparkles until you pick it up =====
 const DROPS = { list: [], geo: new Map(), mats: null, max: MOBILE ? 60 : 160, sp: null };
