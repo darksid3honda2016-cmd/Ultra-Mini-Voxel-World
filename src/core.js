@@ -177,7 +177,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lava', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');

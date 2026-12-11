@@ -281,6 +281,7 @@ function freeForPlace(x, y, z, solid) {
 }
 function place(h) {
   const w = game.w, it = heldItem(); if (!it) return false;
+  if (it.block !== undefined && BLOCKS[it.block].liquid) { toast(BLOCKS[it.block].name + ' cannot be placed as a block'); return false; } // lava and water are never blocks you carry
   if (it.door) {
     const [x, y, z] = [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
     if (!canEdit(x, y, z, true) || !freeForPlace(x, y, z, true) || !freeForPlace(x, y + 1, z, true)) return false;
