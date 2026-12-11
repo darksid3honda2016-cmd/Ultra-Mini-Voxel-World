@@ -6375,7 +6375,7 @@ const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ?
 const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#e08a3a', '#ff9a4a'], ['tin_ore', '#dfe3e6', '#cfeeff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#5ee87c', '#3cff6a'], ['amethyst_ore', '#b07cff', '#c58aff'], ['gold_ore', '#ffd04a', '#ffc832'], ['silver_ore', '#e6eef6', '#dff2ff'], ['stardust_ore', '#a070ff', '#c08aff'], ['voidheart_ore', '#6ad8ff', '#5ae8ff'], ['voidsteel_ore', '#8a5cf0', '#b46cff'], ['magma', '#ffa53a', '#ff6a1a']];
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 const OREN = ORE_GLOW.length + CRYS.length + GEMS.length;
-const UNI = { uEdge: { value: 200 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
+const UNI = { uEdge: { value: 200 }, uTexRes: { value: 32 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
@@ -6406,7 +6406,16 @@ vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 // PC only: per-pixel relief from the texture's own light and dark, lit by the sun's direction
 const BUMPGL = `if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95){float h0=dot(c.rgb,vec3(.3,.59,.11));float hu=dot(texture2D(map,(o+fract(fu+vec2(.03125,0.0)))/16.0).rgb,vec3(.3,.59,.11));float hv=dot(texture2D(map,(o+fract(fu+vec2(0.0,.03125)))/16.0).rgb,vec3(.3,.59,.11));vec3 bT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 bB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);vec3 bn=normalize(vNb-(bT*(hu-h0)+bB*(hv-h0))*2.6*(1.0-k));bmp=clamp(1.0+dot(bn-vNb,uSunDir)*2.2,.55,1.5);}`;
 const FS = `#include <packing>
-uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
+uniform sampler2D map;uniform sampler2D avgMap;uniform float uTexRes;
+#ifdef PBR
+uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform float uPar;
+#endif
+#ifdef TEXGRAD
+#define TX(m,u) textureGrad(m,u,gdx,gdy)
+#else
+#define TX(m,u) texture2D(m,u)
+#endif
+uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uOreT[${OREN}];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
@@ -6426,22 +6435,35 @@ vec3 crust=mix(vec3(.16,.05,.03),vec3(.36,.1,.04),plate)*(.8+.35*sqrt(f1));
 vec3 hot=mix(vec3(1.0,.35,.06),vec3(1.0,.74,.28),crack*(.75+.25*sh));
 return mix(crust+vec3(.9,.22,.04)*glow*.45,hot*(1.25+.2*sh),crack);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
-void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;float dep=1.0;
+void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;float dep=1.0;vec3 pN=vNb;float pR=.9,pM=0.0,pAO=1.0;
 if(uWater>.5){c=texture2D(map,vUv);}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
-float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
+float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);vec2 gdx=dFdx(vUv)/16.0,gdy=dFdy(vUv)/16.0;
+bool pOk=vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5;vec3 pT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 pB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);
+#ifdef PBR
+if(pOk&&lvF<.5&&uPar>0.0){float pH=TX(pbrMap,(o+fu)/16.0).a;vec3 v0=normalize(cameraPosition-vWp);float vz=max(dot(v0,vNb),.3);fu=clamp(fu+vec2(dot(v0,pT),dot(v0,pB))/vz*(pH-.5)*uPar,.0015,.9985);}
+#endif
+c=TX(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
 if(c.a<.5)discard;
-${PCQ ? BUMPGL : ''}
+${PCQ ? '#ifndef PBR\n' + BUMPGL.replace(/\.03125/g, '(1.0/uTexRes)').replace(/texture2D\(map,/g, 'TX(map,') + '\n#endif' : ''}
 if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95&&lvF<.5){vec4 avc=texture2D(avgMap,(o+.5)/16.0);if(avc.a>.95){
 vec3 an=abs(vNb);vec2 q=fract((an.y>.5?vWp.xz:an.x>.5?vWp.zy:vWp.xy)+.0004);vec2 ed=min(q,1.0-q);float bev=1.0-smoothstep(0.0,.07,min(ed.x,ed.y));
 float lum=dot(c.rgb,vec3(.3,.59,.11)),avl=dot(avc.rgb,vec3(.3,.59,.11));float cav=clamp((avl-lum)*2.6/max(avl,.12),0.0,1.0);
 float lip=an.y<.5?smoothstep(.9,.99,fract(vWp.y+.0004)):0.0;dep=mix((1.0-cav*cav*.5)*(1.0-bev*.2)*(1.0+lip*.14),1.0,k);}}
+#ifdef PBR
+if(pOk&&k<.95&&lvF<.5){vec4 pm=TX(pbrMap,(o+fu)/16.0);vec3 nm=TX(nrmMap,(o+fu)/16.0).xyz*2.0-1.0;pR=pm.r;pM=pm.g;pAO=pm.b;
+pN=normalize(mix(pT*nm.x+pB*nm.y+vNb*max(nm.z,.05),vNb,k));float n0=max(dot(vNb,uSunDir),0.0)+.25;bmp=clamp((max(dot(pN,uSunDir),0.0)+.25)/n0,.45,1.7);dep*=mix(pAO,1.0,k);}
+#endif
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
 if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
 vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L*dep;float a=1.0;
+#ifdef PBR
+if(uWater<.5){vec3 vd1=normalize(vWp-cameraPosition);float sv=step(.001,vSun.r+vSun.g+vSun.b)*sh;vec3 hv=normalize(uSunDir-vd1);float gl=mix(256.0,6.0,pR);float sp=pow(max(dot(pN,hv),0.0),gl)*(gl+8.0)/80.0*(1.0-pR);vec3 sc=mix(vec3(.04),c.rgb,pM);
+col=col*(1.0-pM*.6)+sc*uSunCol*sp*sv;vec3 rf=mix(uFog,uSkyTop,clamp(reflect(vd1,pN).y*1.5+.3,0.0,1.0));col+=rf*sc*(1.0-pR)*.5*clamp(vAmb*1.5+vSun*sh,0.0,1.0);}
+#endif
 if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vWp.x*1.7+uTime*1.3)*.05+sin(vWp.z*2.3-uTime*.9)*.04,1.0,cos(vWp.z*1.9+uTime*1.1)*.05+cos(vWp.x*2.6+uTime*.7)*.04));
 float fr=.04+.96*pow(1.0-max(dot(-vd,n),0.0),5.0);vec3 refl=mix(uFog,uSkyTop,clamp(reflect(vd,n).y*2.0,0.0,1.0))*(.35+.65*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 float sp=pow(max(dot(reflect(vd,n),uSunDir),0.0),90.0)*sh*step(.001,vSun.r+vSun.g);
@@ -6478,7 +6500,7 @@ function initRenderer() {
   const wt = new THREE.CanvasTexture(makeWaterCanvas()); wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
   const av = new Uint8Array(ATW * ATW * 4); for (let i = 0; i < ATW * ATW; i++) { const c = tileAvg[i] || [128, 128, 128], row = Math.floor(i / ATW), col = i % ATW, o = ((ATW - 1 - row) * ATW + col) * 4; av[o] = c[0]; av[o + 1] = c[1]; av[o + 2] = c[2]; av[o + 3] = Math.round((tileCov[i] === undefined ? 1 : tileCov[i]) * 255); }
   const avgTex = new THREE.DataTexture(av, ATW, ATW, THREE.RGBAFormat); avgTex.magFilter = avgTex.minFilter = THREE.NearestFilter; avgTex.needsUpdate = true;
-  matO = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: atlasTex }, avgMap: { value: avgTex }, uWater: { value: 0 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true } });
+  matO = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: atlasTex }, avgMap: { value: avgTex }, uWater: { value: 0 }, nrmMap: { value: null }, pbrMap: { value: null }, uPar: { value: 0 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true } });
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
   shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
@@ -10994,6 +11016,307 @@ pauseGame = function () {
   el.innerHTML = t ? 'World seed: <b></b><button class="btn sm" id="bCopySeed">Copy</button>' : ''; if (t) { el.querySelector('b').textContent = t; $('bCopySeed').onclick = () => copySeed(t); }
   return r;
 };
+// ===== Texture packs (PC copy only) =====
+// A pack is a folder: manifest.json, materials/materials.json, and its images under terrain/, vegetation/, objects/, creatures/, effects/
+// and thumbnails/. Materials are named by ID (terrain.grass.top, terrain.ore.gold, vegetation.leaves). Each can carry up to seven maps:
+// albedo, normal, roughness, metallic, ao, height and emissive. A missing map falls back to a default, a missing material falls back to the
+// pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
+// worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
+const TP = { on: true, phone: !PCQ, base: PCQ ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, busy: false, msg: '', cur: null, glow0: null, avg0: null };
+const TP_RES = PCQ ? [16, 32, 64, 128, 256] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
+const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
+const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
+const TP_DEFMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-default', name: 'Ultra Mini Default', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 32, description: 'The game\'s own drawn pixel art.' };
+// material ID for an atlas tile: ores are terrain.ore.*, crystals objects.crystal.*, the rest by kind
+function tpId(n) {
+  if (n === 'air' || n === 'micro') return null;
+  if (/_ore$/.test(n)) return 'terrain.ore.' + n.slice(0, -4).replace(/_/g, '.');
+  if (/^crys_/.test(n)) return 'objects.crystal.' + n.slice(5).replace(/_/g, '.');
+  if (/^lamp_/.test(n)) return 'objects.lamp.' + n.slice(5).replace(/_/g, '.');
+  const c = TP_TERR.has(n) ? 'terrain' : TP_VEG.test(n) ? 'vegetation' : /^(fire|wildfire|embers|crack\d)$/.test(n) ? 'effects' : 'objects';
+  return c + '.' + n.replace(/_/g, '.');
+}
+let TP_CAT = null;
+function tpTile(id) { if (!TP_CAT) { TP_CAT = {}; for (const n in TILES) { const i = tpId(n); if (i) TP_CAT[i] = TILES[n]; } } return id in TP_CAT ? TP_CAT[id] : (id in TILES && tpId(id) ? TILES[id] : undefined); }
+const tpSafe = p => typeof p === 'string' && p.length < 200 && !/(^|[\\/])\.\.([\\/]|$)|^[\\/]|:|\\/.test(p);
+const tpKind = p => /\.(png|webp|jpe?g)$/i.test(p) ? 'img' : /\.ktx2$/i.test(p) ? 'ktx2' : 'bad';
+
+// ---- checking a pack: clear reasons when it can't be used ----
+function tpCheckManifest(m) {
+  const E = [], W = [];
+  if (!m || typeof m !== 'object') { E.push('manifest.json is missing or is not valid JSON'); return { E, W }; }
+  if (m.format !== 'UMV-TEXTURE-PACK') E.push('manifest.json "format" must be "UMV-TEXTURE-PACK"');
+  if (m.formatVersion !== 1) E.push('"formatVersion" must be 1, the version this game reads');
+  if (typeof m.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(m.id)) E.push('"id" must be 2 to 64 lower-case letters, digits, dots, dashes or underscores');
+  if (!m.name || typeof m.name !== 'string') E.push('"name" is missing');
+  const r = m.resolution; if (!(r >= 16 && r <= 2048 && (r & (r - 1)) === 0)) E.push('"resolution" must be a power of two from 16 to 2048');
+  if (!m.version) W.push('"version" is missing');
+  const gc = m.gameCompatibility; if (gc && Array.isArray(gc.engines) && !gc.engines.includes('threejs')) W.push('the pack does not list the three.js engine, so some materials may look different');
+  if (m.materials !== undefined && !tpSafe(m.materials)) E.push('"materials" must be a path inside the pack');
+  return { E, W };
+}
+function tpCheckMaterials(pk, mats) {
+  const E = [], W = []; let n = 0;
+  if (!mats || typeof mats !== 'object' || Array.isArray(mats)) { E.push('materials.json is missing or is not valid JSON'); return { E, W }; }
+  for (const id in mats) {
+    const e = mats[id]; if (++n > 2000) { E.push('more than 2000 materials'); break; }
+    if (!e || typeof e !== 'object') { E.push(id + ': must be an object of maps'); continue; }
+    if (tpTile(id) === undefined) W.push(id + ' is not a material in this version of the game');
+    for (const k of TP_MAPS) { const p = e[k]; if (p === undefined) continue;
+      if (!tpSafe(p)) { E.push(id + ': "' + k + '" must be a path inside the pack'); continue; }
+      const t = tpKind(p); if (t === 'bad') E.push(id + ': ' + p + ' must be PNG, WebP or JPEG');
+      else if (t === 'ktx2') W.push(id + ': KTX2 is not read by this version, the default is used');
+      else if (pk.has && !pk.has(p)) E.push(id + ': ' + p + ' is not in the pack'); }
+    for (const k of ['roughnessValue', 'metallicValue']) if (e[k] !== undefined && !(e[k] >= 0 && e[k] <= 1)) E.push(id + ': "' + k + '" must be between 0 and 1');
+  }
+  return { E, W };
+}
+async function tpMaterials(pk) {
+  if (pk.mats) return pk;
+  let mats = null; const path = pk.manifest.materials || 'materials/materials.json';
+  try { const j = JSON.parse(await (await pk.read(path)).text()); mats = j && j.materials && typeof j.materials === 'object' ? j.materials : j; } catch (e) { mats = null; }
+  const r = tpCheckMaterials(pk, mats); pk.errors = pk.errors.concat(r.E); pk.warnings = pk.warnings.concat(r.W); pk.ok = !pk.errors.length; pk.mats = pk.ok ? mats : {};
+  return pk;
+}
+
+// ---- where packs come from: built in, the Windows app's texturepacks folder, and folders imported into this browser ----
+function tpWrap(key, src, manifest, read, has, extra) {
+  const r = tpCheckManifest(manifest); return Object.assign({ key, src, manifest: manifest || {}, read, has, errors: r.E, warnings: r.W, ok: !r.E.length }, extra || {});
+}
+const TPDB = { db: null };
+function tpDb() {
+  if (TPDB.db) return Promise.resolve(TPDB.db);
+  return new Promise((res, rej) => { const q = indexedDB.open('umv_texpacks', 1); q.onupgradeneeded = () => q.result.createObjectStore('packs', { keyPath: 'id' }); q.onsuccess = () => res(TPDB.db = q.result); q.onerror = () => rej(q.error); });
+}
+async function tpDbOp(mode, fn) { const db = await tpDb(); return new Promise((res, rej) => { const t = db.transaction('packs', mode), s = t.objectStore('packs'), q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); }
+async function tpDiscover() {
+  const list = [tpWrap('builtin:ultra-mini-default', 'built-in', TP_DEFMAN, null, null, { procedural: true, mats: {} })], br = window.umvPacks;
+  try {
+    if (br && !TP.phone) for (const e of await br.list()) { let m = null; try { m = JSON.parse(e.manifest); } catch (x) { }
+      if (m && m.procedural) continue; const files = new Set(e.files || []);
+      list.push(tpWrap(e.key, e.src, m, async p => new Blob([await br.read(e.key, p)]), p => files.has(p), { dirName: e.name })); }
+    else if (location.protocol !== 'file:') { const j = await (await fetch(TP.base + 'packs.json')).json();
+      for (const d of (j.packs || []).slice(0, 50)) { if (!/^[a-z0-9._-]+$/.test(d)) continue; const base = TP.base + 'packs/' + d + '/';
+        let m = null; try { m = await (await fetch(base + 'manifest.json')).json(); } catch (x) { } if (m && m.procedural) continue;
+        list.push(tpWrap('builtin:' + d, 'built-in', m, p => fetch(base + p).then(r => { if (!r.ok) throw new Error(p + ' could not be read'); return r.blob(); }), null)); } }
+  } catch (e) { }
+  if (!TP.phone) try { for (const r of await tpDbOp('readonly', s => s.getAll())) list.push(tpWrap('imported:' + r.id, 'imported', r.manifest, async p => { if (!r.files[p]) throw new Error(p + ' is not in the pack'); return r.files[p]; }, p => p in r.files, { size: r.size })); } catch (e) { }
+  const seen = new Set(); for (const p of list) { const id = p.manifest.id; if (id && seen.has(id)) p.warnings.push('another installed pack has the same id, so inheritance uses the first one'); seen.add(id); }
+  TP.packs = list;
+}
+async function tpImport(files) {
+  const all = Array.from(files || []); if (!all.length) return;
+  const rel = f => (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+  const man = all.filter(f => /(^|\/)manifest\.json$/.test(rel(f))).sort((a, b) => rel(a).split('/').length - rel(b).split('/').length)[0];
+  if (!man) { TP.msg = 'That folder has no manifest.json, so it is not a texture pack.'; return tpUI(); }
+  const root = rel(man).slice(0, -'manifest.json'.length), out = {}; let size = 0;
+  for (const f of all) { const p = rel(f); if (!p.startsWith(root)) continue; const q = p.slice(root.length);
+    if (!tpSafe(q) || !/\.(png|webp|jpe?g|json|txt|md|ktx2)$/i.test(q)) continue; size += f.size; out[q] = f; }
+  if (size > 512e6) { TP.msg = 'That pack is larger than 512 MB, which is more than this browser can keep.'; return tpUI(); }
+  let m = null; try { m = JSON.parse(await man.text()); } catch (e) { }
+  const pk = tpWrap('check', 'imported', m, async p => out[p], p => p in out); if (pk.ok) await tpMaterials(pk);
+  if (!pk.ok) { TP.msg = 'This pack can\'t be used: ' + pk.errors.slice(0, 4).join('; ') + (pk.errors.length > 4 ? '; and ' + (pk.errors.length - 4) + ' more' : ''); return tpUI(); }
+  if (pk.manifest.procedural || TP.packs.some(p => p.src !== 'imported' && p.manifest.id === pk.manifest.id)) { TP.msg = 'A pack with the id "' + pk.manifest.id + '" is already built in.'; return tpUI(); }
+  if (TP.packs.some(p => p.key === 'imported:' + pk.manifest.id) && !confirm('Replace the imported pack "' + pk.manifest.name + '"?')) return;
+  const files2 = {}; for (const q in out) files2[q] = out[q].slice(0, out[q].size, out[q].type || ''); // copy the data out of the File handles
+  await tpDbOp('readwrite', s => s.put({ id: pk.manifest.id, manifest: pk.manifest, files: files2, size }));
+  TP.msg = pk.manifest.name + ' was imported' + (pk.warnings.length ? ', with ' + pk.warnings.length + ' note' + (pk.warnings.length > 1 ? 's' : '') : '') + '.';
+  await tpDiscover(); tpUI();
+}
+async function tpRemove(key) {
+  const pk = TP.packs.find(p => p.key === key); if (!pk || pk.src !== 'imported') return;
+  if (!confirm('Remove "' + (pk.manifest.name || pk.manifest.id) + '" from this browser? Your worlds are not affected.')) return;
+  await tpDbOp('readwrite', s => s.delete(pk.manifest.id));
+  if (TP.active === key) await tpApply('builtin:ultra-mini-default');
+  await tpDiscover(); TP.msg = 'Removed.'; tpUI();
+}
+
+// ---- the three.js adapter: one atlas per map at the chosen resolution, with tile-aware mipmaps ----
+const tpLoadImg = blob => createImageBitmap(blob);
+async function tpPool(jobs, n, step) { let i = 0, done = 0; const run = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); step(++done, jobs.length); } }; await Promise.all(Array.from({ length: n }, run)); }
+function tpAutoNormal(src, w, h, s) { // RGBA top-down -> normal RGBA, height from brightness, wrapping inside the tile
+  const out = new Uint8ClampedArray(w * h * 4), L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = (src[i * 4] * .2126 + src[i * 4 + 1] * .7152 + src[i * 4 + 2] * .0722) / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (L[y * w + (x + 1) % w] - L[y * w + (x + w - 1) % w]) * .5 * s, dy = (L[((y + 1) % h) * w + x] - L[((y + h - 1) % h) * w + x]) * .5 * s;
+    const il = 1 / Math.hypot(dx, dy, 1), o = (y * w + x) * 4; out[o] = (-dx * il * .5 + .5) * 255; out[o + 1] = (dy * il * .5 + .5) * 255; out[o + 2] = (il * .5 + .5) * 255; out[o + 3] = 255; }
+  return out;
+}
+function tpMips(top, S, alphaW) { // flip to the GL row order and build every mip level with 2x2 boxes, which never cross a tile edge
+  const row = S * 4, L0 = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) L0.set(top.subarray((S - 1 - y) * row, (S - y) * row), y * row);
+  const mips = [{ data: L0, width: S, height: S }]; let src = L0, w = S;
+  while (w > 1) { const h = w >> 1, d = new Uint8Array(h * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) { const a = (2 * y * w + 2 * x) * 4, b = a + 4, c = a + w * 4, e = c + 4, o = (y * h + x) * 4;
+      if (alphaW) { const wa = src[a + 3], wb = src[b + 3], wc = src[c + 3], we = src[e + 3], s = wa + wb + wc + we;
+        if (s) for (let k = 0; k < 3; k++) d[o + k] = (src[a + k] * wa + src[b + k] * wb + src[c + k] * wc + src[e + k] * we) / s + .5; d[o + 3] = s / 4 + .5; }
+      else for (let k = 0; k < 4; k++) d[o + k] = (src[a + k] + src[b + k] + src[c + k] + src[e + k] + 2) >> 2; }
+    mips.push({ data: d, width: h, height: h }); src = d; w = h; }
+  return mips;
+}
+function tpTexture(mips, useMips) {
+  const t = new THREE.DataTexture(mips[0].data, mips[0].width, mips[0].height, THREE.RGBAFormat);
+  t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  if (useMips) { t.mipmaps = mips; t.minFilter = THREE.NearestMipmapLinearFilter; } else t.minFilter = THREE.NearestFilter;
+  t.needsUpdate = true; t.onUpdate = () => { t.mipmaps = []; t.image = { data: null, width: t.image.width, height: t.image.height }; }; // the GPU has it now
+  return t;
+}
+async function tpBuild(merged, res, pbr, step) {
+  const S = res * ATW, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const cv = mk(), x = cv.getContext('2d'), gcv = mk(), gx = gcv.getContext('2d');
+  for (const [c, s] of [[x, atlas], [gx, glowCv]]) { c.imageSmoothingEnabled = res < TS; c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, S, S); }
+  const imgs = new Map(), jobs = [], warn = [];
+  for (const [t, e] of merged) for (const k of TP_MAPS) { const p = e.m[k]; if (typeof p === 'string' && tpKind(p) === 'img' && (pbr || k === 'albedo' || k === 'emissive'))
+    jobs.push(async () => { try { const im = await tpLoadImg(await e.pk.read(p)); if (im.width > 2048 || im.height > 2048) { warn.push(p + ' is larger than 2048 px'); im.close && im.close(); } else imgs.set(t + ':' + k, im); } catch (err) { warn.push(p + ' could not be read'); } }); }
+  await tpPool(jobs, 8, step);
+  const sc = document.createElement('canvas'); sc.width = sc.height = res; const sx = sc.getContext('2d', { willReadFrequently: true });
+  const slot = t => [(t % ATW) * res, Math.floor(t / ATW) * res];
+  const draw = (c, im, X, Y) => { c.imageSmoothingEnabled = im.width > res; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, im.width, im.height, X, Y, res, res); };
+  for (const [t] of merged) { const [X, Y] = slot(t), a = imgs.get(t + ':albedo'), em = imgs.get(t + ':emissive');
+    if (a) { x.clearRect(X, Y, res, res); draw(x, a, X, Y); }
+    if (em) { gx.fillStyle = '#000'; gx.fillRect(X, Y, res, res); draw(gx, em, X, Y); } }
+  const A = x.getImageData(0, 0, S, S).data, G = gx.getImageData(0, 0, S, S).data; let N = null, P = null, hasH = false;
+  if (pbr) {
+    N = new Uint8ClampedArray(S * S * 4); P = new Uint8ClampedArray(S * S * 4);
+    const names = []; for (const n in TILES) names[TILES[n]] = n;
+    const dx = document.createElement('canvas'); dx.width = dx.height = TS; const dctx = dx.getContext('2d', { willReadFrequently: true });
+    const put = (buf, X, Y, src, w, chan) => { for (let y = 0; y < res; y++) for (let xx = 0; xx < res; xx++) { const si = ((Math.floor(y * w / res)) * w + Math.floor(xx * w / res)) * 4, o = ((Y + y) * S + X + xx) * 4;
+      if (chan < 0) { buf[o] = src[si]; buf[o + 1] = src[si + 1]; buf[o + 2] = src[si + 2]; buf[o + 3] = 255; } else buf[o + chan] = src[si]; } };
+    const grab = im => { sx.clearRect(0, 0, res, res); draw(sx, im, 0, 0); return sx.getImageData(0, 0, res, res).data; };
+    for (let t = 0; t < ATW * ATW; t++) { const [X, Y] = slot(t), e = merged.get(t), m = e ? e.m : {}, n = names[t] || '';
+      const def = /^(metal_block|gold_block|silver_block|bell|gate|torch_iron|lantern)$/.test(n) ? [.3, .9] : /glass|ice|^crys_|crystal/.test(n) ? [.08, 0] : [.85, 0];
+      const r0 = Math.round((m.roughnessValue !== undefined ? m.roughnessValue : def[0]) * 255), m0 = Math.round((m.metallicValue !== undefined ? m.metallicValue : def[1]) * 255);
+      for (let y = 0; y < res; y++) for (let xx = 0; xx < res; xx++) { const o = ((Y + y) * S + X + xx) * 4; P[o] = r0; P[o + 1] = m0; P[o + 2] = 255; P[o + 3] = 128; }
+      const nm = imgs.get(t + ':normal');
+      if (nm) put(N, X, Y, grab(nm), res, -1);
+      else if (imgs.get(t + ':albedo')) { const src = A.slice(0, 0), w = res, buf = new Uint8ClampedArray(res * res * 4);
+        for (let y = 0; y < res; y++) buf.set(A.subarray(((Y + y) * S + X) * 4, ((Y + y) * S + X + res) * 4), y * res * 4);
+        put(N, X, Y, tpAutoNormal(buf, w, w, 2 * Math.sqrt(res / 32)), w, -1); }
+      else { dctx.clearRect(0, 0, TS, TS); dctx.drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); put(N, X, Y, tpAutoNormal(dctx.getImageData(0, 0, TS, TS).data, TS, TS, 2.6), TS, -1); }
+      [['roughness', 0], ['metallic', 1], ['ao', 2], ['height', 3]].forEach(([k, ch]) => { const im = imgs.get(t + ':' + k); if (im) { put(P, X, Y, grab(im), res, ch); if (k === 'height') hasH = true; } }); }
+  }
+  for (const im of imgs.values()) im.close && im.close();
+  const gl2 = renderer.capabilities.isWebGL2, am = tpMips(A, S, true);
+  const avg = am[Math.round(Math.log2(res))].data.slice();
+  return { res, A: tpTexture(am, gl2), G: tpTexture(tpMips(G, S, false), false), N: N && tpTexture(tpMips(N, S, false), gl2), P: P && tpTexture(tpMips(P, S, false), gl2), avg, hasH, warn, gl2 };
+}
+function tpSwap(t) {
+  const u = matO.uniforms, avgT = u.avgMap.value, old = TP.cur;
+  if (!TP.glow0) { TP.glow0 = UNI.uGlowMap.value; TP.avg0 = avgT.image.data.slice(); }
+  if (!t) { u.map.value = atlasTex; UNI.uGlowMap.value = TP.glow0; avgT.image.data.set(TP.avg0); UNI.uTexRes.value = 32; u.nrmMap.value = u.pbrMap.value = null; u.uPar.value = 0; matO.defines = {}; }
+  else { u.map.value = t.A; UNI.uGlowMap.value = t.G; avgT.image.data.set(t.avg); UNI.uTexRes.value = t.res; u.nrmMap.value = t.N; u.pbrMap.value = t.P; u.uPar.value = t.hasH ? .03 : 0;
+    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1 } : {}, t.N ? { PBR: 1 } : {}); }
+  avgT.needsUpdate = true; matO.needsUpdate = true; TP.cur = t;
+  if (old) for (const k of ['A', 'G', 'N', 'P']) old[k] && old[k].dispose();
+}
+async function tpApply(key) {
+  if (TP.busy) return; const pk = TP.packs.find(p => p.key === key); if (!pk) return;
+  TP.busy = true; const name = pk.manifest.name || pk.manifest.id || 'pack'; TP.msg = 'Loading ' + name + '…'; tpUI();
+  try {
+    if (!pk.ok) throw new Error(pk.errors.join('; '));
+    const chain = []; let cur = pk, guard = 0;
+    while (cur && !cur.procedural && guard++ < 5) { await tpMaterials(cur); if (!cur.ok) throw new Error((cur === pk ? '' : 'the pack it builds on: ') + cur.errors.slice(0, 3).join('; '));
+      chain.unshift(cur); const inh = cur.manifest.inherits;
+      cur = inh && inh !== 'ultra-mini-default' ? TP.packs.find(p => p.manifest.id === inh && !p.procedural) : null;
+      if (inh && inh !== 'ultra-mini-default' && !cur) pk.warnings.push('it builds on "' + inh + '", which is not installed, so Ultra Mini Default fills the gaps'); }
+    const merged = new Map(); for (const c of chain) for (const id in c.mats) { const t = tpTile(id); if (t !== undefined) merged.set(t, { pk: c, m: c.mats[id] }); }
+    if (pk.procedural && TP.res === 32) tpSwap(null);
+    else { const t = await tpBuild(merged, TP.res, TP.pbr && !pk.procedural && !TP.phone, (d, n) => { if (d % 10 === 0 || d === n) { TP.msg = 'Loading ' + name + '… ' + Math.round(d / n * 100) + '%'; tpUI(true); } });
+      tpSwap(t); if (t.warn.length) pk.warnings.push(...t.warn); }
+    TP.active = key; LS.set('umv_texpack', JSON.stringify({ key, res: TP.res, pbr: TP.pbr }));
+    TP.msg = name + ' is on at ' + TP.res + ' px' + (pk.warnings.length ? '. ' + pk.warnings.length + ' note' + (pk.warnings.length > 1 ? 's' : '') + ' below' : '') + '.';
+  } catch (e) { TP.msg = name + ' wasn\'t applied: ' + String(e && e.message || e).slice(0, 400); }
+  TP.busy = false; tpUI();
+}
+
+// ---- Texture Library menu ----
+const tpEsc = s => String(s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[c]);
+let tpFrom = null;
+function tpOpen(from) { tpFrom = from; $(from).classList.add('hide'); $('texLib').classList.remove('hide'); tpUI();
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const el = $('tlStore'); if (el) el.textContent = 'Imported packs use ' + (e.usage / 1048576).toFixed(1) + ' MB of this browser\'s storage.'; }); }
+function tpUI(msgOnly) {
+  const el = $('texLib'); if (!el) return; $('tlMsg').textContent = TP.msg; if (msgOnly) return;
+  const act = TP.packs.find(p => p.key === TP.active) || TP.packs[0];
+  $('tlActive').textContent = 'Active pack: ' + (act ? act.manifest.name : 'Ultra Mini Default') + ' at ' + TP.res + ' px';
+  $('tlRes').value = TP.res; $('tlPbr').checked = TP.pbr;
+  $('tlList').innerHTML = TP.packs.map(p => { const m = p.manifest, bad = !p.ok;
+    return `<div class="tlCard${p.key === TP.active ? ' on' : ''}"><div class="tlThumb" data-th="${tpEsc(p.key)}"></div><div style="flex:1;min-width:0"><b>${tpEsc(m.name || m.id || 'Unnamed pack')}</b>${p.key === TP.active ? ' <span class="tlTag">Active</span>' : ''}
+      <div class="note">${tpEsc(m.author ? 'by ' + m.author : '')}${m.version ? ' · v' + tpEsc(m.version) : ''}${m.resolution ? ' · ' + tpEsc(m.resolution) + ' px' : ''} · ${p.src === 'folder' ? 'texturepacks folder' : tpEsc(p.src)}</div>
+      ${m.description ? `<div class="note">${tpEsc(m.description)}</div>` : ''}
+      ${bad ? `<div class="tlErr">Can't be used: ${p.errors.slice(0, 5).map(tpEsc).join('; ')}</div>` : ''}
+      ${p.warnings.length ? `<details class="note"><summary>${p.warnings.length} note${p.warnings.length > 1 ? 's' : ''}</summary>${p.warnings.slice(0, 30).map(tpEsc).join('<br>')}</details>` : ''}
+      <div class="row" style="justify-content:flex-start;margin-top:6px"><button class="btn" data-pv="${tpEsc(p.key)}">Preview</button>${!bad && p.key !== TP.active ? `<button class="btn pri" data-ap="${tpEsc(p.key)}">Apply</button>` : ''}${p.src === 'imported' ? `<button class="btn" data-rm="${tpEsc(p.key)}">Remove</button>` : ''}</div></div></div>`; }).join('');
+  for (const d of el.querySelectorAll('[data-th]')) tpThumb(TP.packs.find(p => p.key === d.dataset.th), d);
+  for (const b of el.querySelectorAll('[data-ap]')) b.onclick = () => tpApply(b.dataset.ap);
+  for (const b of el.querySelectorAll('[data-rm]')) b.onclick = () => tpRemove(b.dataset.rm);
+  for (const b of el.querySelectorAll('[data-pv]')) b.onclick = () => tpPreview(b.dataset.pv);
+  for (const b of el.querySelectorAll('button')) b.disabled = TP.busy;
+}
+const tpUrls = [];
+function tpImgEl(blob, d, cls) { const u = URL.createObjectURL(blob); tpUrls.push(u); const i = new Image(); i.className = cls; i.alt = ''; i.src = u; d.appendChild(i); }
+async function tpThumb(pk, d) {
+  if (!pk) return;
+  if (pk.procedural) { const c = tileCanvas(TILES.grass_side); c.className = 'tlT'; d.appendChild(c); return; }
+  const p = pk.manifest.thumbnail; if (!tpSafe(p) || tpKind(p) !== 'img' || (pk.has && !pk.has(p))) return;
+  try { tpImgEl(await pk.read(p), d, 'tlT'); } catch (e) { }
+}
+async function tpPreview(key) {
+  const pk = TP.packs.find(p => p.key === key), box = $('tlPrev'); if (!pk) return;
+  while (tpUrls.length) URL.revokeObjectURL(tpUrls.pop()); box.innerHTML = '<h3>' + tpEsc(pk.manifest.name || pk.manifest.id) + '</h3>';
+  const grid = document.createElement('div'); grid.className = 'tlGrid'; box.appendChild(grid);
+  if (pk.procedural) { for (const n of ['grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'log_side', 'leaves', 'planks', 'magma', 'gold_ore', 'amethyst_ore', 'brick']) { const f = document.createElement('figure'), c = tileCanvas(TILES[n]); c.className = 'tlP'; f.appendChild(c); f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(tpId(n)) + '</figcaption>'); grid.appendChild(f); } return; }
+  if (pk.ok) await tpMaterials(pk);
+  if (!pk.ok) { box.insertAdjacentHTML('beforeend', '<p class="tlErr">' + pk.errors.slice(0, 8).map(tpEsc).join('<br>') + '</p>'); tpUI(); return; }
+  const ids = Object.keys(pk.mats).filter(i => pk.mats[i] && tpSafe(pk.mats[i].albedo) && tpKind(pk.mats[i].albedo) === 'img').slice(0, 16);
+  box.insertAdjacentHTML('beforeend', '<p class="note">' + Object.keys(pk.mats).length + ' materials. Maps: ' + TP_MAPS.filter(k => Object.values(pk.mats).some(e => e && e[k])).join(', ') + '.</p>');
+  for (const id of ids) { const f = document.createElement('figure'); grid.appendChild(f); try { tpImgEl(await pk.read(pk.mats[id].albedo), f, 'tlP'); } catch (e) { } f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(id) + '</figcaption>'); }
+}
+// ---- phones: a frames-per-second meter and a 32/64 px switch (64 uses the HD pack's colour maps only) ----
+function tpPhone() {
+  const fpsOn = () => settings.fps !== false;
+  document.body.insertAdjacentHTML('beforeend', '<div id="fpsM" style="position:fixed;left:calc(env(safe-area-inset-left) + 8px);top:calc(env(safe-area-inset-top) + 40px);z-index:60;pointer-events:none;font:600 13px system-ui;color:#fff;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:6px"></div>');
+  let n = 0, t0 = performance.now(), lo = 999; const m = $('fpsM');
+  const tick = now => { n++; if (now - t0 >= 500) { const f = n * 1000 / (now - t0); lo = Math.min(lo, f); m.textContent = Math.round(f) + ' fps · ' + TP.res + ' px'; m.style.color = f >= 50 ? '#9f9' : f >= 30 ? '#ffd27a' : '#ff8a7a'; n = 0; t0 = now; }
+    m.style.display = fpsOn() ? '' : 'none'; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  for (const [after, id] of [['tGrass', 'tTex'], ['sGrass', 'sTex']]) if ($(after)) {
+    $(after).insertAdjacentHTML('afterend', `<label class="f" for="${id}">Block textures</label><select id="${id}"><option value="32">32 px (standard)</option><option value="64">64 px (HD test)</option></select>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}F"> Show the speed meter</label>`);
+    $(id).value = TP.res; $(id + 'F').checked = fpsOn();
+    $(id).onchange = async () => { TP.res = +$(id).value; for (const x of ['tTex', 'sTex']) if ($(x)) $(x).value = TP.res; if (!TP.packs.length) await tpDiscover();
+      await tpApply(TP.res === 64 && TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default'); if (TP.msg && /wasn't/.test(TP.msg)) toastMsg(TP.msg); };
+    $(id + 'F').onchange = () => { settings.fps = $(id + 'F').checked; saveSettings(); for (const x of ['tTexF', 'sTexF']) if ($(x)) $(x).checked = settings.fps; }; }
+}
+const toastMsg = s => { try { if (typeof toast === 'function') toast(s); else console.warn(s); } catch (e) { } };
+function tpBoot() {
+  if (!document.head || !document.body || !document.body.insertAdjacentHTML) return;
+  try { const s = JSON.parse(LS.get('umv_texpack') || '{}'); if (TP_RES.includes(s.res)) TP.res = s.res; if (typeof s.pbr === 'boolean') TP.pbr = s.pbr; if (typeof s.key === 'string') TP.want = s.key; } catch (e) { }
+  if (TP.phone) { tpPhone(); if (TP.res !== 32) tpDiscover().then(() => tpApply(TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default')); return; }
+  document.head.insertAdjacentHTML('beforeend', `<style>.tlCard{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:10px;margin:8px 0;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.tlCard.on{border-color:#7fd17f}.tlThumb{width:72px;height:72px;flex:none;border-radius:6px;overflow:hidden;background:#222}.tlT{width:72px;height:72px;image-rendering:pixelated;display:block}
+.tlTag{font-size:12px;padding:1px 6px;border-radius:6px;background:#2f6b2f}.tlErr{color:#ff9a8a;font-size:13px;margin-top:4px}.tlGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.tlGrid figure{margin:0}.tlP{width:96px;height:96px;image-rendering:pixelated;display:block;border-radius:4px}.tlGrid figcaption{font-size:11px;opacity:.75;word-break:break-all}</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="texLib" class="screen hide"><div class="tab" style="max-width:760px;max-height:92vh;overflow:auto">
+  <h2>Texture Library</h2><p class="sub" id="tlActive"></p>
+  <div class="row" style="flex-direction:column;align-items:stretch">
+    <label class="f" for="tlRes">Texture resolution</label><select id="tlRes">${TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : ''}</option>`).join('')}</select>
+    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tlPbr"> Full material lighting for packs (normal, roughness, metal, AO and height maps)</label>
+  </div>
+  <p class="note" id="tlMsg" aria-live="polite"></p><div id="tlList"></div><div id="tlPrev"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="tlImport">Import a pack folder</button>${window.umvPacks ? '<button class="btn" id="tlFolder">Open the texturepacks folder</button>' : ''}<button class="btn" id="tlDefault">Restore default</button><button class="btn pri" id="tlBack">Back</button></div>
+  <p class="note">Packs only change how blocks look. Your worlds and saves stay as they are. ${window.umvPacks ? 'Drop pack folders into the texturepacks folder next to the game, then reopen this menu.' : ''}</p><p class="note" id="tlStore"></p>
+  <input type="file" id="tlFile" webkitdirectory multiple style="display:none"></div></div>`);
+  $('tlBack').onclick = () => { $('texLib').classList.add('hide'); if (tpFrom) $(tpFrom).classList.remove('hide'); };
+  $('tlRes').onchange = () => { TP.res = +$('tlRes').value; tpApply(TP.active); };
+  $('tlPbr').onchange = () => { TP.pbr = $('tlPbr').checked; tpApply(TP.active); };
+  $('tlDefault').onclick = () => { TP.res = 32; tpApply('builtin:ultra-mini-default'); };
+  $('tlImport').onclick = () => $('tlFile').click();
+  $('tlFile').onchange = async () => { TP.busy = true; TP.msg = 'Checking the pack…'; tpUI(); try { await tpImport($('tlFile').files); } catch (e) { TP.msg = 'The pack could not be imported: ' + String(e && e.message || e).slice(0, 200); } TP.busy = false; tpUI(); $('tlFile').value = ''; };
+  if ($('tlFolder')) $('tlFolder').onclick = () => window.umvPacks.openFolder();
+  for (const [after, id, from] of [['tGrass', 'bTexLib', 'settings'], ['sGrass', 'bTexLib2', 'pause']]) if ($(after)) {
+    $(after).insertAdjacentHTML('afterend', `<button class="btn" id="${id}" style="margin-top:8px">Texture Library</button>`);
+    $(id).onclick = async () => { tpOpen(from); await tpDiscover(); tpUI(); }; }
+  tpDiscover().then(() => { if (TP.want && TP.packs.some(p => p.key === TP.want) && (TP.want !== TP.active || TP.res !== 32)) tpApply(TP.want); else if (TP.res !== 32) tpApply(TP.active); });
+}
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
@@ -11553,6 +11876,7 @@ function frame(now) {
 function boot() {
   if (EDITION === 'pc') { document.title += ' · PC'; const v = document.querySelector('.mver'); if (v) v.textContent = 'PC build · progress saves in this browser'; }
   try { buildArt(); initRenderer(); initWeather(); genInit(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
+  try { tpBoot(); } catch (e) { console.error(e); }
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);
   window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };

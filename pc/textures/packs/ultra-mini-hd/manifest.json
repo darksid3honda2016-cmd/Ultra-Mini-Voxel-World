@@ -1,0 +1,14 @@
+{
+  "format": "UMV-TEXTURE-PACK",
+  "formatVersion": 1,
+  "id": "ultra-mini-hd",
+  "name": "Ultra Mini HD",
+  "author": "G3N3S1D3GAMING INC.",
+  "version": "1.0.0",
+  "description": "256 px maps made from the Ultra Mini Voxel concept art: grass, dirt, lava rock, nine ores, pearl, and oak, cosmic, autumn and holiday leaves and bark. Everything else comes from Ultra Mini Default.",
+  "resolution": 256,
+  "inherits": "ultra-mini-default",
+  "materials": "materials/materials.json",
+  "thumbnail": "thumbnails/pack.png",
+  "gameCompatibility": { "formatVersion": 1, "engines": ["threejs"] }
+}

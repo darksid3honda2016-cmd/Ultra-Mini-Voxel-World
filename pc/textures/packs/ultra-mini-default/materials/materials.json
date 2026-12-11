@@ -1,0 +1,555 @@
+{
+ "materials": {
+  "terrain.bedrock": {
+   "albedo": "terrain/bedrock.png"
+  },
+  "terrain.stone": {
+   "albedo": "terrain/stone.png"
+  },
+  "terrain.cobble": {
+   "albedo": "terrain/cobble.png"
+  },
+  "terrain.dirt": {
+   "albedo": "terrain/dirt.png"
+  },
+  "terrain.grass.side": {
+   "albedo": "terrain/grass_side.png"
+  },
+  "terrain.grass.top": {
+   "albedo": "terrain/grass_top.png"
+  },
+  "terrain.sand": {
+   "albedo": "terrain/sand.png"
+  },
+  "terrain.gravel": {
+   "albedo": "terrain/gravel.png"
+  },
+  "terrain.clay": {
+   "albedo": "terrain/clay.png"
+  },
+  "terrain.sandstone": {
+   "albedo": "terrain/sandstone.png"
+  },
+  "terrain.snow.side": {
+   "albedo": "terrain/snow_side.png"
+  },
+  "terrain.snow": {
+   "albedo": "terrain/snow.png"
+  },
+  "terrain.water": {
+   "albedo": "terrain/water.png"
+  },
+  "vegetation.log.side": {
+   "albedo": "vegetation/log_side.png"
+  },
+  "vegetation.log.top": {
+   "albedo": "vegetation/log_top.png"
+  },
+  "vegetation.log.side.r": {
+   "albedo": "vegetation/log_side_r.png"
+  },
+  "vegetation.leaves": {
+   "albedo": "vegetation/leaves.png"
+  },
+  "vegetation.pine.leaves": {
+   "albedo": "vegetation/pine_leaves.png"
+  },
+  "objects.planks": {
+   "albedo": "objects/planks.png"
+  },
+  "terrain.moss.stone": {
+   "albedo": "terrain/moss_stone.png"
+  },
+  "terrain.lichen.stone": {
+   "albedo": "terrain/lichen_stone.png"
+  },
+  "terrain.cracked.stone": {
+   "albedo": "terrain/cracked_stone.png"
+  },
+  "terrain.ore.coal": {
+   "albedo": "terrain/ores/coal_ore.png",
+   "emissive": "terrain/ores/coal_ore_emissive.png"
+  },
+  "terrain.ore.copper": {
+   "albedo": "terrain/ores/copper_ore.png",
+   "emissive": "terrain/ores/copper_ore_emissive.png"
+  },
+  "terrain.ore.iron": {
+   "albedo": "terrain/ores/iron_ore.png",
+   "emissive": "terrain/ores/iron_ore_emissive.png"
+  },
+  "objects.brick": {
+   "albedo": "objects/brick.png"
+  },
+  "objects.glass": {
+   "albedo": "objects/glass.png"
+  },
+  "objects.concrete": {
+   "albedo": "objects/concrete.png"
+  },
+  "objects.metal.block": {
+   "albedo": "objects/metal_block.png"
+  },
+  "objects.thatch": {
+   "albedo": "objects/thatch.png"
+  },
+  "vegetation.tallgrass": {
+   "albedo": "vegetation/tallgrass.png"
+  },
+  "vegetation.flower.red": {
+   "albedo": "vegetation/flower_red.png"
+  },
+  "vegetation.flower.yellow": {
+   "albedo": "vegetation/flower_yellow.png"
+  },
+  "vegetation.flower.blue": {
+   "albedo": "vegetation/flower_blue.png"
+  },
+  "vegetation.berry.bush": {
+   "albedo": "vegetation/berry_bush.png"
+  },
+  "vegetation.bush.empty": {
+   "albedo": "vegetation/bush_empty.png"
+  },
+  "vegetation.deadbush": {
+   "albedo": "vegetation/deadbush.png"
+  },
+  "vegetation.seagrass": {
+   "albedo": "vegetation/seagrass.png"
+  },
+  "vegetation.cactus.side": {
+   "albedo": "vegetation/cactus_side.png"
+  },
+  "vegetation.cactus.top": {
+   "albedo": "vegetation/cactus_top.png"
+  },
+  "objects.torch": {
+   "albedo": "objects/torch.png"
+  },
+  "terrain.mud": {
+   "albedo": "terrain/mud.png"
+  },
+  "terrain.basalt": {
+   "albedo": "terrain/basalt.png"
+  },
+  "terrain.ash": {
+   "albedo": "terrain/ash.png"
+  },
+  "terrain.magma": {
+   "albedo": "terrain/magma.png",
+   "emissive": "terrain/magma_emissive.png"
+  },
+  "terrain.lava": {
+   "albedo": "terrain/lava.png"
+  },
+  "terrain.obsidian": {
+   "albedo": "terrain/obsidian.png"
+  },
+  "vegetation.jungle.leaves": {
+   "albedo": "vegetation/jungle_leaves.png"
+  },
+  "vegetation.fern": {
+   "albedo": "vegetation/fern.png"
+  },
+  "vegetation.reeds": {
+   "albedo": "vegetation/reeds.png"
+  },
+  "vegetation.vine": {
+   "albedo": "vegetation/vine.png"
+  },
+  "effects.wildfire": {
+   "albedo": "effects/wildfire.png"
+  },
+  "objects.bookshelf": {
+   "albedo": "objects/bookshelf.png"
+  },
+  "objects.barrel.side": {
+   "albedo": "objects/barrel_side.png"
+  },
+  "objects.barrel.top": {
+   "albedo": "objects/barrel_top.png"
+  },
+  "objects.crate": {
+   "albedo": "objects/crate.png"
+  },
+  "objects.rug": {
+   "albedo": "objects/rug.png"
+  },
+  "objects.spikes": {
+   "albedo": "objects/spikes.png"
+  },
+  "objects.palisade.top": {
+   "albedo": "objects/palisade_top.png"
+  },
+  "objects.turret.side": {
+   "albedo": "objects/turret_side.png"
+  },
+  "objects.turret.top": {
+   "albedo": "objects/turret_top.png"
+  },
+  "objects.bell": {
+   "albedo": "objects/bell.png"
+  },
+  "objects.bench.side": {
+   "albedo": "objects/bench_side.png"
+  },
+  "objects.bench.top": {
+   "albedo": "objects/bench_top.png"
+  },
+  "objects.kiln.top": {
+   "albedo": "objects/kiln_top.png"
+  },
+  "objects.kiln.side": {
+   "albedo": "objects/kiln_side.png"
+  },
+  "objects.kiln.front": {
+   "albedo": "objects/kiln_front.png"
+  },
+  "objects.chest": {
+   "albedo": "objects/chest.png"
+  },
+  "objects.chest.side": {
+   "albedo": "objects/chest_side.png"
+  },
+  "objects.chest.top": {
+   "albedo": "objects/chest_top.png"
+  },
+  "objects.chest.front": {
+   "albedo": "objects/chest_front.png"
+  },
+  "objects.door": {
+   "albedo": "objects/door.png"
+  },
+  "vegetation.roots": {
+   "albedo": "vegetation/roots.png"
+  },
+  "objects.brazier.side": {
+   "albedo": "objects/brazier_side.png"
+  },
+  "objects.brazier.top": {
+   "albedo": "objects/brazier_top.png"
+  },
+  "objects.brazier.lit": {
+   "albedo": "objects/brazier_lit.png"
+  },
+  "objects.gate": {
+   "albedo": "objects/gate.png"
+  },
+  "objects.lantern": {
+   "albedo": "objects/lantern.png"
+  },
+  "objects.charge": {
+   "albedo": "objects/charge.png"
+  },
+  "vegetation.pine.side": {
+   "albedo": "vegetation/pine_side.png"
+  },
+  "objects.stone.bricks": {
+   "albedo": "objects/stone_bricks.png"
+  },
+  "objects.mossy.bricks": {
+   "albedo": "objects/mossy_bricks.png"
+  },
+  "objects.cracked.bricks": {
+   "albedo": "objects/cracked_bricks.png"
+  },
+  "objects.chem.side": {
+   "albedo": "objects/chem_side.png"
+  },
+  "objects.chem.top": {
+   "albedo": "objects/chem_top.png"
+  },
+  "objects.rack.side": {
+   "albedo": "objects/rack_side.png"
+  },
+  "objects.rack.top": {
+   "albedo": "objects/rack_top.png"
+  },
+  "objects.bed.side": {
+   "albedo": "objects/bed_side.png"
+  },
+  "objects.bed.top": {
+   "albedo": "objects/bed_top.png"
+  },
+  "objects.bedroll": {
+   "albedo": "objects/bedroll.png"
+  },
+  "objects.concrete.red": {
+   "albedo": "objects/concrete_red.png"
+  },
+  "objects.concrete.yellow": {
+   "albedo": "objects/concrete_yellow.png"
+  },
+  "objects.concrete.blue": {
+   "albedo": "objects/concrete_blue.png"
+  },
+  "objects.fnd.side": {
+   "albedo": "objects/fnd_side.png"
+  },
+  "objects.fnd.top": {
+   "albedo": "objects/fnd_top.png"
+  },
+  "vegetation.log.wall": {
+   "albedo": "vegetation/log_wall.png"
+  },
+  "objects.shingles": {
+   "albedo": "objects/shingles.png"
+  },
+  "terrain.ore.tin": {
+   "albedo": "terrain/ores/tin_ore.png",
+   "emissive": "terrain/ores/tin_ore_emissive.png"
+  },
+  "terrain.ore.glow": {
+   "albedo": "terrain/ores/glow_ore.png",
+   "emissive": "terrain/ores/glow_ore_emissive.png"
+  },
+  "objects.glow.lamp": {
+   "albedo": "objects/glow_lamp.png"
+  },
+  "terrain.deepstone": {
+   "albedo": "terrain/deepstone.png"
+  },
+  "terrain.ore.voidsteel": {
+   "albedo": "terrain/ores/voidsteel_ore.png",
+   "emissive": "terrain/ores/voidsteel_ore_emissive.png"
+  },
+  "terrain.farmland": {
+   "albedo": "terrain/farmland.png"
+  },
+  "terrain.farmland.wet": {
+   "albedo": "terrain/farmland_wet.png"
+  },
+  "vegetation.wheat0": {
+   "albedo": "vegetation/wheat0.png"
+  },
+  "vegetation.wheat1": {
+   "albedo": "vegetation/wheat1.png"
+  },
+  "vegetation.wheat2": {
+   "albedo": "vegetation/wheat2.png"
+  },
+  "vegetation.wheat3": {
+   "albedo": "vegetation/wheat3.png"
+  },
+  "objects.crystal.ember": {
+   "albedo": "objects/crys_ember.png",
+   "emissive": "objects/crys_ember_emissive.png"
+  },
+  "objects.lamp.ember": {
+   "albedo": "objects/lamp_ember.png"
+  },
+  "objects.crystal.frost": {
+   "albedo": "objects/crys_frost.png",
+   "emissive": "objects/crys_frost_emissive.png"
+  },
+  "objects.lamp.frost": {
+   "albedo": "objects/lamp_frost.png"
+  },
+  "objects.crystal.verdant": {
+   "albedo": "objects/crys_verdant.png",
+   "emissive": "objects/crys_verdant_emissive.png"
+  },
+  "objects.lamp.verdant": {
+   "albedo": "objects/lamp_verdant.png"
+  },
+  "objects.crystal.storm": {
+   "albedo": "objects/crys_storm.png",
+   "emissive": "objects/crys_storm_emissive.png"
+  },
+  "objects.lamp.storm": {
+   "albedo": "objects/lamp_storm.png"
+  },
+  "objects.crystal.void": {
+   "albedo": "objects/crys_void.png",
+   "emissive": "objects/crys_void_emissive.png"
+  },
+  "objects.lamp.void": {
+   "albedo": "objects/lamp_void.png"
+  },
+  "terrain.ore.amethyst": {
+   "albedo": "terrain/ores/amethyst_ore.png",
+   "emissive": "terrain/ores/amethyst_ore_emissive.png"
+  },
+  "terrain.ore.gold": {
+   "albedo": "terrain/ores/gold_ore.png",
+   "emissive": "terrain/ores/gold_ore_emissive.png"
+  },
+  "terrain.ore.silver": {
+   "albedo": "terrain/ores/silver_ore.png",
+   "emissive": "terrain/ores/silver_ore_emissive.png"
+  },
+  "terrain.ore.stardust": {
+   "albedo": "terrain/ores/stardust_ore.png",
+   "emissive": "terrain/ores/stardust_ore_emissive.png"
+  },
+  "terrain.ore.voidheart": {
+   "albedo": "terrain/ores/voidheart_ore.png",
+   "emissive": "terrain/ores/voidheart_ore_emissive.png"
+  },
+  "objects.gold.block": {
+   "albedo": "objects/gold_block.png"
+  },
+  "objects.silver.block": {
+   "albedo": "objects/silver_block.png"
+  },
+  "objects.star.lamp": {
+   "albedo": "objects/star_lamp.png"
+  },
+  "objects.crystal.pearl": {
+   "albedo": "objects/crys_pearl.png",
+   "emissive": "objects/crys_pearl_emissive.png"
+  },
+  "objects.pearl.lamp": {
+   "albedo": "objects/pearl_lamp.png"
+  },
+  "vegetation.autumn.leaves": {
+   "albedo": "vegetation/autumn_leaves.png"
+  },
+  "vegetation.snow.leaves": {
+   "albedo": "vegetation/snow_leaves.png"
+  },
+  "vegetation.mushroom": {
+   "albedo": "vegetation/mushroom.png"
+  },
+  "vegetation.xmas.needle": {
+   "albedo": "vegetation/xmas_needle.png"
+  },
+  "vegetation.dense.leaves": {
+   "albedo": "vegetation/dense_leaves.png"
+  },
+  "vegetation.pine.foliage": {
+   "albedo": "vegetation/pine_foliage.png"
+  },
+  "vegetation.autumn.red": {
+   "albedo": "vegetation/autumn_red.png"
+  },
+  "vegetation.autumn.orange": {
+   "albedo": "vegetation/autumn_orange.png"
+  },
+  "vegetation.autumn.gold": {
+   "albedo": "vegetation/autumn_gold.png"
+  },
+  "vegetation.snowy.foliage": {
+   "albedo": "vegetation/snowy_foliage.png"
+  },
+  "vegetation.moss.block": {
+   "albedo": "vegetation/moss_block.png"
+  },
+  "terrain.packed.snow": {
+   "albedo": "terrain/packed_snow.png"
+  },
+  "vegetation.cosmic.bark": {
+   "albedo": "vegetation/cosmic_bark.png",
+   "emissive": "vegetation/cosmic_bark_emissive.png"
+  },
+  "vegetation.cosmic.leaves": {
+   "albedo": "vegetation/cosmic_leaves.png",
+   "emissive": "vegetation/cosmic_leaves_emissive.png"
+  },
+  "vegetation.cosmic.moss.side": {
+   "albedo": "vegetation/cosmic_moss_side.png",
+   "emissive": "vegetation/cosmic_moss_side_emissive.png"
+  },
+  "vegetation.cosmic.moss": {
+   "albedo": "vegetation/cosmic_moss.png",
+   "emissive": "vegetation/cosmic_moss_emissive.png"
+  },
+  "vegetation.cosmic.vine": {
+   "albedo": "vegetation/cosmic_vine.png",
+   "emissive": "vegetation/cosmic_vine_emissive.png"
+  },
+  "vegetation.cosmic.bloom": {
+   "albedo": "vegetation/cosmic_bloom.png",
+   "emissive": "vegetation/cosmic_bloom_emissive.png"
+  },
+  "vegetation.cosmic.fern": {
+   "albedo": "vegetation/cosmic_fern.png",
+   "emissive": "vegetation/cosmic_fern_emissive.png"
+  },
+  "objects.astral.crystal": {
+   "albedo": "objects/astral_crystal.png",
+   "emissive": "objects/astral_crystal_emissive.png"
+  },
+  "objects.void.crystal": {
+   "albedo": "objects/void_crystal.png",
+   "emissive": "objects/void_crystal_emissive.png"
+  },
+  "objects.crystal.emerald": {
+   "albedo": "objects/crys_emerald.png",
+   "emissive": "objects/crys_emerald_emissive.png"
+  },
+  "objects.crystal.amethyst": {
+   "albedo": "objects/crys_amethyst.png",
+   "emissive": "objects/crys_amethyst_emissive.png"
+  },
+  "objects.crystal.gold": {
+   "albedo": "objects/crys_gold.png",
+   "emissive": "objects/crys_gold_emissive.png"
+  },
+  "objects.crystal.silver": {
+   "albedo": "objects/crys_silver.png",
+   "emissive": "objects/crys_silver_emissive.png"
+  },
+  "objects.crystal.bronze": {
+   "albedo": "objects/crys_bronze.png",
+   "emissive": "objects/crys_bronze_emissive.png"
+  },
+  "objects.crystal.coal": {
+   "albedo": "objects/crys_coal.png",
+   "emissive": "objects/crys_coal_emissive.png"
+  },
+  "objects.crystal.stardust": {
+   "albedo": "objects/crys_stardust.png",
+   "emissive": "objects/crys_stardust_emissive.png"
+  },
+  "objects.crystal.voidheart": {
+   "albedo": "objects/crys_voidheart.png",
+   "emissive": "objects/crys_voidheart_emissive.png"
+  },
+  "effects.fire": {
+   "albedo": "effects/fire.png"
+  },
+  "objects.torch.wood": {
+   "albedo": "objects/torch_wood.png"
+  },
+  "objects.torch.iron": {
+   "albedo": "objects/torch_iron.png"
+  },
+  "effects.embers": {
+   "albedo": "effects/embers.png"
+  },
+  "vegetation.grass.tuft.a": {
+   "albedo": "vegetation/grass_tuft_a.png"
+  },
+  "vegetation.grass.tuft.b": {
+   "albedo": "vegetation/grass_tuft_b.png"
+  },
+  "objects.gift.red": {
+   "albedo": "objects/gift_red.png"
+  },
+  "objects.gift.blue": {
+   "albedo": "objects/gift_blue.png"
+  },
+  "objects.candy": {
+   "albedo": "objects/candy.png"
+  },
+  "vegetation.grass.tuft.f": {
+   "albedo": "vegetation/grass_tuft_f.png"
+  },
+  "vegetation.grass.fringe": {
+   "albedo": "vegetation/grass_fringe.png"
+  },
+  "effects.crack0": {
+   "albedo": "effects/crack0.png"
+  },
+  "effects.crack1": {
+   "albedo": "effects/crack1.png"
+  },
+  "effects.crack2": {
+   "albedo": "effects/crack2.png"
+  },
+  "effects.crack3": {
+   "albedo": "effects/crack3.png"
+  }
+ }
+}

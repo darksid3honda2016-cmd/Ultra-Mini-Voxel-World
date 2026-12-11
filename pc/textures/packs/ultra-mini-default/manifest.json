@@ -1,0 +1,14 @@
+{
+  "format": "UMV-TEXTURE-PACK",
+  "formatVersion": 1,
+  "id": "ultra-mini-default",
+  "name": "Ultra Mini Default",
+  "author": "G3N3S1D3GAMING INC.",
+  "version": "1.0.0",
+  "description": "The game's own drawn pixel art, exported as a starting point for new packs. The game draws these itself, so this folder is a template.",
+  "resolution": 32,
+  "procedural": true,
+  "materials": "materials/materials.json",
+  "thumbnail": "thumbnails/pack.png",
+  "gameCompatibility": { "formatVersion": 1, "engines": ["threejs"] }
+}
