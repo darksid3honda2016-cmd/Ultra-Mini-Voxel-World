@@ -2,7 +2,7 @@
 
 Texture packs change how blocks look. They never change worlds or saves, and you can switch them while you play.
 Open **Settings > Texture Library** (or the pause menu) to preview, apply, import, remove or restore packs, and to pick the
-texture resolution (16, 32, 64, 128 or 256 px). The phone edition only has a 32/64 px switch.
+texture resolution (16, 32, 64, 128, 256 or 512 px). 512 px is a test setting: it needs a graphics card that takes 8192 px textures (the game drops to 256 px if not), and a 256 px pack is scaled up to fill it, so real 512 px detail needs a pack made at 512. The phone edition only has a 32/64 px switch.
 
 ## Where packs go
 - `packs/` here: the packs that ship with the game. `packs.json` lists them.

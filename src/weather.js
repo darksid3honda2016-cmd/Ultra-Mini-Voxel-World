@@ -206,9 +206,9 @@ function skyVox(cp, day, dusk, hor, rainAmt, moonLit) {
   dk.copy(lit).multiplyScalar(.58 + .12 * day).lerp(tmpC.setRGB(.55, .4, .6), dusk * .35);
   if (rainAmt > 0) { lit.lerp(tmpC.setRGB(.42, .45, .5), rainAmt * .7); dk.lerp(tmpC.setRGB(.24, .26, .3), rainAmt * .75); }
   SV.cu.uA.value = (.88 + rainAmt * .1) * (.5 + .5 * Math.max(day, rainAmt)); // thinner clouds on clear nights so the stars and aurora show
-  SV.stars.position.copy(cp); SV.su.uA.value = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
+  SV.stars.position.copy(cp); SV.su.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt);
   SV.aurora.position.copy(cp); const nightIdx = Math.floor((game.day || 0)), str = .75 + .35 * hash3(nightIdx, 3, 7, 41) + (SZN.cold > .5 ? .2 : 0);
-  SV.au.uA.value = Math.max(0, 1 - day * 2.2) * (1 - rainAmt) * Math.min(1.3, str); SV.aurora.visible = SV.au.uA.value > .01;
+  SV.au.uA.value = Math.max(0, 1 - day * 3) * (1 - rainAmt) * Math.min(1.3, str); SV.aurora.visible = SV.au.uA.value > .01;
 }
 // ===== Far land: a cheap, low-detail ring of blocky land past the loaded chunks, out to ~400 m (phone) or ~560 m,
 // so the world meets the sky with no fog. Each 8 m (6 m on PC) cell is a flat-topped block at the land's height,

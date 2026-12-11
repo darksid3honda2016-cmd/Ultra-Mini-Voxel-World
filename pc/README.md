@@ -8,4 +8,4 @@ Two ways to play on a PC:
 The installed game has a `texturepacks` folder next to the game for texture packs.
 
 ## Texture packs
-Open Settings > Texture Library to switch packs and pick 16 to 256 px textures. Drop pack folders into the `texturepacks` folder next to the game. See `textures/README.md` for how to make one.
+Open Settings > Texture Library to switch packs and pick 16 to 512 px textures. Drop pack folders into the `texturepacks` folder next to the game. See `textures/README.md` for how to make one.

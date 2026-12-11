@@ -304,7 +304,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   // the sun is gone before the moon shows: the moon fades in only once the sun is well below the horizon
   const sunA = clamp((sunY + .1) / .08, 0, 1), moonA = clamp((-sunY - .1) / .12, 0, 1); moonPhaseTick();
   sunS.visible = sunA > 0; moonS.visible = moonA > 0; sunS.material.opacity = sunA * (1 - rainAmt * .8); moonS.material.opacity = moonA * (1 - rainAmt);
-  stars.material.opacity = Math.max(0, 1 - day * 1.6) * (1 - rainAmt);
+  stars.material.opacity = Math.max(0, 1 - day * 2.2) * (1 - rainAmt);
   clouds.material.color.copy(hor).lerp(tmpC.setRGB(1, 1, 1), .55 * day); clouds.material.opacity = .55 + rainAmt * .4;
   clouds.material.map.offset.x = (performance.now() / 1000) * .0016 - cp.x / 1400 * 4; clouds.material.map.offset.y = cp.z / 1400 * 4;
   skyVox(cp, day, dusk, hor, rainAmt, MOON.lit);

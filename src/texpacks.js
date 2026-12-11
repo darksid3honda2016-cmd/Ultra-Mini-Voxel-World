@@ -5,7 +5,7 @@
 // pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
 const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, busy: false, msg: '', cur: null, glow0: null, avg0: null };
-const TP_RES = TPPC ? [16, 32, 64, 128, 256] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
+const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
 const TP_DEFMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-default', name: 'Ultra Mini Default', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 32, description: 'The game\'s own drawn pixel art.' };
@@ -192,6 +192,8 @@ function tpSwap(t) {
 }
 async function tpApply(key) {
   if (TP.busy) return; const pk = TP.packs.find(p => p.key === key); if (!pk) return;
+  const mx = (typeof renderer !== 'undefined' && renderer && renderer.capabilities && renderer.capabilities.maxTextureSize) || 4096;
+  if (TP.res * 16 > mx) { const r0 = TP.res; while (TP.res * 16 > mx && TP.res > 16) TP.res /= 2; toastMsg(r0 + ' px is more than this graphics card can hold, so ' + TP.res + ' px is used instead.'); tpSync(); }
   TP.busy = true; const name = pk.manifest.name || pk.manifest.id || 'pack'; TP.msg = 'Loading ' + name + '…'; tpUI();
   try {
     if (!pk.ok) throw new Error(pk.errors.join('; '));
@@ -284,7 +286,7 @@ function tpBoot() {
   document.body.insertAdjacentHTML('beforeend', `<div id="texLib" class="screen hide"><div class="tab" style="max-width:760px;max-height:92vh;overflow:auto">
   <h2>Texture Library</h2><p class="sub" id="tlActive"></p>
   <div class="row" style="flex-direction:column;align-items:stretch">
-    <label class="f" for="tlRes">Texture resolution</label><select id="tlRes">${TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : ''}</option>`).join('')}</select>
+    <label class="f" for="tlRes">Texture resolution</label><select id="tlRes">${TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : r === 512 ? ' (test, needs a strong graphics card)' : ''}</option>`).join('')}</select>
     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tlPbr"> Full material lighting for packs (normal, roughness, metal, AO and height maps)</label>
   </div>
   <p class="note" id="tlMsg" aria-live="polite"></p><div id="tlList"></div><div id="tlPrev"></div>
@@ -299,7 +301,7 @@ function tpBoot() {
   $('tlFile').onchange = async () => { TP.busy = true; TP.msg = 'Checking the pack…'; tpUI(); try { await tpImport($('tlFile').files); } catch (e) { TP.msg = 'The pack could not be imported: ' + String(e && e.message || e).slice(0, 200); } TP.busy = false; tpUI(); $('tlFile').value = ''; };
   if ($('tlFolder')) $('tlFolder').onclick = () => window.umvPacks.openFolder();
   // PC graphics block at the top of Settings and in the pause menu: texture resolution, frame rate limit, speed meter, Texture Library
-  tpMeter(); const resOpts = TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : ''}</option>`).join('');
+  tpMeter(); const resOpts = TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : r === 512 ? ' (test, needs a strong graphics card)' : ''}</option>`).join('');
   for (const [anchor, where, p, from] of [['tVol', 'beforebegin', 't', 'settings'], ['bPHelp', 'afterend', 's', 'pause']]) if ($(anchor)) {
     const lb = $(anchor).previousElementSibling, at = where === 'beforebegin' && lb && lb.tagName === 'LABEL' ? lb : $(anchor);
     at.insertAdjacentHTML(where, `<div class="f" style="font-weight:700;margin-top:6px">PC graphics</div>
