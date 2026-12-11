@@ -42,9 +42,12 @@ function pickMob(o, d, maxT) {
   return best;
 }
 function attackMob(e) {
-  const it = heldItem(); let dmg = it && it.tool ? it.tool.dmg : 1; if (game.mode === 'creative') dmg = 99;
+  const it = heldItem(); let dmg = (it && it.tool ? it.tool.dmg : 1) * (1 + gearStats().dmg / 100); if (game.mode === 'creative') dmg = 99;
   if (P.vel.y < -1 && !P.onGround) dmg *= 1.4; // falling strike
-  hurtMob(e, dmg, P.pos); if (it && it.tool) wearTool();
+  hurtMob(e, dmg, P.pos); hitMarker(e.hp <= 0); if (it && it.tool) wearTool();
+  const crit = dmg >= 7 || (P.vel.y < -1 && !P.onGround), sharp = it && it.tool && (it.tool.type === 'sword' || it.tool.type === 'spear'), W = sharp ? SLASH_WORDS : HIT_WORDS;
+  comicPop(e.pos.x, e.pos.y + e.h + .25, e.pos.z, e.hp <= 0 ? 'K.O.!' : crit ? 'KRAKOOM!' : W[Math.floor(Math.random() * W.length)], e.hp <= 0 ? 'ko' : crit ? 'crit' : 'hit');
+  if (game.mode !== 'creative') comicPop(e.pos.x + .3, e.pos.y + e.h * .6, e.pos.z, '-' + Math.round(dmg), 'dmg');
   if (R().hunger) P.hunger = Math.max(0, P.hunger - .08);
 }
 function hurtMob(e, dmg, from) {
@@ -74,7 +77,7 @@ function spawnTick(dt) {
   if (Math.random() < .5) { // surface
     const y = w.topAt(x, z) + 1; if (y < 2 || !canStand(x, y, z)) return; const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), lit = w.blockLightAt(x + .5, y + .5, z + .5) > .3;
     const count = t => mobs.filter(e => e.type === t).length;
-    if (night && hostOK && !lit) { if ((bio === 'forest' || bio === 'taiga') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
+    if (night && hostOK && !lit) { if ((bio === 'forest' || bio === 'taiga' || bio === 'tundra') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
     else if (!night && (ground === B.grass || ground === B.snow) && Math.random() < .55) { const t = bio === 'forest' && Math.random() < .5 ? 'boar' : bio === 'taiga' && Math.random() < .4 && hostOK ? 'wolf' : 'deer'; if (count(t) < 4) { spawnMob(t, x + .5, y, z + .5); if (t === 'deer' && Math.random() < .5 && canStand(x + 1, y, z)) spawnMob('deer', x + 1.5, y, z + .5); } }
   } else if (hostOK) { // caves
     const yy = Math.floor(P.pos.y) + Math.floor(Math.random() * 16) - 8;

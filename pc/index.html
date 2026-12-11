@@ -53,7 +53,12 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 #cross:before{left:10px;top:2px;width:2px;height:18px}#cross:after{top:10px;left:2px;height:2px;width:18px}
 #prog{position:absolute;left:50%;top:calc(50% + 18px);width:44px;height:4px;margin-left:-22px;background:rgba(0,0,0,.5);border-radius:2px;overflow:hidden}
 #prog i{display:block;height:100%;width:0;background:var(--ember2)}
-#bars{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(460px,92vw)}
+#bars{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(520px,94vw)}
+#tp{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;background:rgba(0,0,0,.45);text-shadow:0 1px 2px #000;white-space:nowrap}
+#tp.cool{color:#bfe3ff}#tp.cold{color:#7cc8ff;animation:shiv .25s infinite}#tp.warm{color:#ffd08a}#tp.hot{color:#ff8a4a}
+@keyframes shiv{50%{transform:translateX(calc(-50% + 1px))}}
+#wa i{background:linear-gradient(#7cc8ff,#2f7ad0)}
+#bodyfx{position:fixed;inset:0;pointer-events:none;z-index:4;transition:box-shadow .6s}
 .bar{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800;text-shadow:0 1px 2px #000}
 .bar svg{width:16px;height:16px;flex:none}
 .bar .t{flex:1;height:10px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
@@ -103,6 +108,57 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 .rec.no{opacity:.45;cursor:default}
 .rec.ok:hover{border-color:var(--ember2)}
 .rec.lock .nm{color:var(--bone2);font-style:italic}
+.invL{min-width:0}
+.note.small{font-size:12px}
+.pl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.armc{display:flex;flex-direction:column;gap:3px}
+.gtot{font-size:11.5px;margin-top:6px;line-height:1.5;color:#e8dcc4}.gtot b{color:#fff}
+.gs{display:flex;flex-direction:column;gap:1px;font-size:11.5px;font-weight:600;margin-top:3px;color:#d8ccb4}.gs b{color:#fff}.gs .c{color:#9fd4ff}.gs .h{color:#ffb070}
+.rb{display:inline-flex;gap:1px;vertical-align:middle;margin:0 3px}.rb b{width:6px;height:6px;border-radius:1px;background:rgba(255,255,255,.18)}.gs .c .rb b.on,.gtot .rb b.on{background:#7cc8ff}.gs .h .rb b.on{background:#ff9a4a}.rb b.neg{background:#e04a3a}
+#pview{width:64px;height:112px;image-rendering:pixelated;background:rgba(0,0,0,.35);border:2px solid #3b352c;border-radius:7px}
+.offc{align-self:flex-end}
+.cg{display:flex;align-items:center;gap:8px;margin-left:auto}
+.g2,.g3{display:grid;gap:3px}.g2{grid-template-columns:repeat(2,auto)}.g3{grid-template-columns:repeat(3,auto)}
+.arr{font-size:22px;color:var(--bone2)}
+.slot.big{width:56px;height:56px}.slot.big img{width:40px;height:40px}
+.slot.out.ready{border-color:var(--ember2);box-shadow:0 0 10px rgba(255,178,90,.35)}
+.slot.ghost::after{content:attr(data-ph);font-size:9px;font-weight:800;opacity:.4;text-align:center;line-height:1.1}
+.slot.dragon{border-color:#7ee05a}
+.slot.trash{background:rgba(160,40,30,.35);border-color:#7a3a30}.slot.trash::after{content:'Trash';font-size:10px;font-weight:800;opacity:.75}
+.ctabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.ctabs button{background:var(--slate2);border:2px solid var(--edge);border-radius:8px;padding:4px 8px;font-weight:800;font-size:12px;min-height:32px}
+.ctabs button.on{border-color:var(--ember);color:var(--ember2)}
+.forge{display:flex;align-items:center;gap:14px;margin:4px 0 6px}
+.fcol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.flame{width:14px;height:22px;background:rgba(0,0,0,.4);border-radius:4px;display:flex;align-items:flex-end;overflow:hidden}
+.flame i{display:block;width:100%;background:linear-gradient(#ffe07a,#ff5a1a)}
+.parr{width:60px;height:12px;background:rgba(0,0,0,.4);border-radius:6px;overflow:hidden}
+.parr i{display:block;height:100%;background:linear-gradient(90deg,#efe6d2,#ffb25a)}
+.mrow{display:flex;gap:10px;margin:4px 0 6px}
+.mcell{display:flex;flex-direction:column;gap:3px;align-items:center}
+.tbar{width:44px;height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.tbar i{display:block;height:100%;background:#ffb25a}
+.rec.info{cursor:default}.rec .arr2{color:var(--bone2)}
+#bookBox h4{margin:8px 0 4px}
+#hotbar .slot.offh{margin-left:10px;border-style:dashed}
+@media(max-width:560px){#pview{width:48px;height:84px}.slot.big{width:44px;height:44px}.slot.big img{width:30px;height:30px}}
+/* comic pop text and hit marker */
+#comics{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.comic{position:absolute;left:0;top:0;will-change:transform}
+.comic span{position:relative;isolation:isolate;display:block;transform:translate(-50%,-50%) rotate(var(--rot));font:900 26px 'Arial Black',Impact,'Segoe UI',sans-serif;letter-spacing:1px;color:#ffe14a;-webkit-text-stroke:2px #111;paint-order:stroke fill;text-shadow:3px 3px 0 #111;white-space:nowrap;animation:cpop .5s cubic-bezier(.2,1.6,.4,1) both}
+.comic.hit span::before,.comic.crit span::before,.comic.ko span::before{content:'';position:absolute;inset:-16px -20px;z-index:-1;background:#111;clip-path:polygon(50% 0,60% 27%,90% 10%,74% 41%,100% 54%,70% 63%,82% 96%,52% 76%,30% 100%,32% 70%,0 79%,22% 52%,2% 24%,34% 31%,38% 3%)}
+.comic.hit span::after,.comic.crit span::after,.comic.ko span::after{content:'';position:absolute;inset:-12px -16px;z-index:-1;background:#fff6d8;clip-path:polygon(50% 0,60% 27%,90% 10%,74% 41%,100% 54%,70% 63%,82% 96%,52% 76%,30% 100%,32% 70%,0 79%,22% 52%,2% 24%,34% 31%,38% 3%)}
+.comic.crit span{font-size:32px;color:#ff4a2a}.comic.ko span{font-size:36px;color:#ff3a3a}.comic.crit span::after,.comic.ko span::after{background:#ffe14a}
+.comic.dmg span{font-size:20px;color:#fff}.comic.pick span{font-size:16px;color:#8ef07a;-webkit-text-stroke:1.5px #111;text-shadow:2px 2px 0 #111}
+.comic.hurt span{font-size:30px;color:#ff5a4a}.comic.buff span{color:#8ad8ff}
+@keyframes cpop{0%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(.2)}55%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(1.25)}100%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(1)}}
+@media(max-width:560px){.comic span{font-size:21px}.comic.crit span{font-size:26px}.comic.ko span{font-size:28px}.comic.hurt span{font-size:24px}}
+#hitmark{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0}
+#hitmark i{position:absolute;left:-6px;top:-1.5px;width:12px;height:3px;background:#fff;box-shadow:0 0 0 1px #111;border-radius:1px}
+#hitmark i:nth-child(1){transform:rotate(45deg) translateX(-13px)}#hitmark i:nth-child(2){transform:rotate(135deg) translateX(-13px)}#hitmark i:nth-child(3){transform:rotate(225deg) translateX(-13px)}#hitmark i:nth-child(4){transform:rotate(315deg) translateX(-13px)}
+#hitmark.on{animation:hm .3s ease-out}#hitmark.kill i{background:#ff3a2a}
+@keyframes hm{0%{opacity:1;transform:scale(1.6)}100%{opacity:0;transform:scale(1)}}
+#sleepFade{position:fixed;inset:0;z-index:40;background:#05060a;opacity:0;transition:opacity .9s;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#sleepFade.on{opacity:1}#sleepFade b{font:900 34px 'Arial Black',Impact,sans-serif;color:#cfd8ff;opacity:.8}
 #cursor{position:fixed;z-index:60;pointer-events:none;width:40px;height:40px;margin:-20px 0 0 -20px}
 #cursor img{width:100%;height:100%;image-rendering:pixelated}
 #cursor .c{position:absolute;right:0;bottom:-2px;font-weight:800;text-shadow:0 1px 0 #000}
@@ -162,10 +218,11 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 <body>
 <canvas id="gl"></canvas>
 <div id="water" class="hide"></div>
-<div id="hurt"></div>
+<div id="bodyfx"></div><div id="hurt"></div>
+<div id="comics"></div><div id="sleepFade" class="hide"><b>Zzz</b></div>
 
 <div id="hud" class="hide">
-  <div id="cross"></div><div id="prog"><i></i></div><div id="hint"></div>
+  <div id="cross"></div><div id="hitmark"><i></i><i></i><i></i><i></i></div><div id="prog"><i></i></div><div id="hint"></div>
   <div id="info"></div>
   <div id="compass" class="hide"><i></i><span></span></div>
   <div id="obj" class="hide"></div>
@@ -173,8 +230,10 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
   <div id="bars">
     <div class="bar" id="hp"><svg viewBox="0 0 16 16"><path fill="#ff5a4c" d="M8 14 2 8a3.4 3.4 0 0 1 6-4 3.4 3.4 0 0 1 6 4z"/></svg><div class="t"><i></i></div></div>
     <div class="bar" id="hu"><svg viewBox="0 0 16 16"><path fill="#e8a056" d="M10 2c3 0 4 3 3 5l-5 5-2 2-2-2 2-2-1-1C3 6 6 2 10 2z"/><circle cx="4" cy="13" r="1.6" fill="#efe6d2"/></svg><div class="t"><i></i></div></div>
+    <div class="bar" id="wa"><svg viewBox="0 0 16 16"><path fill="#5ab4ff" d="M8 1C6 5 3 7.5 3 10.2a5 5 0 0 0 10 0C13 7.5 10 5 8 1z"/><path fill="#d8f0ff" d="M6 9.5a2 2 0 0 0 1.4 2.6" stroke="#d8f0ff" stroke-width="1" fill-opacity="0"/></svg><div class="t"><i></i></div></div>
     <div class="bar" id="st"><svg viewBox="0 0 16 16"><path fill="#f1d75e" d="M9 1 3 9h4l-1 6 6-8H8z"/></svg><div class="t"><i></i></div></div>
   </div>
+  <div id="tp" class="tp hide"></div>
   <div id="hotbar"></div>
   <div id="dbg" class="hide"></div>
 </div>
@@ -294,6 +353,9 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <kbd>Space</kbd><span>Jump or swim up. In Creative, double-tap or press F to fly.</span>
       <kbd>1 to 9, wheel</kbd><span>Pick a hotbar slot.</span>
       <kbd>E or Tab</kbd><span>Bag and crafting.</span>
+      <kbd>F</kbd><span>Swap the held item with your off hand (G in creative).</span>
+      <kbd>Use a bed</kbd><span>Sleep through the night. A bed also becomes your return point.</span>
+      <kbd>Use at water</kbd><span>Drink with an empty hand, or fill a glass vial to carry. Stay warm with fire, shelter and hide clothes; find shade and water in the heat.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -309,18 +371,16 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 <div id="inv" class="screen hide">
   <div class="tab">
     <div class="invwrap">
-      <div>
-        <div id="chestBox" class="hide"><h3 style="margin-top:0">Chest</h3><div class="sgrid" id="chestGrid"></div></div>
-        <div id="catBox" class="hide"><h3 style="margin-top:0">All items (Creative)</h3><input id="catQ" placeholder="Search" style="margin-bottom:6px"><div class="cat" id="catGrid"></div></div>
-        <h3 id="bagH" style="margin-top:0">Bag</h3>
-        <div class="eq"><div class="slot" id="armorSlot"></div><span id="armorTxt">Armor slot</span></div>
+      <div class="invL">
+        <div id="catBox" class="hide"><div class="ctabs" id="ctabs"></div><input id="catQ" class="hide" placeholder="Search all items" style="margin-bottom:6px"><div class="cat" id="catGrid"></div></div>
+        <div id="topBox"></div>
         <div class="sgrid" id="bagGrid"></div>
         <div class="sgrid" id="barGrid" style="margin-top:8px"></div>
-        <p class="note">Click to pick up and drop stacks. Right click splits a stack. Shift-click moves a stack across.</p>
+        <p class="note small">Click to pick up or place. Right click (long press on phones) splits a stack. Shift-click (double tap) moves it across. Drag with a stack to share it out. Number keys swap with the hotbar.</p>
       </div>
-      <div id="craftBox">
-        <h3 style="margin-top:0">Crafting</h3>
-        <div class="stabs" id="stabs"></div>
+      <div id="bookBox">
+        <h3 style="margin-top:0">Recipe book</h3>
+        <input id="bookQ" placeholder="Search recipes" style="margin-bottom:6px">
         <div id="recipes"></div>
       </div>
     </div>
@@ -456,12 +516,12 @@ defB('berry_bush', 'Berry bush', Object.assign({}, plant, { hard: .3 }));
 defB('bush_empty', 'Picked bush', Object.assign({}, plant, { hard: .3, drop: 'berry_bush' }));
 defB('deadbush', 'Dead bush', Object.assign({}, plant, { drop: 'stick' }));
 // sea grass grows on lake and sea floors; it counts as water (so the water around it stays whole) and sways in the current
-defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, hard: Infinity, drop: null }));
+defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, hard: .05, drop: null }));
 defB('cactus', 'Cactus', { hard: .8, tex: ['cactus_top', 'cactus_top', 'cactus_side'] });
-defB('torch', 'Torch', Object.assign({}, plant, { light: 12 }));
+defB('torch', 'Torch', Object.assign({}, plant, { shape: 'torch', light: 12 }));
 defB('campfire', 'Campfire', { solid: false, opaque: false, shape: 'campfire', hard: 1, tool: 'axe', light: 14, tex: 'log_side' });
 defB('workbench', 'Workbench', { hard: 2, tool: 'axe', tex: ['bench_top', 'planks', 'bench_side'] });
-defB('kiln', 'Kiln', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
+defB('kiln', 'Forge', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
 BLOCKS[B.kiln].faces = ['kiln_side', 'kiln_side', 'kiln_top', 'cobble', 'kiln_front', 'kiln_front'].map(tile);
 defB('chest', 'Chest', { hard: 2, tool: 'axe' });
 BLOCKS[B.chest].faces = ['chest_side', 'chest_side', 'chest_top', 'chest_top', 'chest_front', 'chest_front'].map(tile);
@@ -477,6 +537,11 @@ defB('pine_log', 'Pine log', { hard: 2.6, tool: 'axe', drop: 'log', tex: ['log_t
 defB('stone_bricks', 'Stone bricks', { hard: 4.5, tool: 'pick', tier: 1 });
 defB('mossy_bricks', 'Mossy stone bricks', { hard: 4.5, tool: 'pick', tier: 1 });
 defB('cracked_bricks', 'Cracked stone bricks', { hard: 3.5, tool: 'pick', tier: 1 });
+defB('chemist_bench', 'Chemist bench', { hard: 2, tool: 'axe', tex: ['chem_top', 'planks', 'chem_side'] });
+defB('drying_rack', 'Meat drying rack', { opaque: false, cutout: true, hard: 1, tool: 'axe', tex: ['rack_top', 'rack_top', 'rack_side'] });
+defB('bed', 'Bed', { opaque: false, shape: 'slab', hard: 1, tool: 'axe', tex: ['bed_top', 'planks', 'bed_side'] });
+defB('bedroll', 'Bedroll', { opaque: false, shape: 'mat', hard: .4, tex: 'bedroll' });
+for (const [k, n] of [['red', 'Red'], ['yellow', 'Yellow'], ['blue', 'Blue']]) defB('concrete_' + k, n + ' concrete', { hard: 6, tool: 'pick', tier: 1 });
 
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
@@ -516,33 +581,84 @@ defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
 defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
 defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
 defI('precision_chisel', 'Precision chisel', tl('chisel', 2, 1, 1, 900, { precise: true }));
-defI('hide_armor', 'Hide armor', { stack: 1, armor: .22 });
-defI('copper_armor', 'Copper armor', { stack: 1, armor: .38 });
-defI('iron_armor', 'Iron armor', { stack: 1, armor: .52 });
+// armor: four pieces per material (head, chest, legs, feet); the older *_armor item is the chest piece
+// Gear works like survival games with weight classes: each piece has an armor value, weight, cold and heat resistance, durability and a small bonus.
+// [class, armor for a full set, durability, cold per piece, heat per piece, weight for a full set, bonus kind, bonus per piece]
+const ARMOR_MAT = { fiber: ['Light', 30, 90, 0, 3, 4, 'cool', 6], hide: ['Light', 70, 150, 4, -1, 7, 'stam', 4], copper: ['Medium', 150, 260, 1, -1, 16, 'dmg', 2], iron: ['Heavy', 240, 440, 1, -2, 28, 'dmg', 3] };
+const ARMOR_SLOTS = [['head', .15], ['chest', .33], ['legs', .24], ['feet', .14], ['hands', .14]];
+const armI = (m, si) => { const a = ARMOR_MAT[m], f = ARMOR_SLOTS[si][1]; return { stack: 1, armor: Math.round(a[1] * f), adur: a[2], slot: si, mat: m, wclass: a[0], cold: a[3], heat: a[4], weight: Math.round(a[5] * f * 10) / 10, bonus: a[6], bonusN: a[7] }; };
+defI('hide_armor', 'Hide tunic', armI('hide', 1));
+defI('copper_armor', 'Copper chestplate', armI('copper', 1));
+defI('iron_armor', 'Iron chestplate', armI('iron', 1));
 for (const [k, n] of [['raise', 'Raise'], ['dig', 'Dig'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
+defI('kelp', 'Sea grass');
+defI('jerky', 'Jerky', { food: { hunger: 6, heal: 1 } });
+defI('vial', 'Glass vial');
+defI('healing_salve', 'Healing salve', { use: 'heal', heal: 10, stack: 16 });
+defI('stamina_tonic', 'Stamina tonic', { use: 'fx', fx: 'stam', stack: 16 });
+defI('warming_draught', 'Warming draught', { use: 'fx', fx: 'warm', stack: 16 });
+defI('night_tonic', 'Night-sight tonic', { use: 'fx', fx: 'night', stack: 16 });
+for (const c of ['red', 'yellow', 'blue']) defI(c + '_dye', c[0].toUpperCase() + c.slice(1) + ' dye');
+for (const [m, M] of [['hide', 'Hide'], ['copper', 'Copper'], ['iron', 'Iron']]) {
+  defI(m + '_head', M + (m === 'hide' ? ' cap' : ' helmet'), armI(m, 0)); defI(m + '_legs', M + ' leggings', armI(m, 2)); defI(m + '_feet', M + ' boots', armI(m, 3));
+}
+defI('water_vial', 'Water vial', { use: 'drink', drink: 7, stack: 16 });
+defI('hide_hands', 'Hide gloves', armI('hide', 4)); defI('copper_hands', 'Copper gauntlets', armI('copper', 4)); defI('iron_hands', 'Iron gauntlets', armI('iron', 4));
+defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven shirt', armI('fiber', 1)); defI('fiber_legs', 'Woven trousers', armI('fiber', 2)); defI('fiber_feet', 'Sandals', armI('fiber', 3)); defI('fiber_hands', 'Woven wraps', armI('fiber', 4));
+const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
+const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
+// item keys added in this release; older saves did not have them (used to map old item ids)
+const NEW_KEYS = new Set(['chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+  'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
-// recipes: st = hand | bench | kiln | fire
+// recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
+// hand = 2x2 grid (4 items at most), bench = workbench 3x3 (also makes hand recipes), chem = chemist bench 3x3
 const RECIPES = [
   ['planks', 4, [['log', 1]], 'hand'], ['stick', 4, [['planks', 2]], 'hand'], ['workbench', 1, [['planks', 4]], 'hand'],
-  ['club', 1, [['log', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
-  ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'hand'], ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'],
-  ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'], ['campfire', 1, [['log', 2], ['stick', 2], ['flint', 1]], 'hand'],
-  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
-  ['stone_pick', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'], ['stone_axe', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'],
-  ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'], ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
+  ['club', 1, [['log', 1], ['stick', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
+  ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'], ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'],
+  ['campfire', 1, [['log', 2], ['stick', 1], ['flint', 1]], 'hand'], ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'],
+  ['thatch', 2, [['fiber', 3]], 'hand'], ['cobble', 1, [['stone', 1]], 'hand'], ['stone_bricks', 4, [['stone', 4]], 'hand'], ['mossy_bricks', 1, [['stone_bricks', 1], ['moss_clump', 1]], 'hand'],
+  ['sandstone', 1, [['sand', 4]], 'hand'], ['bedroll', 1, [['hide', 2], ['fiber', 2]], 'hand'],
+  ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'bench'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'],
+  ['stone_pick', 1, [['cobble', 3], ['stick', 2]], 'bench'], ['stone_axe', 1, [['cobble', 2], ['stick', 2]], 'bench'], ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'],
+  ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
   ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
-  ['kiln', 1, [['cobble', 8], ['clay', 2]], 'bench'], ['hide_armor', 1, [['hide', 5], ['fiber', 2]], 'bench'],
-  ['copper_pick', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'], ['copper_axe', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'],
-  ['copper_sword', 1, [['copper_ingot', 2], ['stick', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'],
-  ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'],
-  ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'],
+  ['kiln', 1, [['cobble', 7], ['clay', 2]], 'bench'], ['chemist_bench', 1, [['planks', 4], ['cobble', 3], ['glass', 1]], 'bench'],
+  ['drying_rack', 1, [['stick', 4], ['fiber', 3]], 'bench'], ['bed', 1, [['planks', 3], ['hide', 3], ['fiber', 3]], 'bench'],
+  ['fiber_head', 1, [['fiber', 3], ['stick', 1]], 'bench'], ['fiber_armor', 1, [['fiber', 7]], 'bench'], ['fiber_legs', 1, [['fiber', 5]], 'bench'], ['fiber_feet', 1, [['fiber', 2], ['hide', 1]], 'bench'], ['fiber_hands', 1, [['fiber', 2]], 'bench'],
+  ['hide_hands', 1, [['hide', 2]], 'bench'], ['copper_hands', 1, [['copper_ingot', 2], ['fiber', 1]], 'bench'], ['iron_hands', 1, [['iron_ingot', 2], ['fiber', 1]], 'bench'],
+  ['hide_head', 1, [['hide', 3]], 'bench'], ['hide_armor', 1, [['hide', 5], ['fiber', 2]], 'bench'], ['hide_legs', 1, [['hide', 4], ['fiber', 2]], 'bench'], ['hide_feet', 1, [['hide', 2], ['fiber', 1]], 'bench'],
+  ['copper_pick', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'], ['copper_axe', 1, [['copper_ingot', 2], ['stick', 2]], 'bench'], ['copper_sword', 1, [['copper_ingot', 2], ['stick', 1]], 'bench'],
+  ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
+  ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
+  ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
   ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
-  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['cobble', 1, [['stone', 1]], 'hand'], ['stone_bricks', 4, [['stone', 4]], 'bench'], ['mossy_bricks', 1, [['stone_bricks', 1], ['moss_clump', 1]], 'hand'],
-  ['coal', 1, [['log', 2]], 'kiln'], ['copper_ingot', 1, [['copper_ore', 1], ['coal', 1]], 'kiln'], ['iron_ingot', 1, [['iron_ore', 1], ['coal', 2]], 'kiln'],
-  ['glass', 2, [['sand', 2], ['coal', 1]], 'kiln'], ['brick', 2, [['clay', 2], ['coal', 1]], 'kiln'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'kiln'],
-  ['sandstone', 1, [['sand', 2]], 'kiln'], ['cooked_meat', 1, [['raw_meat', 1]], 'fire'], ['berries', 1, [['berries', 1]], 'never'],
-].filter(r => r[3] !== 'never').map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
-const STATIONS = { hand: 'Hands', bench: 'Workbench', kiln: 'Kiln', fire: 'Campfire' };
+  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
+  ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
+  ['vial', 3, [['glass', 1]], 'chem'], ['healing_salve', 1, [['vial', 1], ['flower_red', 1], ['kelp', 1], ['fiber', 1]], 'chem'], ['bandage', 3, [['fiber', 2], ['flower_yellow', 1]], 'chem'],
+  ['stamina_tonic', 1, [['vial', 1], ['flower_yellow', 2], ['berries', 1]], 'chem'], ['warming_draught', 1, [['vial', 1], ['cactus', 1], ['flower_red', 1], ['coal', 1]], 'chem'],
+  ['night_tonic', 1, [['vial', 1], ['flower_blue', 2], ['kelp', 1]], 'chem'],
+  ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
+].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
+const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
+// forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
+const SMELT_T = 8, SMELT = {}, FUEL = {}, COOK = {}, DRY = {};
+for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
+for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
+// campfire cooks one item per slot; it also slowly chars logs into coal. The drying rack turns raw meat into jerky.
+for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
+DRY[I.raw_meat] = [I.jerky, 90];
+// creative tabs
+const CAT_TABS = ['Building', 'Nature', 'Stations', 'Tools', 'Food', 'Materials'];
+function itemCat(it) {
+  const k = it.key;
+  if (it.tool || it.armor || it.brush) return 'Tools';
+  if (it.food || it.use) return 'Food';
+  if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
+  if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
+  return 'Materials';
+}
 
 // ===== Procedural pixel art =====
 const TS = 32, ATW = 16; // tile px, atlas tiles per row
@@ -627,7 +743,14 @@ function buildArt() {
   drawTile('deadbush', cross((x, y, r) => { if (crackAt(17, x, 15 - y, 4) && y > 3) return jit(hexRGB('#8a6a3a'), r, .2); }));
   drawTile('cactus_side', (x, y, r) => { let c = jit(hexRGB('#3f8a3c'), r, .1); if (x % 4 === 1) c = sh(c, .78); if (x % 4 === 3 && y % 5 === 2) c = hexRGB('#e8e2b0'); return c; });
   drawTile('cactus_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 5 ? '#6ab04f' : '#3f8a3c'), r, .1));
-  drawTile('torch', cross((x, y, r) => { if (x >= 7 && x <= 8 && y >= 6) return hexRGB(y > 12 ? '#5a3d22' : '#7a5232'); if (x >= 6 && x <= 9 && y >= 2 && y < 6) return hexRGB(y < 4 ? '#ffe07a' : '#ff8a2a'); }));
+  drawTile('torch', cross((x, y, r) => { // iron-caged torch: flame, cage with embers, wrapped handle, iron pommel
+    if (y < 6) { const w = (6 - y) * .55 - Math.abs(x - 7.5) + vn(x, y, 2) * 1.6 + 2.2; if (w > 1.2) return hexRGB(w > 3.2 ? '#fff2a8' : w > 2.2 ? '#ffb030' : '#ff5a1a'); return; }
+    if (y < 9) { if (x < 5 || x > 10) return; if (y === 6 || y === 8 || x === 5 || x === 10 || x === 7) return hexRGB(y === 6 ? '#6a6e74' : '#4a4d52'); return hexRGB(r() < .5 ? '#ff9a30' : '#ffd060'); }
+    if (x < 7 || x > 8) return; if (y === 15) return hexRGB('#3a3d42'); if (y === 12) return hexRGB('#5a5e64');
+    return hexRGB((x + y) % 3 === 0 ? '#c9a66b' : x === 7 ? '#8a6236' : '#6a4a2a'); }));
+  drawTile('torch_wood', (x, y, r) => { let c = jit(hexRGB('#7a5232'), r, .12); if (x % 5 === 2) c = sh(c, .8); if ((x + y * 2) % 9 < 2 && ((y >> 2) % 2 === 0)) c = jit(hexRGB('#c9a66b'), r, .08); return c; });
+  drawTile('torch_iron', (x, y, r) => { let c = jit(hexRGB('#50545a'), r, .1); if (y < 2) c = sh(c, 1.25); if (y > 13) c = sh(c, .7); if (x % 8 === 4 && y % 8 === 4) c = hexRGB('#8a8e94'); return c; });
+  drawTile('embers', (x, y, r) => { const v = vn(x, y, 3); return jit(hexRGB(v > .3 ? '#ffd060' : v > -.2 ? '#ff8a2a' : '#c83a1a'), r, .15); });
   drawTile('fire', cross((x, y, r) => { const w = (15 - y) * .45 - Math.abs(x - 7.5) + vn(x, y, 2) * 2; if (w > 2.5) return hexRGB(w > 4.5 ? '#fff0a0' : w > 3.4 ? '#ffb030' : '#ff5a1a'); }));
   drawTile('bench_top', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || y === 0 || x === 15 || y === 15) return sh(c, .6); if ((x === 4 || x === 11) && y > 2 && y < 13) return hexRGB('#5a4a3a'); return c; });
   drawTile('bench_side', (x, y, r) => { const c = planks(x, y, r); if (y < 3) return sh(c, .75); if ((x > 2 && x < 6 && y > 5 && y < 12)) return hexRGB(y < 8 ? '#a7a7a7' : '#6a4a2a'); return c; });
@@ -637,6 +760,14 @@ function buildArt() {
   drawTile('chest_side', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
   drawTile('chest_top', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
   drawTile('chest_front', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || x === 15 || y === 0 || y === 15 || y === 6) return sh(c, .55); if (x >= 7 && x <= 8 && y >= 5 && y <= 8) return hexRGB('#d8c070'); return c; });
+  drawTile('chem_top', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || y === 0 || x === 15 || y === 15) return sh(c, .6); if (x > 2 && x < 6 && y > 2 && y < 7) return hexRGB(y < 4 ? '#e8e8f0' : '#c8233a'); if (x > 8 && x < 12 && y > 3 && y < 8) return hexRGB(y < 5 ? '#e8e8f0' : '#3a7ad0'); if (x > 5 && x < 10 && y > 9 && y < 13) return jit(hexRGB('#8a8780'), r, .1); return c; });
+  drawTile('chem_side', (x, y, r) => { const c = planks(x, y, r); if (y < 3) return sh(c, .75); if (x > 2 && x < 5 && y > 5 && y < 12) return hexRGB(y < 8 ? '#d8e8f0' : '#7ee05a'); if (x > 9 && x < 13 && y > 6 && y < 12) return hexRGB(y < 8 ? '#d8e8f0' : '#e0c040'); return c; });
+  drawTile('rack_side', (x, y, r) => { if (x < 2 || x > 13 || y < 2) return jit(hexRGB('#7a5232'), r, .12); if (y === 4) return hexRGB('#c9b27a'); if (y > 4 && y < 12 && (x === 4 || x === 5 || x === 8 || x === 9 || x === 11)) return jit(hexRGB(y > 9 ? '#8a3a2a' : '#b04a3a'), r, .15); return [0, 0, 0, 0]; });
+  drawTile('rack_top', (x, y, r) => (x < 2 || x > 13 || y < 2 || y > 13 || y === 7) ? jit(hexRGB('#7a5232'), r, .12) : [0, 0, 0, 0]);
+  drawTile('bed_top', (x, y, r) => { if (x === 0 || x === 15 || y === 0 || y === 15) return sh(planks(x, y, r), .7); if (y < 5) return jit(hexRGB('#efe6d2'), r, .04); let c = jit(hexRGB('#b0303a'), r, .06); if (y === 5 || (x + y) % 7 === 0) c = sh(c, .82); return c; });
+  drawTile('bed_side', (x, y, r) => { if (y > 7) return planks(x, y, r); if (y === 7) return sh(planks(x, y, r), .7); return jit(hexRGB(x < 4 ? '#efe6d2' : '#a02a34'), r, .06); });
+  drawTile('bedroll', (x, y, r) => { let c = jit(hexRGB('#8a6a44'), r, .08); if (y === 4 || y === 11) c = hexRGB('#c9b27a'); if (x === 0 || x === 15 || y === 0 || y === 15) c = sh(c, .7); return c; });
+  for (const [k, h] of [['red', '#b8342c'], ['yellow', '#d8b030'], ['blue', '#2f5fb0']]) drawTile('concrete_' + k, (x, y, r) => jit(hexRGB(h), r, .04));
   drawTile('door', (x, y, r) => { let c = jit(hexRGB('#9c7040'), r, .07); if (x % 5 === 0) c = sh(c, .7); if (x === 0 || x === 15 || y === 0 || y === 15) c = sh(c, .55); if (x === 12 && y === 8) c = hexRGB('#2a2a2a'); return c; });
   drawTile('brazier_side', (x, y, r) => { const c = cob(x, y, r); return y < 3 ? sh(c, 1.2) : c; });
   drawTile('brazier_top', (x, y, r) => (x < 2 || y < 2 || x > 13 || y > 13) ? cob(x, y, r) : jit(hexRGB('#2a2522'), r, .3));
@@ -695,7 +826,7 @@ function makeWaterCanvas() {
 }
 
 // ===== Icons =====
-const iconCache = {};
+const iconCache = {}, iconCvs = {};
 function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
 function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
 const TIERC = { flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
@@ -717,11 +848,11 @@ function itemIcon(id) {
   const it = ITEMS[id]; let c;
   if (it.block !== undefined && it.key !== 'blast_charge') {
     const b = BLOCKS[it.block];
-    if (b.shape === 'cross' || b.shape === 'none') c = tileCanvas(b.faces[0]);
+    if (b.shape === 'cross' || b.shape === 'torch' || b.shape === 'none') c = tileCanvas(b.faces[0]);
     else {
       c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
       const top = tileCanvas(b.faces[2]), side = tileCanvas(b.faces[4]), side2 = tileCanvas(b.faces[0]);
-      const sy = b.shape === 'slab' ? .5 : 1;
+      const sy = b.shape === 'slab' ? .5 : b.shape === 'mat' ? .25 : 1;
       x.setTransform(.85, .45, -.85, .45, 16, 1 + (1 - sy) * 14); x.drawImage(top, 0, 0);
       x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
       x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
@@ -746,12 +877,24 @@ function itemIcon(id) {
       else if (k === 'bandage') p('#efe6d2', [3, 4, 10, 8]), p('#c9b27a', [3, 7, 10, 2]), p('#c8372d', [7, 5, 2, 6]);
       else if (k === 'door') p('#9c7040', [4, 1, 8, 14]), p('#6a4a2a', [4, 1, 8, 1], [4, 14, 8, 1], [7, 2, 1, 12]), p('#222', [10, 8, 1, 1]);
       else if (k === 'blast_charge') p('#c8372d', [4, 5, 8, 9]), p('#6a2a1a', [4, 8, 8, 2]), p('#ddd', [7, 1, 2, 4]);
-      else if (k.endsWith('armor')) { const col = k[0] === 'h' ? '#a8774a' : k[0] === 'c' ? '#d0773a' : '#c8ced4'; p(col, [3, 2, 3, 3], [10, 2, 3, 3], [3, 4, 10, 10]); p('#000', [6, 2, 4, 2]); p('rgba(0,0,0,.25)', [7, 6, 2, 7]); }
+      else if (it.armor) { const col = { fiber: '#d8c07a', hide: '#a8774a', copper: '#d0773a', iron: '#c8ced4' }[it.mat], dk = 'rgba(0,0,0,.28)';
+        if (it.slot === 0) { p(col, [3, 4, 10, 4], [3, 8, 3, 4], [10, 8, 3, 4], [4, 3, 8, 1]); p(dk, [3, 7, 10, 1]); }
+        else if (it.slot === 1) { p(col, [3, 2, 3, 3], [10, 2, 3, 3], [3, 4, 10, 10]); p('#000', [6, 2, 4, 2]); p(dk, [7, 6, 2, 7]); }
+        else if (it.slot === 2) { p(col, [4, 2, 8, 3], [4, 5, 3, 9], [9, 5, 3, 9]); p(dk, [4, 4, 8, 1]); }
+        else if (it.slot === 3) { p(col, [3, 7, 4, 5], [9, 7, 4, 5], [2, 11, 5, 3], [9, 11, 5, 3]); p(dk, [2, 13, 5, 1], [9, 13, 5, 1]); }
+        else { p(col, [4, 6, 7, 6], [5, 3, 1, 3], [7, 2, 1, 4], [9, 3, 1, 3], [11, 7, 2, 3], [4, 12, 6, 2]); p(dk, [4, 11, 7, 1]); } }
+      else if (k === 'kelp') { for (let j = 0; j < 13; j++) p(j % 3 ? '#3f8a4a' : '#2f6a3a', [6 + Math.round(Math.sin(j * .7) * 1.5), 1 + j, 2, 1], [9 + Math.round(Math.cos(j * .6) * 1.5), 2 + j, 2, 1]); }
+      else if (k === 'jerky') { p('#6a2a1a', [3, 6, 11, 4], [4, 5, 8, 1], [5, 10, 8, 1]); p('#9a4a2a', [5, 7, 5, 1], [8, 8, 4, 1]); }
+      else if (k === 'vial' || k === 'water_vial' || k.endsWith('tonic') || k === 'warming_draught' || k === 'healing_salve') {
+        const col = { vial: 'rgba(200,230,240,.35)', water_vial: '#3a8ee0', healing_salve: '#d0303a', stamina_tonic: '#e8c030', warming_draught: '#ff7a2a', night_tonic: '#4a6ae0' }[k];
+        if (k === 'healing_salve') { p('#c9b27a', [3, 5, 10, 8]); p('#8a6a44', [3, 4, 10, 2]); p(col, [5, 7, 6, 4]); p('#fff', [7, 8, 2, 2]); }
+        else { p('#d8e8f0', [6, 2, 4, 2], [5, 5, 6, 1], [4, 6, 1, 7], [11, 6, 1, 7], [5, 13, 6, 1]); p('#8a6236', [6, 1, 4, 1]); p(col, [5, 7, 6, 6]); p('rgba(255,255,255,.55)', [6, 8, 1, 3]); } }
+      else if (k.endsWith('_dye')) { const col = { red_dye: '#c8233a', yellow_dye: '#e8c030', blue_dye: '#2f5fd0' }[k]; p(col, [4, 6, 8, 7], [5, 5, 6, 9], [6, 3, 3, 2]); p('rgba(255,255,255,.4)', [6, 7, 2, 2]); }
       else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c' }[it.brush]; p(col, [5, 1, 6, 4]); }
       else p('#f0f', [4, 4, 8, 8]);
     });
   }
-  return iconCache[id] = c.toDataURL();
+  iconCvs[id] = c; return iconCache[id] = c.toDataURL();
 }
 for (const k of ['stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
 // ===== Octree storage for carved blocks =====
@@ -838,7 +981,7 @@ const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 class World {
   constructor(seed) {
     this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
-    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.chests = new Map(); this.lights = new Map();
+    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
   }
@@ -853,7 +996,7 @@ class World {
     const temp = n.fbm2(x / 520 + 999, z / 520, 2), moist = n.fbm2(x / 480 - 777, z / 480, 2);
     h = Math.floor(clamp(h, 3, WH - 6));
     let bio = 'plains';
-    if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.3) bio = 'taiga';
+    if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
     return { h, bio, temp, moist, river };
   }
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).bio; }
@@ -927,7 +1070,7 @@ class World {
           if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
-          else id = dp === 0 ? (h >= SEA ? B.grass : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
+          else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
           if (id === B.stone && y > 1) {
             if (y < 52 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
             else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
@@ -959,8 +1102,8 @@ class World {
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
       if (s === B.grass || s === B.snow) {
-        const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'mountain' || col.temp < -.15;
-        const tc = forest ? .045 : col.bio === 'taiga' ? .03 : col.bio === 'mountain' ? .012 : .005;
+        const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
+        const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
         if (inner && r < tc) { pine ? this.pineTree(st, lx, y + 1, lz, r2) : this.oakTree(st, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
         if (s === B.snow) continue;
         if (forest && inner && r2 < .006) { const ax = r < .5, L = 3 + (r2 * 1000 | 0) % 2; let ok = true; for (let k = 0; k < L; k++) { const a = ax ? lx + k : lx, b = ax ? lz : lz + k; if (a >= CS || b >= CS || top[a + b * CS] !== y || at(a, y + 1, b) !== B.air) ok = false; } if (ok) { for (let k = 0; k < L; k++) st(ax ? lx + k : lx, y + 1, ax ? lz : lz + k, ax ? B.log_x : B.log_z); continue; } }
@@ -1020,15 +1163,17 @@ class World {
   // ---------- collision / selection boxes ----------
   boxes(x, y, z, sel) {
     const id = this.get(x, y, z), b = BLOCKS[id];
-    if (id === B.air || b.liquid) return null;
+    if (id === B.air || (b.liquid && !(sel && id === B.seagrass))) return null;
     switch (b.shape) {
       case 'cube': return (b.solid || sel) ? [[0, 0, 0, 1, 1, 1]] : null;
       case 'slab': return [[0, 0, 0, 1, .5, 1]];
+      case 'mat': return [[0, 0, 0, 1, .18, 1]];
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
       case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
+        if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
         if (b.shape === 'campfire') return [[.05, 0, .05, .95, .4, .95]];
         if (b.shape === 'lantern') return [[.3, 0, .3, .7, .6, .7]];
         if (b.shape === 'charge') return [[.25, 0, .25, .75, .5, .75]];
@@ -1163,11 +1308,18 @@ function meshChunk(w, c, lod = 0) {
       const lt = light(x, y, z), F6 = b.faces;
       const cullEdge = (f, b0, b1) => { const D = FACES[f].d; const onEdge = (D[0] === 1 && b1[0] === 1) || (D[0] === -1 && b0[0] === 0) || (D[1] === 1 && b1[1] === 1) || (D[1] === -1 && b0[1] === 0) || (D[2] === 1 && b1[2] === 1) || (D[2] === -1 && b0[2] === 0); return onEdge && isOpq(g(x + D[0], y + D[1], z + D[2])); };
       if (b.shape === 'slab') box(x, y, z, [0, 0, 0], [1, .5, 1], F6, cullEdge, lt);
+      else if (b.shape === 'torch') { // iron-caged torch: wrapped handle, iron bands and pommel, glowing embers in the cage (flames are voxel particles)
+        const W6 = Array(6).fill(tile('torch_wood')), I6 = Array(6).fill(tile('torch_iron')), E6 = Array(6).fill(tile('embers'));
+        box(x, y, z, [.45, .04, .45], [.55, .5, .55], W6, null, lt); box(x, y, z, [.435, 0, .435], [.565, .06, .565], I6, null, lt); box(x, y, z, [.435, .2, .435], [.565, .24, .565], I6, null, lt);
+        box(x, y, z, [.4, .5, .4], [.6, .54, .6], I6, null, lt); box(x, y, z, [.42, .54, .42], [.58, .6, .58], E6, null, lt);
+        for (const [a, c] of [[.38, .38], [.58, .38], [.38, .58], [.58, .58]]) box(x, y, z, [a, .54, c], [a + .04, .7, c + .04], I6, null, lt);
+        box(x, y, z, [.37, .68, .37], [.63, .71, .41], I6, null, lt); box(x, y, z, [.37, .68, .59], [.63, .71, .63], I6, null, lt); box(x, y, z, [.37, .68, .41], [.41, .71, .59], I6, null, lt); box(x, y, z, [.59, .68, .41], [.63, .71, .59], I6, null, lt); }
+      else if (b.shape === 'mat') box(x, y, z, [0, 0, 0], [1, .18, 1], F6, cullEdge, lt);
       else if (b.shape === 'door') { const Td = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [Td, 1, 1]] : [[0, 0, 0], [1, 1, Td]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
-      else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); cross(x, y, z, tile('fire'), false, .8, .15); }
+      else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
-      else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); cross(x, y + 1, z, tile('fire'), false, .8, -.1); }
+      else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }
     }
   }
   // pass 2: greedy merge of cube faces, slice by slice
@@ -1405,7 +1557,7 @@ function burst(x, y, z, rgb, n = 12, speed = 3, size = .12, life = 1.1) {
 }
 // a broken block falls apart into a grid of mini voxels in its own texture colours, which tumble and shrink away
 function dissolve(x, y, z, b, power = 1) {
-  const n = MOBILE ? 3 : 4, cross = b.shape === 'cross', sz = 1 / n, c = new THREE.Color();
+  const n = MOBILE ? 3 : 4, cross = b.shape === 'cross' || b.shape === 'torch', sz = 1 / n, c = new THREE.Color();
   const side = tileGrid[b.faces[0]], top = tileGrid[b.faces[2]] || side, avg = tileAvg[b.faces[2]] || [120, 120, 120];
   const pick = (g, u, v) => { if (!g) return [avg[0], avg[1], avg[2], 1]; return g[Math.min(3, (v * 4) | 0) * 4 + Math.min(3, (u * 4) | 0)]; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let k = 0; k < (cross ? 1 : n); k++) {
@@ -1442,14 +1594,19 @@ function updateParticles(dt) {
 // ----- first-person held item -----
 function initViewModel() { vm = new THREE.Group(); vm.position.set(.42, -.42, -.62); camera.add(vm); vm.userData = { id: -1, swing: 0, bob: 0 }; }
 function vmMat(col) { return new THREE.MeshBasicMaterial({ color: col, depthTest: false, depthWrite: false, transparent: true }); }
+let vmTorchTop = null;
 function setViewModel(id) {
   if (vm.userData.id === id) return; vm.userData.id = id;
   while (vm.children.length) { const c = vm.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  const g = new THREE.Group(); vm.add(g);
+  const g = new THREE.Group(); vm.add(g); vmTorchTop = null;
   const add = (w, h, d, x, y, z, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), vmMat(col)); m.position.set(x, y, z); m.renderOrder = 999; g.add(m); return m; };
   if (id < 0 || id === undefined) { add(.13, .13, .42, .02, -.05, .05, 0xc48a62); g.rotation.set(-.2, -.3, 0); return; }
   const it = ITEMS[id];
-  if (it.block !== undefined && it.key !== 'blast_charge' && BLOCKS[it.block].shape !== 'cross') {
+  if (it.key === 'torch') { // iron-caged torch with a wrapped handle; its flame comes from the voxel flame system
+    const IR = 0x4a4d52, WD = 0x7a5232, WR = 0xc9a66b; add(.06, .36, .06, 0, -.04, 0, WD); add(.068, .04, .068, 0, .05, 0, WR); add(.068, .04, .068, 0, -.1, 0, WR); add(.07, .03, .07, 0, -.17, 0, IR); add(.05, .04, .05, 0, -.235, 0, IR);
+    add(.11, .03, .11, 0, .15, 0, IR); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(.022, .1, .022, sx * .05, .21, sz * .05, IR); add(.13, .02, .022, 0, .265, .055, IR); add(.13, .02, .022, 0, .265, -.055, IR); add(.022, .02, .13, .055, .265, 0, IR); add(.022, .02, .13, -.055, .265, 0, IR);
+    add(.075, .05, .075, 0, .19, 0, 0xffb040); const top = new THREE.Object3D(); top.position.set(0, .2, 0); g.add(top); vmTorchTop = top; g.rotation.set(-.15, -.3, .12); return; }
+  if (it.block !== undefined && it.key !== 'blast_charge' && BLOCKS[it.block].shape !== 'cross' && BLOCKS[it.block].shape !== 'torch') {
     const b = BLOCKS[it.block], geo = new THREE.BoxGeometry(.26, .26, .26), uv = geo.attributes.uv, order = [0, 1, 2, 3, 4, 5];
     for (let f = 0; f < 6; f++) { const t = b.faces[order[f]]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     const mat = new THREE.MeshBasicMaterial({ map: atlasTex, depthTest: false, depthWrite: false, transparent: true, alphaTest: .5 });
@@ -1662,6 +1819,7 @@ function seasonsOff() { UNI.uSeaAmt.value = 0; UNI.uSnow.value = 0; SZN.cold = 0
 // Moves the world clock on by time spent away, capped at 8 in-game days.
 function catchUp(sec) {
   if (!(sec > 0)) return; const days = Math.min(sec / game.dayLen, CATCHUP_DAYS); if (days < 1e-4) return;
+  updateMachines(days * game.dayLen);
   const t = game.time + days, whole = Math.floor(t); game.time = t - whole; game.day += whole; SZN.snap = true;
   for (const [k2, v] of game.w.regrow) game.w.regrow.set(k2, v - days * game.dayLen);
   if (days * 24 >= 1) { const h = Math.round(days * 24); toast('While you were away, ' + (h >= 48 ? Math.round(days * 10) / 10 + ' days' : h + ' hours') + ' passed in your world'); }
@@ -1669,7 +1827,7 @@ function catchUp(sec) {
 // ===== Player, physics, input, interaction, inventory, crafting =====
 const game = { w: null, state: 'title', mode: 'survival', rules: {}, R: MOBILE ? 2 : 3, time: .03, day: 1, rain: 0, rainT: 120, rainOn: false, dayLen: 600, meta: null, map: null, objIdx: 0, objState: {}, stats: { kills: 0 } };
 const PW = .3, PH = 1.8, EYE = 1.62;
-const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: false, inWater: false, headWater: false, fly: false, hp: 20, hunger: 20, stamina: 100, inv: Array(36).fill(null), armor: null, sel: 0, cursor: null, known: new Set(), spawn: null, peakY: 0, rot: 0, shape: 0, brush: 2, brushMat: B.dirt, regenT: 0, starveT: 0, hurtT: 0, cold: 0, stepD: 0, dead: false, spectator: false };
+const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: false, inWater: false, headWater: false, fly: false, hp: 20, hunger: 20, stamina: 100, water: 20, temp: 37, thirstT: 0, tempT: 0, inv: Array(36).fill(null), armor: null, sel: 0, cursor: null, known: new Set(), spawn: null, peakY: 0, rot: 0, shape: 0, brush: 2, brushMat: B.dirt, regenT: 0, starveT: 0, hurtT: 0, cold: 0, stepD: 0, dead: false, spectator: false };
 const SHAPES = ['Single', 'Floor 3x3', 'Wall 3x3', 'Pillar'];
 const keys = {}, mouse = { l: false, r: false, lPress: false, rPress: false };
 const touch = { mx: 0, mz: 0, mine: false, jump: false, down: false, sprint: false };
@@ -1726,6 +1884,7 @@ function updatePlayer(dt) {
   const sneak = keys.KeyC && !P.fly;
   let speed = P.fly ? (keys.ShiftLeft || touch.sprint ? 22 : 11) : sprint ? 6.4 : sneak ? 1.9 : 4.4;
   if (P.inWater && !P.fly) speed *= .55;
+  if (!P.fly && !P.spectator) { const wt = gearStats().weight; if (wt > 12) speed *= 1 - Math.min(.12, (wt - 12) * .006); }
   if (P.spectator) speed = 12;
   const tx = (fwd.x * mz + rgt.x * mx) * speed, tz = (fwd.z * mz + rgt.z * mx) * speed;
   const acc = P.fly || P.onGround ? 14 : P.inWater ? 5 : 3.2, k = Math.min(1, acc * dt);
@@ -1743,24 +1902,64 @@ function updatePlayer(dt) {
   const moving = Math.hypot(P.vel.x, P.vel.z) > .5;
   if (moving && P.onGround) { P.stepD += Math.hypot(P.vel.x, P.vel.z) * dt; if (P.stepD > 2.2) { P.stepD = 0; const g = BLOCKS[w.get(bx, Math.floor(P.pos.y - .1), bz)]; sfx('step', g.tool); } }
   if (cr.hunger) {
-    if (sprint && moving) P.stamina = Math.max(0, P.stamina - 17 * dt); else P.stamina = Math.min(100, P.stamina + (P.hunger > 3 ? 16 : 5) * dt * (P.cold > .5 ? .6 : 1));
+    const gs = gearStats();
+    if (sprint && moving) P.stamina = Math.max(0, P.stamina - 17 * dt * (1 + gs.weight / 50)); else P.stamina = Math.min(100, P.stamina + (P.hunger > 3 && P.water > 3 ? 16 : 5) * dt * (P.cold > .5 ? .6 : 1) * (P.temp > 38.5 ? .4 : 1) * (1 + gs.stam / 100));
     const drain = (1 / 30) * (sprint && moving ? 2.4 : 1) * (P.cold > .5 ? 1.8 : 1) * (game.mode === 'hardcore' ? 1.3 : 1);
     P.hunger = Math.max(0, P.hunger - drain * dt);
     if (P.hunger <= 0) { P.starveT += dt; if (P.starveT > 4) { P.starveT = 0; damage(1, 'starve'); } }
-    if (P.hunger >= 12 && P.hp < 20) { P.regenT += dt; if (P.regenT > 3.5) { P.regenT = 0; P.hp = Math.min(20, P.hp + 1); P.hunger = Math.max(0, P.hunger - .4); } }
-  } else { P.stamina = 100; P.hunger = 20; }
-  // cold exposure at night outside without nearby fire
-  if (cr.hunger && !P.spectator) {
-    const night = game.dayF < .35, sky = w.skyAt(bx, Math.floor(P.pos.y + 1), bz), warm = w.blockLightAt(P.pos.x, P.pos.y + 1, P.pos.z);
-    const target = (night && sky > .6 && warm < .25 ? 1 : 0) * (game.rain > .3 ? 1 : .8) + (game.rain > .5 && sky > .8 && warm < .25 ? .4 : 0);
-    P.cold += (clamp(target, 0, 1) - P.cold) * dt * .25;
-  } else P.cold = 0;
+    const thirst = (1 / 45) * (sprint && moving ? 2 : 1) * (P.temp > 37.6 ? 2.2 : 1) * (BODY.air > 30 ? 1.4 : 1) * (1 - gs.cool / 100) * (game.mode === 'hardcore' ? 1.3 : 1);
+    P.water = Math.max(0, P.water - thirst * dt);
+    if (P.water <= 0) { P.thirstT += dt; if (P.thirstT > 4) { P.thirstT = 0; damage(1, 'thirst'); } }
+    if (P.hunger >= 12 && P.water >= 6 && P.hp < 20) { P.regenT += dt; if (P.regenT > 3.5) { P.regenT = 0; P.hp = Math.min(20, P.hp + 1); P.hunger = Math.max(0, P.hunger - .4); } }
+  } else { P.stamina = 100; P.hunger = 20; P.water = 20; }
+  // body temperature: the air around you (biome, height, season, time of day, weather) against shelter, fire, clothes and water
+  if (cr.hunger && !P.spectator) bodyTick(dt, bx, bz);
+  else { P.cold = 0; P.temp = 37; BODY.air = airTemp(P.pos.x, P.pos.y, P.pos.z); }
   P.hurtT = Math.max(0, P.hurtT - dt);
+  for (const k in P.fx) { P.fx[k] -= dt; if (P.fx[k] <= 0) { delete P.fx[k]; toast({ stam: 'The stamina tonic wore off', warm: 'The warming draught wore off', night: 'Your night sight fades' }[k] || ''); } }
+  if (P.fx.stam > 0) P.stamina = 100;
   return moving;
 }
+// ---------- body heat and water ----------
+const BIO_T = { plains: 13, forest: 11, taiga: 1, tundra: -9, mountain: 5, beach: 17, desert: 20 }, BIO_SWING = { desert: 11, beach: 5, tundra: 5 };
+const BODY = { air: 18, felt: 18, state: 0, fire: 0, fireT: 0 };
+function airTemp(x, y, z) { // degrees C, like real places: deserts hot by day and cold at night, tundra below freezing, mountains colder with height
+  const w = game.w; if (!w || !w.loaded(Math.floor(x), Math.floor(z))) return 18;
+  const c = w.column(Math.floor(x), Math.floor(z)), ph = SZN.phase || 0;
+  return (BIO_T[c.bio] ?? 13) + c.temp * 5 + 11 * Math.sin((ph - .5) / 4 * Math.PI * 2) + ((game.dayF ?? .5) - .5) * 2 * (BIO_SWING[c.bio] || 6) - Math.max(0, y - SEA - 10) * .3 - game.rain * 4;
+}
+function bodyTick(dt, bx, bz) {
+  const w = game.w, air = BODY.air = airTemp(P.pos.x, P.pos.y, P.pos.z), sky = w.skyAt(bx, Math.floor(P.pos.y + 1), bz);
+  let felt = sky < .6 ? air + (18 - air) * .65 : air; // walls and roofs keep the weather out
+  felt += w.blockLightAt(P.pos.x, P.pos.y + 1, P.pos.z) * 6; // torch light takes the edge off
+  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 6) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln) continue; if (d < 6) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / 4.5)); } }
+  if (BODY.fire > 0) felt = Math.max(felt, Math.min(26, felt + BODY.fire)); // a fire warms you to comfort but not past it
+  const gs = gearStats();
+  if (felt < 20) felt = Math.min(20, felt + gs.cold * 1.2); else if (felt > 27) felt = Math.max(27, felt - gs.heat * 1.2);
+  if (P.fx.warm > 0) felt += 16;
+  if (P.inWater) felt -= 7;
+  BODY.felt = felt;
+  const t0 = P.temp;
+  if (felt < 11) P.temp -= (11 - felt) * .0008 * dt * (P.inWater ? 1.8 : 1);
+  else if (felt > 28) P.temp += (felt - 28) * .0008 * dt * (sky < .6 ? .5 : 1);
+  else P.temp += (37 - P.temp) * Math.min(1, dt * .03);
+  P.temp = clamp(P.temp, 30, 43);
+  P.cold = clamp((36.6 - P.temp) / 2, 0, 1);
+  const st = P.temp < 35 ? -1 : P.temp > 38.5 ? 1 : 0;
+  if (st !== BODY.state) { if (st < 0) toast('Hypothermia: get to a fire, shelter or warm clothes'); else if (st > 0) toast('Heat exhaustion: find shade and drink water'); else if (t0 < 36 || t0 > 38) toast('Your body temperature is back to normal'); BODY.state = st; }
+  if (P.temp < 33 || P.temp > 40) { P.tempT += dt; if (P.tempT > 5) { P.tempT = 0; damage(1, P.temp < 33 ? 'cold' : 'heat'); } } else P.tempT = 0;
+  if (st < 0) P.hunger = Math.max(0, P.hunger - dt / 60); // shivering burns food
+}
+function lookWater() { // water in front of you within reach, or the water you stand in
+  const w = game.w, d = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation), p = camera.position;
+  for (let s = 0; s <= 4.5; s += .25) { const x = Math.floor(p.x + d.x * s), y = Math.floor(p.y + d.y * s), z = Math.floor(p.z + d.z * s), id = w.get(x, y, z); if (id === B.water) return true; if (isOpq(id)) return false; }
+  return false;
+}
+function drink(n, cool) { P.water = Math.min(20, P.water + n); if (cool) P.temp = Math.max(37, P.temp - cool); sfx('eat'); }
 function damage(n, src, from) {
   const cr = R(); if (!cr.damage || P.dead || P.spectator) return;
-  let dmg = n; if (src === 'mob') { const a = P.armor ? ITEMS[P.armor.id].armor : 0; dmg = n * (1 - a); if (game.mode === 'hardcore') dmg *= 1.5; if (P.armor && Math.random() < .5) { P.armor.dur = (P.armor.dur || 120) - 1; if (P.armor.dur <= 0) { toast('Your ' + ITEMS[P.armor.id].name.toLowerCase() + ' fell apart'); P.armor = null; } } }
+  let dmg = n; if (src === 'mob') { dmg = n * (1 - armorPct() / 100); if (game.mode === 'hardcore') dmg *= 1.5; const worn = P.armor.map((s, i) => s ? i : -1).filter(i => i >= 0); if (worn.length && Math.random() < .6) { const i = worn[Math.floor(Math.random() * worn.length)], s = P.armor[i]; s.dur = (s.dur || ITEMS[s.id].adur || 120) - 1; if (s.dur <= 0) { toast('Your ' + ITEMS[s.id].name.toLowerCase() + ' fell apart'); P.armor[i] = null; } } }
+  if (dmg >= 1 && (src === 'mob' || src === 'fall' || src === 'blast')) { comicScreen(['OUCH!', 'OOF!', 'ARGH!', 'YOWCH!'][Math.floor(Math.random() * 4)], 'hurt'); comicScreen('-' + Math.round(dmg), 'dmg'); }
   P.hp = Math.max(0, P.hp - dmg); P.hurtT = .5; sfx('hurt'); $('hurt').style.boxShadow = 'inset 0 0 160px 40px rgba(200,30,20,.55)'; setTimeout(() => $('hurt').style.boxShadow = '', 220);
   if (from) { const d = new THREE.Vector3().subVectors(P.pos, from).setY(0).normalize(); P.vel.x += d.x * 6; P.vel.z += d.z * 6; P.vel.y = Math.max(P.vel.y, 4.5); }
   if (P.hp <= 0) onDeath(src);
@@ -1785,7 +1984,7 @@ function raycast(o, d, maxD) {
   let n = [0, 0, 0], t = 0;
   for (let i = 0; i < 64 && t <= maxD; i++) {
     const id = w.get(x, y, z);
-    if (id !== B.air && !isLiquid(id)) {
+    if (id !== B.air && (!isLiquid(id) || id === B.seagrass)) {
       if (BLOCKS[id].shape === 'micro') { const m = w.getMicro(x, y, z); const hh = m && octRay(m, { x: o.x - x, y: o.y - y, z: o.z - z }, d, maxD); if (hh) return { x, y, z, id, n: hh.n, t: hh.t }; }
       const bx = BLOCKS[id].shape === 'micro' ? null : w.boxes(x, y, z, true);
       if (bx) {
@@ -1807,7 +2006,7 @@ function addItem(id, n = 1, dur) {
   P.known.add(id);
   const ms = maxStack(id);
   if (ms > 1) for (const s of P.inv) if (s && s.id === id && s.n < ms) { const k = Math.min(n, ms - s.n); s.n += k; n -= k; if (!n) break; }
-  for (let i = 0; i < 36 && n > 0; i++) if (!P.inv[i]) { const k = Math.min(n, ms); P.inv[i] = { id, n: k }; const it = ITEMS[id]; if (it.tool) P.inv[i].dur = dur || it.tool.dur; if (it.armor) P.inv[i].dur = dur || 120; n -= k; }
+  for (let i = 0; i < 36 && n > 0; i++) if (!P.inv[i]) { const k = Math.min(n, ms); P.inv[i] = { id, n: k }; const it = ITEMS[id]; if (it.tool) P.inv[i].dur = dur || it.tool.dur; if (it.armor) P.inv[i].dur = dur || it.adur || 120; n -= k; }
   invDirty(); objEvent('collect', id); return n;
 }
 function give(id, n, quiet) { const left = addItem(id, n); if (!quiet && n - left > 0) toast('+' + (n - left) + ' ' + ITEMS[id].name); if (left) toast('Bag full, ' + left + ' ' + ITEMS[id].name + ' lost'); }
@@ -1846,6 +2045,8 @@ function blockDrops(id, x, y, z) {
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'campfire') out.push(['stick', 2], ['log', 1]);
   else if (k === 'cactus') out.push(['cactus', 1]);
+  else if (k === 'deadbush') out.push(['stick', 1 + (r < .5 ? 1 : 0)]);
+  else if (k === 'seagrass') out.push(['kelp', 1]);
   else if (BLOCKS[id].drop) out.push([BLOCKS[id].drop, 1]);
   return out;
 }
@@ -1855,8 +2056,9 @@ function breakBlock(h, ok) {
   if (R().canBreak === 'natural' && !b.natural) { toast('Only natural blocks can be broken on this map'); return; }
   const spill = [];
   if (isDoor(id)) { for (const dy of [-1, 1]) if (isDoor(w.get(x, y + dy, z))) w.set(x, y + dy, z, B.air); }
-  w.set(x, y, z, B.air, { onSpill: it => spill.push(...it) });
-  if (id === B.campfire && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your campfire is gone, so your return point is the world spawn');
+  const mk = pk(x, y, z), mach = w.machines.get(mk); if (mach) { spill.push(...mach.s); w.machines.delete(mk); if (invCtx.m === mach) closeInv(); }
+  w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) });
+  if ((id === B.campfire || id === B.bed) && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your ' + (id === B.bed ? 'bed' : 'campfire') + ' is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
   sfx('break', b.tool);
   if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], n, 0, true); }
@@ -1895,7 +2097,7 @@ function place(h) {
   if (it.block === undefined) return false;
   let bid = it.block; const bd = BLOCKS[bid];
   if (bid === B.log) bid = [B.log, B.log_x, B.log_z][P.rot];
-  const cells = bd.shape === 'cube' || bd.shape === 'slab' ? placeCells(h) : [[h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]]];
+  const cells = bd.shape === 'cube' || (bd.shape === 'slab' && bid !== B.bed) ? placeCells(h) : [[h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]]];
   let placed = 0;
   for (const [x, y, z] of cells) {
     if (!R().unlimited && (!held() || held().id !== it.id)) break;
@@ -1956,13 +2158,21 @@ function useAction() {
     if (id === B.chest) return openInv({ chest: pk(h.x, h.y, h.z) });
     if (isDoor(id)) { const tog = { [B.door_cx]: B.door_ox, [B.door_cz]: B.door_oz, [B.door_ox]: B.door_cx, [B.door_oz]: B.door_cz }[id]; w.set(h.x, h.y, h.z, tog); for (const dy of [-1, 1]) if (isDoor(w.get(h.x, h.y + dy, h.z))) w.set(h.x, h.y + dy, h.z, tog); sfx('place'); return; }
     if (id === B.workbench) return openInv({ station: 'bench' });
-    if (id === B.kiln) return openInv({ station: 'kiln' });
-    if (id === B.campfire && !(it && it.block !== undefined)) return openInv({ station: 'fire' });
+    if (id === B.chemist_bench) return openInv({ station: 'chem' });
+    if (id === B.kiln) return openInv({ station: 'kiln', m: machineAt(h.x, h.y, h.z, 'kiln') });
+    if (id === B.campfire && !(it && it.block !== undefined && !COOK[it.id])) { const m = machineAt(h.x, h.y, h.z, 'fire'); if (it && feedMachine(m, it)) return; return openInv({ station: 'fire', m }); }
+    if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
+    if (id === B.bed || id === B.bedroll) return trySleep(h);
     if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); spawnDrop(h.x + .5, h.y + .7, h.z + .5, I.berries, 2, 0, true); sfx('pick'); return; }
     if (id === B.brazier) { if (it && (it.key === 'torch' || it.key === 'lantern')) { w.set(h.x, h.y, h.z, B.brazier_lit); useHeld(); sfx('fire'); objEvent('brazier', 1); } else toast('A cold brazier. Light it with a torch'); return; }
     if (it && it.key === 'moss_clump' && [B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone, B.stone_bricks, B.cracked_bricks].includes(id)) { if (!canEdit(h.x, h.y, h.z, true)) return; w.set(h.x, h.y, h.z, id === B.stone_bricks || id === B.cracked_bricks ? B.mossy_bricks : B.moss_stone); useHeld(); sfx('place', 'shovel'); return; }
   }
+  if ((!it || it.key === 'vial') && R().hunger && !P.spectator && lookWater()) {
+    if (it) { useHeld(); addItem(I.water_vial, 1); toast('Filled a water vial'); sfx('pick'); } else if (P.water < 20) { drink(3, .3); toast('You drink some water'); } return;
+  }
+  if (it && it.use === 'drink') { if (P.water < 20 || P.temp > 37.5) { drink(it.drink, .8); useHeld(); if (!R().unlimited) addItem(I.vial, 1); toast('Refreshing'); } return; }
   if (it && it.food) { if (P.hunger < 20 || P.hp < 20) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
+  if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
@@ -2026,7 +2236,8 @@ function setupInput() {
     if (game.state === 'play') {
       if (/^Digit[1-9]$/.test(e.code)) { P.sel = +e.code[5] - 1; invDirty(); }
       if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); openInv({}); }
-      if (e.code === 'KeyF' && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
+      if (e.code === 'KeyF') { if (R().fly && !e.shiftKey) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } else swapHands(); }
+      if (e.code === 'KeyG') swapHands();
       if (e.code === 'KeyR') { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
       if (e.code === 'KeyB') { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
       if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && heldItem() && heldItem().precise) { cycleCarve(e.code === 'BracketLeft' ? -1 : 1); return; }
@@ -2034,7 +2245,8 @@ function setupInput() {
       if (e.code === 'BracketRight') { P.brush = Math.min(6, P.brush + 1); toast('Brush size ' + P.brush); }
       if (e.code === 'F3') { e.preventDefault(); $('dbg').classList.toggle('hide'); }
       if (e.code === 'Escape' && !locked) pauseGame();
-    } else if (game.state === 'ui' && (e.code === 'KeyE' || e.code === 'Tab' || e.code === 'Escape')) { e.preventDefault(); closeInv(); }
+    } else if (game.state === 'ui' && /^Digit[1-9]$/.test(e.code)) { swapHot(+e.code[5] - 1); }
+    else if (game.state === 'ui' && (e.code === 'KeyE' || e.code === 'Tab' || e.code === 'Escape') && e.target.tagName !== 'INPUT') { e.preventDefault(); closeInv(); }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
@@ -2071,116 +2283,340 @@ function setupTouch() {
   tap('tShape', () => { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); });
 }
 
-// ---------- HUD + inventory UI ----------
+// ---------- HUD + inventory UI (Minecraft-style: armor, off hand, grids, stations, recipe book) ----------
 function slotHTML(s) {
   if (!s) return '';
   const it = ITEMS[s.id]; let h = `<img src="${itemIcon(s.id)}" alt="">`;
   if (s.n > 1) h += `<span class="c">${s.n}</span>`;
-  const md = it.tool ? it.tool.dur : it.armor ? 120 : 0; if (md && s.dur < md) h += `<span class="d"><i style="width:${Math.max(4, s.dur / md * 100)}%;background:${s.dur / md < .25 ? '#e8642c' : '#7ee05a'}"></i></span>`;
+  const md = maxDur(it); if (md && s.dur < md) h += `<span class="d"><i style="width:${Math.max(4, s.dur / md * 100)}%;background:${s.dur / md < .25 ? '#e8642c' : '#7ee05a'}"></i></span>`;
   return h;
 }
 function renderHotbar() {
-  const hb = $('hotbar'); if (!hb.children.length) for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; const pick = () => { if (P.sel === i && heldItem() && heldItem().precise) cycleCarve(1); P.sel = i; invDirty(); }; d.addEventListener('click', pick); d.addEventListener('touchstart', e => { e.preventDefault(); pick(); }, { passive: false }); hb.appendChild(d); }
+  const hb = $('hotbar');
+  if (!hb.children.length) {
+    for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; const pick = () => { if (P.sel === i && heldItem() && heldItem().precise) cycleCarve(1); P.sel = i; invDirty(); }; d.addEventListener('click', pick); d.addEventListener('touchstart', e => { e.preventDefault(); pick(); }, { passive: false }); hb.appendChild(d); }
+    const o = document.createElement('div'); o.className = 'slot offh'; o.id = 'offHud'; o.title = 'Off hand'; hb.appendChild(o);
+  }
   for (let i = 0; i < 9; i++) { const d = hb.children[i]; d.innerHTML = slotHTML(P.inv[i]); d.classList.toggle('sel', i === P.sel); d.title = P.inv[i] ? ITEMS[P.inv[i].id].name : ''; }
+  const oh = $('offHud'); oh.innerHTML = slotHTML(P.off); oh.style.display = P.off ? '' : 'none';
   const it = heldItem(); setViewModel(it ? it.id : -1);
 }
-let invCtx = {}, station = 'hand';
+function swapHands() { const a = P.inv[P.sel]; P.inv[P.sel] = P.off || null; P.off = a || null; invDirty(); sfx('pick'); }
+// ---------- machines: forge, campfire, drying rack ----------
+const MSLOTS = { kiln: 3, fire: 4, rack: 4 }, MBLOCK = { kiln: 'kiln', fire: 'campfire', rack: 'drying_rack' };
+function machineAt(x, y, z, t) {
+  const w = game.w, k = pk(x, y, z); let m = w.machines.get(k);
+  if (!m || m.t !== t) { m = { t, x, y, z, s: Array(MSLOTS[t]).fill(null), tm: [0, 0, 0, 0], burn: 0, burnMax: 0, prog: 0 }; w.machines.set(k, m); }
+  return m;
+}
+function rackRate(m) { const w = game.w; if (!w.loaded(m.x, m.z) || w.skyAt(m.x, m.y + 1, m.z) < .7) return 1; return game.rain > .4 ? .25 : game.dayF > .5 ? 2 : 1; }
+function machineTick(m, dt) {
+  if (m.t === 'kiln') {
+    let guard = 400;
+    while (dt > 1e-6 && guard-- > 0) {
+      const inp = m.s[0], r = inp && SMELT[inp.id], out = m.s[2];
+      const can = !!r && (!out || (out.id === r[0] && out.n + r[1] <= maxStack(r[0])));
+      if (m.burn <= 0) { const f = m.s[1]; m.burn = 0; if (!can || !f || !FUEL[f.id]) { m.prog = 0; break; } m.burn = m.burnMax = FUEL[f.id] * SMELT_T; if (--f.n <= 0) m.s[1] = null; }
+      if (!can) { const d = Math.min(dt, m.burn); m.burn -= d; dt -= d; m.prog = 0; continue; }
+      const d = Math.min(dt, r[2] - m.prog, m.burn); m.prog += d; m.burn -= d; dt -= d;
+      if (m.prog >= r[2] - 1e-6) { m.prog = 0; if (--inp.n <= 0) m.s[0] = null; if (out) out.n += r[1]; else m.s[2] = { id: r[0], n: r[1] }; }
+    }
+  } else {
+    const T = m.t === 'fire' ? COOK : DRY, rate = m.t === 'rack' ? rackRate(m) : 1;
+    for (let i = 0; i < 4; i++) { const s = m.s[i], r = s && T[s.id]; if (!r) { m.tm[i] = 0; continue; } m.tm[i] += dt * rate; if (m.tm[i] >= r[1]) { m.tm[i] = 0; m.s[i] = { id: r[0], n: s.n }; } }
+  }
+}
+let machT = 0;
+function updateMachines(dt) {
+  const w = game.w; if (!w || !w.machines) return;
+  for (const [k, m] of w.machines) {
+    if (w.loaded(m.x, m.z) && w.get(m.x, m.y, m.z) !== B[MBLOCK[m.t]]) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
+    machineTick(m, dt);
+  }
+  if (game.state === 'ui' && invCtx.m) { machT += dt; if (machT > .25) { machT = 0; renderTop(); } }
+}
+function feedMachine(m, it) { // put the held item straight onto a campfire or rack
+  const T = m.t === 'fire' ? COOK : DRY; if (!T[it.id]) return false;
+  const i = m.s.findIndex(s => !s); if (i < 0) { toast('No free spot'); return true; }
+  m.s[i] = { id: it.id, n: 1 }; m.tm[i] = 0; useHeld(); sfx('place'); toast((m.t === 'fire' ? 'Cooking ' : 'Drying ') + it.name.toLowerCase()); return true;
+}
+// ---------- sleeping ----------
+function trySleep(h) {
+  const night = game.dayF < .32, storm = game.rain > .6;
+  if (!night && !storm) return toast('You can only sleep at night or in a storm');
+  for (const e of mobs) if (MOBDEF[e.type].kind === 'hostile' && e.pos.distanceTo(P.pos) < 10) return toast('You can\'t rest now, creatures are nearby');
+  if (h.id === B.bed) P.spawn = [h.x, h.y + 1, h.z];
+  game.state = 'sleep'; mouse.l = mouse.r = false; touch.mine = false;
+  const f = $('sleepFade'); f.classList.remove('hide'); requestAnimationFrame(() => f.classList.add('on'));
+  setTimeout(() => {
+    skipToMorning(night); f.classList.remove('on'); setTimeout(() => f.classList.add('hide'), 900);
+    if (game.state === 'sleep') game.state = 'play';
+    toast(night ? (h.id === B.bed ? 'Good morning. This bed is now your return point' : 'Good morning') : 'The storm has passed');
+  }, 1500);
+}
+function skipToMorning(night) {
+  const add = night ? (1.01 - game.time) % 1 : 1 / 24, sec = add * game.dayLen;
+  const t = game.time + add; if (t >= 1) { game.day++; const ns = (game.day - 1) % SZN.len === 0; if (ns) toast(SEASONS[Math.floor((game.day - 1) / SZN.len) % 4] + ' begins'); }
+  game.time = t % 1; SZN.snap = true;
+  for (const [k, v] of game.w.regrow) game.w.regrow.set(k, v - sec);
+  updateMachines(sec);
+  game.rainOn = false; game.rain = 0; WX.wet = 0; game.rainT = 300 + Math.random() * 300;
+  if (R().hunger) { P.hunger = Math.max(2, P.hunger - 3); P.hp = Math.min(20, P.hp + 4); P.water = Math.max(2, P.water - 3); }
+  P.cold = 0; P.temp = 37;
+}
+// ---------- inventory screen ----------
+let invCtx = {}, station = 'hand', invTab = 'Building', hover = null, drag = null;
+const CRAFT_N = { bench: 9, chem: 9 };
 function nearStations() {
   const w = game.w, s = new Set(['hand']); const px = Math.floor(P.pos.x), py = Math.floor(P.pos.y), pz = Math.floor(P.pos.z);
-  for (let x = -4; x <= 4; x++) for (let y = -3; y <= 4; y++) for (let z = -4; z <= 4; z++) { const id = w.get(px + x, py + y, pz + z); if (id === B.workbench) s.add('bench'); if (id === B.kiln) s.add('kiln'); if (id === B.campfire) s.add('fire'); }
+  const M = { [B.workbench]: 'bench', [B.kiln]: 'kiln', [B.campfire]: 'fire', [B.chemist_bench]: 'chem', [B.drying_rack]: 'rack' };
+  for (let x = -4; x <= 4; x++) for (let y = -3; y <= 4; y++) for (let z = -4; z <= 4; z++) { const k = M[w.get(px + x, py + y, pz + z)]; if (k) s.add(k); }
   return s;
 }
+const showCat = () => R().unlimited && !invCtx.chest && !invCtx.m && station === 'hand';
 function openInv(ctx) {
   invCtx = ctx; game.state = 'ui'; if (document.pointerLockElement) document.exitPointerLock();
-  mouse.l = mouse.r = false; touch.mine = false;
-  const st = nearStations(); invCtx.st = st; station = ctx.station && st.has(ctx.station) ? ctx.station : (ctx.station || 'hand'); if (!st.has(station)) station = 'hand';
+  mouse.l = mouse.r = false; touch.mine = false; drag = null; hover = null;
+  station = ctx.station || 'hand'; invCtx.grid = Array(CRAFT_N[station] || 4).fill(null);
   if (ctx.chest) { const w = game.w; if (!w.chests.has(ctx.chest)) { w.chests.set(ctx.chest, rollLoot(ctx.chest)); } }
-  $('chestBox').classList.toggle('hide', !ctx.chest); $('catBox').classList.toggle('hide', !R().unlimited || !!ctx.chest);
-  $('inv').classList.remove('hide'); renderInv(); if (R().unlimited) renderCat();
+  $('catBox').classList.toggle('hide', !showCat()); $('bookBox').classList.toggle('hide', !!ctx.chest);
+  $('inv').classList.remove('hide'); renderInv();
 }
+function giveBack(s) { if (!s) return; const left = addItem(s.id, s.n, s.dur); if (left) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, s.id, left, s.dur, true); }
+function returnGrid() { const g = invCtx.grid; if (!g) return; for (let i = 0; i < g.length; i++) { giveBack(g[i]); g[i] = null; } }
 function closeInv() {
-  if (P.cursor) { const left = addItem(P.cursor.id, P.cursor.n, P.cursor.dur); P.cursor = null; }
+  returnGrid(); giveBack(P.cursor); P.cursor = null; drag = null;
   $('inv').classList.add('hide'); $('cursor').classList.add('hide'); $('tip').classList.add('hide'); game.state = 'play'; invDirty();
 }
 function rollLoot(key) {
   const w = game.w; const out = Array(18).fill(null);
   if (game.map && game.map.loot && game.map.loot[key]) { game.map.loot[key].forEach((e, i) => out[i] = { id: I[e[0]], n: e[1] }); return out; }
   if (!w.genChests.has(key)) return out;
-  const r = mulberry32(strSeed(key) ^ w.seed), table = [['flint', 2, 5], ['coal', 3, 9], ['torch', 4, 8], ['copper_ingot', 1, 4], ['iron_ingot', 1, 3], ['cooked_meat', 2, 5], ['bandage', 1, 3], ['blast_charge', 1, 2], ['bone', 2, 5], ['glass', 2, 6], ['hide', 1, 3]];
+  const r = mulberry32(strSeed(key) ^ w.seed), table = [['flint', 2, 5], ['coal', 3, 9], ['torch', 4, 8], ['copper_ingot', 1, 4], ['iron_ingot', 1, 3], ['cooked_meat', 2, 5], ['bandage', 1, 3], ['blast_charge', 1, 2], ['bone', 2, 5], ['glass', 2, 6], ['hide', 1, 3], ['jerky', 2, 4], ['vial', 1, 3]];
   const n = 3 + Math.floor(r() * 4); for (let k = 0; k < n; k++) { const [it, a, b] = table[Math.floor(r() * table.length)]; out[Math.floor(r() * 18)] = { id: I[it], n: a + Math.floor(r() * (b - a + 1)) }; }
-  if (r() < .3) out[Math.floor(r() * 18)] = { id: I[['stone_spear', 'copper_pick', 'copper_sword', 'hide_armor'][Math.floor(r() * 4)]], n: 1, dur: 100 };
+  if (r() < .3) out[Math.floor(r() * 18)] = { id: I[['stone_spear', 'copper_pick', 'copper_sword', 'hide_armor', 'hide_head', 'copper_feet'][Math.floor(r() * 6)]], n: 1, dur: 100 };
   return out;
 }
-function mkSlots(el, n, get, set, filter) {
-  if (el.children.length !== n) { el.innerHTML = ''; for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; el.appendChild(d); } el._get = get; el._set = set; }
-  el._get = get; el._set = set; el._filter = filter;
-  for (let i = 0; i < n; i++) { const d = el.children[i]; d.innerHTML = slotHTML(get(i)); d._i = i; }
+function grids() {
+  const g = {
+    bar: { n: 9, get: i => P.inv[i], set: (i, v) => P.inv[i] = v },
+    bag: { n: 27, get: i => P.inv[i + 9], set: (i, v) => P.inv[i + 9] = v },
+    armor: { n: 5, get: i => P.armor[i], set: (i, v) => P.armor[i] = v, ok: (s, i) => ITEMS[s.id].slot === i && !!ITEMS[s.id].armor, max: () => 1 },
+    off: { n: 1, get: () => P.off, set: (i, v) => P.off = v },
+    craft: { n: invCtx.grid ? invCtx.grid.length : 0, get: i => invCtx.grid[i], set: (i, v) => invCtx.grid[i] = v },
+  };
+  if (invCtx.chest) { const ch = game.w.chests.get(invCtx.chest); g.chest = { n: ch.length, get: i => ch[i], set: (i, v) => ch[i] = v }; }
+  if (invCtx.m) { const m = invCtx.m; g.m = { n: m.s.length, get: i => m.s[i], set: (i, v) => { m.s[i] = v; if (m.t !== 'kiln') m.tm[i] = 0; }, ok: (s, i) => mAccept(m, s, i), max: () => m.t === 'kiln' ? 99 : 1 }; }
+  return g;
 }
-function slotClick(el, i, right, shift) {
-  const s = el._get(i); let c = P.cursor;
-  if (shift && s) { // quick move
-    const chest = invCtx.chest ? game.w.chests.get(invCtx.chest) : null;
-    if (el.id === 'chestGrid') { const left = addItem(s.id, s.n, s.dur); if (left) s.n = left; else el._set(i, null); }
-    else if (chest) { let n = s.n; for (let k = 0; k < chest.length && n; k++) { if (!chest[k]) { chest[k] = Object.assign({}, s, { n }); n = 0; } else if (chest[k].id === s.id && chest[k].n < maxStack(s.id)) { const m = Math.min(n, maxStack(s.id) - chest[k].n); chest[k].n += m; n -= m; } } if (n) s.n = n; else el._set(i, null); }
-    else { const from = el.id === 'barGrid' ? 'bar' : 'bag'; const idx = from === 'bar' ? i : i + 9; const range = from === 'bar' ? [9, 36] : [0, 9]; for (let k = range[0]; k < range[1]; k++) if (!P.inv[k]) { P.inv[k] = s; P.inv[idx] = null; break; } }
-    renderInv(); return;
+function mAccept(m, s, i) { if (m.t === 'kiln') return i === 0 ? !!SMELT[s.id] : i === 1 ? !!FUEL[s.id] : false; return !!(m.t === 'fire' ? COOK : DRY)[s.id]; }
+const lim = (g, i, id) => Math.min(maxStack(id), g.max ? g.max(i) : 99);
+const rng = (g, a, b) => { const o = []; for (let i = a; i < b; i++) o.push([g, i]); return o; };
+function stackInto(s, targets) { // merge into matching stacks first, then empty slots; returns what is left
+  for (const pass of [0, 1]) for (const [g, i] of targets) {
+    if (!s.n) return 0; if (g.ok && !g.ok(s, i)) continue; const t = g.get(i), L = lim(g, i, s.id);
+    if (pass === 0 && t && t.id === s.id && t.n < L) { const m = Math.min(s.n, L - t.n); t.n += m; s.n -= m; }
+    else if (pass === 1 && !t) { const m = Math.min(s.n, L); g.set(i, Object.assign({}, s, { n: m })); s.n -= m; }
   }
-  if (el._filter && c && !el._filter(c)) return;
-  if (!c && s) { if (right && s.n > 1) { const h = Math.ceil(s.n / 2); P.cursor = Object.assign({}, s, { n: h }); s.n -= h; } else { P.cursor = s; el._set(i, null); } }
-  else if (c && !s) { if (right) { el._set(i, Object.assign({}, c, { n: 1 })); c.n--; if (!c.n) P.cursor = null; } else { el._set(i, c); P.cursor = null; } }
-  else if (c && s) { if (c.id === s.id && maxStack(s.id) > 1) { const m = Math.min(right ? 1 : c.n, maxStack(s.id) - s.n); s.n += m; c.n -= m; if (!c.n) P.cursor = null; } else { el._set(i, c); P.cursor = s; } }
+  return s.n;
+}
+function tookFrom(gn, s) { if (s) { P.known.add(s.id); if (gn === 'm') objEvent('craft', s.id); } }
+function quickMove(G, gn, i) {
+  const g = G[gn], s = g.get(i); if (!s) return;
+  if (gn === 'bar' || gn === 'bag') {
+    const it = ITEMS[s.id], before = s.n; let tg = null;
+    if (G.chest) tg = rng(G.chest, 0, G.chest.n); else if (G.m) tg = rng(G.m, 0, G.m.n); else if (it.armor && !P.armor[it.slot]) tg = [[G.armor, it.slot]];
+    if (tg) stackInto(s, tg);
+    if (s.n === before && !G.chest) stackInto(s, gn === 'bar' ? rng(G.bag, 0, 27) : rng(G.bar, 0, 9));
+  } else { const n0 = s.n; stackInto(s, [...rng(G.bar, 0, 9), ...rng(G.bag, 0, 27)]); if (s.n < n0) tookFrom(gn, s); }
+  if (!s.n) g.set(i, null);
+}
+function slotClick(gn, i, right, shift) {
+  if (gn === 'out') return takeOutput(shift);
+  if (gn === 'trash') { if (P.cursor) { P.cursor = null; sfx('break', null); } return renderInv(); }
+  const G = grids(), g = G[gn]; if (!g) return;
+  const s = g.get(i), c = P.cursor;
+  if (shift && s) { quickMove(G, gn, i); return renderInv(); }
+  if (c && g.ok && !g.ok(c, i)) {
+    if (s && s.id === c.id && c.n + s.n <= maxStack(c.id)) { c.n += s.n; g.set(i, null); tookFrom(gn, s); }
+    else if (gn === 'armor') toast('Only ' + ['head', 'chest', 'leg', 'foot', 'hand'][i] + ' gear fits here');
+    return renderInv();
+  }
+  if (!c && s) { if (right && s.n > 1) { const h = Math.ceil(s.n / 2); P.cursor = Object.assign({}, s, { n: h }); s.n -= h; } else { P.cursor = s; g.set(i, null); } tookFrom(gn, P.cursor); }
+  else if (c && !s) { const k = right ? 1 : Math.min(c.n, lim(g, i, c.id)); g.set(i, Object.assign({}, c, { n: k })); c.n -= k; if (c.n <= 0) P.cursor = null; }
+  else if (c && s) {
+    if (c.id === s.id && maxStack(s.id) > 1) { const m = Math.min(right ? 1 : c.n, lim(g, i, s.id) - s.n); if (m > 0) { s.n += m; c.n -= m; } if (c.n <= 0) P.cursor = null; }
+    else if (c.n <= lim(g, i, c.id)) { g.set(i, c); P.cursor = s; tookFrom(gn, s); }
+  }
   if (P.cursor) P.known.add(P.cursor.id);
   renderInv();
 }
-function renderInv() {
-  mkSlots($('barGrid'), 9, i => P.inv[i], (i, v) => P.inv[i] = v);
-  mkSlots($('bagGrid'), 27, i => P.inv[i + 9], (i, v) => P.inv[i + 9] = v);
-  $('armorSlot').innerHTML = slotHTML(P.armor); $('armorTxt').textContent = P.armor ? ITEMS[P.armor.id].name + ' (blocks ' + Math.round(ITEMS[P.armor.id].armor * 100) + '% of creature damage)' : 'Armor slot: drop hide, copper or iron armor here';
-  if (invCtx.chest) { const ch = game.w.chests.get(invCtx.chest); mkSlots($('chestGrid'), 18, i => ch[i], (i, v) => ch[i] = v); }
-  // cursor
-  const cu = $('cursor'); if (P.cursor) { cu.classList.remove('hide'); cu.innerHTML = slotHTML(P.cursor); } else cu.classList.add('hide');
-  renderCraft(); invDirty();
+function spread(d) {
+  const G = grids(), c = P.cursor; if (!c) return renderInv();
+  const ok = d.list.filter(([gn, i]) => { const g = G[gn], s = g && g.get(i); return g && (!s || s.id === c.id) && (!g.ok || g.ok(c, i)); });
+  if (!ok.length) return renderInv();
+  const each = d.right ? 1 : Math.max(1, Math.floor(c.n / ok.length));
+  for (const [gn, i] of ok) { if (c.n <= 0) break; const g = G[gn], s = g.get(i), k = Math.min(each, lim(g, i, c.id) - (s ? s.n : 0), c.n); if (k <= 0) continue; if (s) s.n += k; else g.set(i, Object.assign({}, c, { n: k })); c.n -= k; }
+  if (c.n <= 0) P.cursor = null; renderInv();
 }
-function renderCraft() {
-  const st = invCtx.st || new Set(['hand']);
-  $('stabs').innerHTML = Object.entries(STATIONS).map(([k, n]) => `<button data-s="${k}" class="${k === station ? 'on' : ''}" ${st.has(k) ? '' : 'disabled title="Stand near a ' + n.toLowerCase() + '"'}>${n}</button>`).join('');
-  const list = RECIPES.filter(r => r.st === station);
-  $('recipes').innerHTML = list.map((r, i) => {
-    const known = R().unlimited || r.ins.some(([id]) => P.known.has(id)) || P.known.has(r.out);
-    const ok = r.ins.every(([id, n]) => countItem(id) >= n);
-    const nm = ITEMS[r.out].name + (r.n > 1 ? ' x' + r.n : '');
-    if (!known) return `<div class="rec no lock"><img src="${itemIcon(r.out)}" style="filter:brightness(0)" alt=""><div class="nm">Undiscovered recipe<small>Find one of its materials first</small></div></div>`;
-    return `<div class="rec ${ok ? 'ok' : 'no'}" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" alt=""><div class="nm">${nm}<small>${r.ins.map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()} (${countItem(id)})`).join(', ')}</small></div>${ok ? '<span class="note">Craft</span>' : ''}</div>`;
-  }).join('') || '<p class="note">Nothing to make here yet.</p>';
+function swapHot(n) {
+  if (!hover || hover[0] === 'out' || hover[0] === 'trash') return; const G = grids(), g = G[hover[0]], i = hover[1]; if (!g) return;
+  if (hover[0] === 'bar' && i === n) return; const a = g.get(i), b = P.inv[n];
+  if (b && ((g.ok && !g.ok(b, i)) || b.n > lim(g, i, b.id))) return;
+  g.set(i, b || null); P.inv[n] = a || null; tookFrom(hover[0], a); renderInv();
 }
-function craft(ri, times) {
-  const r = RECIPES[ri]; let made = 0;
-  for (let k = 0; k < times; k++) { if (!r.ins.every(([id, n]) => countItem(id) >= n)) break; for (const [id, n] of r.ins) removeItem(id, n); const left = addItem(r.out, r.n); made++; if (left) { toast('Bag full'); break; } objEvent('craft', r.out); }
-  if (made) { sfx('craft'); toast('Made ' + ITEMS[r.out].name + (r.n * made > 1 ? ' x' + r.n * made : '')); }
+// crafting grid: shapeless, each filled slot counts as one item
+function gridStations() { return station === 'bench' ? ['hand', 'bench'] : station === 'chem' ? ['chem'] : ['hand']; }
+function craftMatch() {
+  const g = invCtx.grid; if (!g || invCtx.m || invCtx.chest) return null; const cnt = new Map();
+  for (const s of g) if (s) cnt.set(s.id, (cnt.get(s.id) || 0) + 1); if (!cnt.size) return null;
+  const sts = gridStations(); return RECIPES.find(r => sts.includes(r.st) && r.ins.length === cnt.size && r.ins.every(([id, n]) => cnt.get(id) === n)) || null;
+}
+function craftOnce(r) { const g = invCtx.grid; for (let i = 0; i < g.length; i++) if (g[i] && --g[i].n <= 0) g[i] = null; P.known.add(r.out); objEvent('craft', r.out); }
+function canFit(id, n) { const ms = maxStack(id); let room = 0; for (const s of P.inv) room += !s ? ms : s.id === id ? ms - s.n : 0; return room >= n; }
+function takeOutput(shift) {
+  const r = craftMatch(); if (!r) return; const d0 = maxDur(ITEMS[r.out]) || undefined;
+  if (shift) { let made = 0; while (craftMatch() === r && made < 64) { if (!canFit(r.out, r.n)) { toast('Bag full'); break; } craftOnce(r); addItem(r.out, r.n, d0); made++; } if (made) { sfx('craft'); toast('Made ' + ITEMS[r.out].name + (r.n * made > 1 ? ' x' + r.n * made : '')); } }
+  else { const c = P.cursor; if (c && (c.id !== r.out || c.n + r.n > maxStack(r.out))) return; craftOnce(r); if (c) c.n += r.n; else P.cursor = { id: r.out, n: r.n, dur: d0 }; sfx('craft'); }
   renderInv();
 }
+function fillGrid(r, many) {
+  returnGrid(); const g = invCtx.grid, need = r.ins.reduce((a, [, n]) => a + n, 0);
+  if (need > g.length) return toast('Needs a 3 by 3 grid. Use a workbench');
+  const free = R().unlimited; let per = 1;
+  if (many) per = Math.max(1, Math.min(...r.ins.map(([id, n]) => free ? 64 : Math.floor(countItem(id) / n)), ...r.ins.map(([id]) => maxStack(id))));
+  if (!free && !r.ins.every(([id, n]) => countItem(id) >= n * per)) { toast('Missing materials'); return renderInv(); }
+  let k = 0; for (const [id, n] of r.ins) for (let j = 0; j < n; j++) { if (!free) removeItem(id, per); g[k++] = { id, n: per }; }
+  renderInv();
+}
+const outSlot = () => { const r = craftMatch(); return `<div class="slot big out${r ? ' ready' : ''}" data-g="out" data-i="0" title="Result">${r ? slotHTML({ id: r.out, n: r.n }) : ''}</div>`; };
+function gearStats() { // totals of everything worn: armor value, weight, cold and heat resistance, bonuses
+  const g = { armor: 0, weight: 0, cold: 0, heat: 0, cool: 0, stam: 0, dmg: 0 };
+  for (const s of P.armor || []) if (s) { const it = ITEMS[s.id]; g.armor += it.armor; g.weight += it.weight; g.cold += it.cold; g.heat += it.heat; g[it.bonus] += it.bonusN; }
+  g.weight = Math.round(g.weight * 10) / 10; g.cls = g.weight > 18 ? 'Heavy' : g.weight > 8 ? 'Medium' : 'Light'; return g;
+}
+function armorPct() { const a = gearStats().armor; return Math.round(Math.min(.8, a / (a + 160)) * 100); } // more armor always helps, with diminishing returns
+const BONUS_TXT = { cool: '% less thirst', stam: '% stamina regen', dmg: '% melee damage' };
+function resBar(n) { const c = Math.max(-5, Math.min(5, n)); return '<i class="rb">' + Array.from({ length: 5 }, (_, i) => `<b class="${i < Math.abs(c) ? (c < 0 ? 'neg' : 'on') : ''}"></b>`).join('') + '</i>'; }
+function gearHTML(it) { // stat lines for one piece
+  const best = it.cold - it.heat >= 3 ? 'Best in cold' : it.heat - it.cold >= 2 ? 'Best in heat' : 'Best in mild weather';
+  return `<div class="gs"><span>${it.wclass} · ${['Head', 'Chest', 'Legs', 'Feet', 'Hands'][it.slot]}</span><span>Armor <b>${it.armor}</b> · Weight <b>${it.weight}</b></span><span class="c">Cold ${resBar(it.cold)} ${it.cold > 0 ? '+' : ''}${it.cold}</span><span class="h">Heat ${resBar(it.heat)} ${it.heat > 0 ? '+' : ''}${it.heat}</span><span>+${it.bonusN}${BONUS_TXT[it.bonus]}</span><span>${best}</span></div>`;
+}
+function renderTop() {
+  const G = grids(); let h = '';
+  const S = (gn, i, ph) => { const s = G[gn].get(i); return `<div class="slot${!s && ph ? ' ghost' : ''}" data-g="${gn}" data-i="${i}"${ph ? ` data-ph="${ph}"` : ''}>${slotHTML(s)}</div>`; };
+  const N = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  if (invCtx.chest) h = `<h3>Chest</h3><div class="sgrid">${N(G.chest.n, i => S('chest', i))}</div>`;
+  else if (invCtx.m) {
+    const m = invCtx.m;
+    if (m.t === 'kiln') { const fl = m.burnMax ? m.burn / m.burnMax : 0, r = m.s[0] && SMELT[m.s[0].id], pr = r ? m.prog / r[2] : 0;
+      h = `<h3>Forge</h3><div class="forge"><div class="fcol">${S('m', 0, 'Input')}<div class="flame"><i style="height:${fl * 100}%"></i></div>${S('m', 1, 'Fuel')}</div><div class="parr"><i style="width:${pr * 100}%"></i></div>${S('m', 2).replace('class="slot', 'class="slot big')}</div><p class="note">Top: ore, sand, clay, cobble, logs or raw meat. Bottom: fuel, such as coal, logs, planks or sticks.</p>`; }
+    else { const T = m.t === 'fire' ? COOK : DRY, rate = m.t === 'rack' ? rackRate(m) : 1;
+      h = `<h3>${m.t === 'fire' ? 'Campfire' : 'Meat drying rack'}</h3><div class="mrow">${N(4, i => { const s = m.s[i], r = s && T[s.id]; return `<div class="mcell">${S('m', i, m.t === 'fire' ? 'Food' : 'Meat')}<div class="tbar"><i style="width:${r ? m.tm[i] / r[1] * 100 : s ? 100 : 0}%"></i></div></div>`; })}</div>`
+        + `<p class="note">${m.t === 'fire' ? 'Cooks raw meat, and slowly chars logs into coal. Stand close to keep warm.' : rate > 1 ? 'Drying fast in the sun.' : rate < 1 ? 'Rain is slowing the drying.' : 'Raw meat turns into jerky. It dries faster in open sun.'}</p>`; }
+  } else if (CRAFT_N[station]) h = `<h3>${STATIONS[station]}</h3><div class="cg"><div class="g3">${N(9, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div>`;
+  else h = `<div class="pl"><div class="armc">${N(5, i => S('armor', i, ['Head', 'Chest', 'Legs', 'Feet', 'Hands'][i]))}</div><canvas id="pview" width="64" height="112"></canvas><div class="offc">${S('off', 0, 'Off hand')}</div><div class="cg"><div class="g2">${N(4, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div></div>${(g => `<div class="gtot">Armor <b>${g.armor}</b> (blocks ${armorPct()}%) · ${g.cls} <b>${g.weight}</b> · Cold ${resBar(Math.round(g.cold / 4))} +${g.cold} · Heat ${resBar(Math.round(g.heat / 3))} ${g.heat >= 0 ? '+' : ''}${g.heat}${g.dmg ? ' · +' + g.dmg + '% damage' : ''}${g.stam ? ' · +' + g.stam + '% stamina' : ''}${g.cool ? ' · ' + g.cool + '% less thirst' : ''}</div>`)(gearStats())}<p class="note">Wear gear in the five slots on the left. Hide keeps you warm, woven fiber keeps you cool, metal protects most but is heavy and hot. Off hand: a torch there lights your way.</p>`;
+  $('topBox').innerHTML = h; const cv = $('pview'); if (cv) drawPlayerView(cv);
+}
+function drawPlayerView(cv) {
+  const x = cv.getContext('2d'), u = 4; x.clearRect(0, 0, cv.width, cv.height);
+  const F = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a * u, b * u, w * u, h * u); };
+  F('#3f6fa0', 0, 8, 4, 7); F('#3f6fa0', 12, 8, 4, 7); F('#d8a27a', 0, 15, 4, 3); F('#d8a27a', 12, 15, 4, 3);
+  F('#d8a27a', 4, 0, 8, 8); F('#4a3020', 4, 0, 8, 2); F('#4a3020', 4, 2, 1, 2); F('#2a2420', 6, 4, 1, 1); F('#2a2420', 9, 4, 1, 1); F('#b07858', 7, 6, 2, 1);
+  F('#3f6fa0', 4, 8, 8, 10); F('#3b3a52', 4, 18, 4, 8); F('#34334a', 8, 18, 4, 8); F('#2a2420', 4, 26, 4, 2); F('#2a2420', 8, 26, 4, 2);
+  const col = s => s && { fiber: '#d8c07a', hide: '#a8774a', copper: '#d0773a', iron: '#c8ced4' }[ITEMS[s.id].mat], dk = 'rgba(0,0,0,.25)'; let c;
+  if ((c = col(P.armor[0]))) { F(c, 3, 0, 10, 3); F(c, 3, 3, 1, 4); F(c, 12, 3, 1, 4); F(dk, 3, 2, 10, 1); }
+  if ((c = col(P.armor[1]))) { F(c, 4, 8, 8, 10); F(c, 0, 8, 4, 4); F(c, 12, 8, 4, 4); F(dk, 7, 9, 2, 8); }
+  if ((c = col(P.armor[2]))) { F(c, 4, 18, 8, 7); F(dk, 7, 19, 1, 6); }
+  if ((c = col(P.armor[3]))) { F(c, 3, 24, 5, 4); F(c, 8, 24, 5, 4); F(dk, 3, 27, 10, 1); }
+  if ((c = col(P.armor[4]))) { F(c, 0, 15, 4, 3); F(c, 12, 15, 4, 3); F(dk, 0, 17, 4, 1); F(dk, 12, 17, 4, 1); }
+  const sel = P.inv[P.sel]; if (sel) { const im = new Image(); im.onload = () => { x.imageSmoothingEnabled = false; x.drawImage(im, 9 * u, 13 * u, 9 * u, 9 * u); }; im.src = itemIcon(sel.id); }
+}
+function renderInv() {
+  const G = grids(), S = (gn, i) => `<div class="slot" data-g="${gn}" data-i="${i}">${slotHTML(G[gn].get(i))}</div>`;
+  $('bagGrid').innerHTML = Array.from({ length: 27 }, (_, i) => S('bag', i)).join('');
+  $('barGrid').innerHTML = Array.from({ length: 9 }, (_, i) => S('bar', i)).join('');
+  if (showCat()) renderCat(); else $('topBox').classList.remove('hide');
+  renderTop();
+  const cu = $('cursor'); if (P.cursor) { cu.classList.remove('hide'); cu.innerHTML = slotHTML(P.cursor); } else cu.classList.add('hide');
+  renderBook(); invDirty();
+}
+function bookTimes(T, unit) { return Object.entries(T).map(([a, r]) => `<div class="rec info"><img src="${itemIcon(+a)}" alt=""><span class="arr2">&#10140;</span><img src="${itemIcon(r[0])}" alt=""><div class="nm">${ITEMS[r[0]].name}<small>from ${ITEMS[+a].name.toLowerCase()}, ${r[r.length - 1]} s${unit || ''}</small></div></div>`).join(''); }
+function renderBook() {
+  const box = $('recipes'), q = ($('bookQ').value || '').toLowerCase();
+  if (invCtx.chest) { box.innerHTML = ''; return; }
+  if (invCtx.m) {
+    const m = invCtx.m;
+    box.innerHTML = m.t === 'kiln' ? bookTimes(SMELT) + `<h4>Fuel</h4>` + Object.entries(FUEL).map(([a, f]) => `<div class="rec info"><img src="${itemIcon(+a)}" alt=""><div class="nm">${ITEMS[+a].name}<small>smelts ${f} item${f === 1 ? '' : 's'}</small></div></div>`).join('')
+      : bookTimes(m.t === 'fire' ? COOK : DRY, m.t === 'rack' ? ' in shade, half that in sun' : '');
+    return;
+  }
+  const sts = gridStations(), have = id => countItem(id) + (invCtx.grid || []).reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);
+  const list = RECIPES.filter(r => sts.includes(r.st) && (!q || ITEMS[r.out].name.toLowerCase().includes(q)));
+  box.innerHTML = list.map(r => {
+    const known = R().unlimited || r.ins.some(([id]) => P.known.has(id)) || P.known.has(r.out);
+    if (!known) return `<div class="rec no lock"><img src="${itemIcon(r.out)}" style="filter:brightness(0)" alt=""><div class="nm">Undiscovered recipe<small>Find one of its materials first</small></div></div>`;
+    const ok = R().unlimited || r.ins.every(([id, n]) => have(id) >= n);
+    return `<div class="rec ${ok ? 'ok' : 'no'}" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" alt=""><div class="nm">${ITEMS[r.out].name + (r.n > 1 ? ' x' + r.n : '')}<small>${r.ins.map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()} (${have(id)})`).join(', ')}</small>${ITEMS[r.out].armor ? gearHTML(ITEMS[r.out]) : ''}</div></div>`;
+  }).join('') || '<p class="note">Nothing to make here yet.</p>';
+}
 function renderCat() {
+  const tabs = [...CAT_TABS, 'Search', 'Bag'], bag = invTab === 'Bag';
+  $('ctabs').innerHTML = tabs.map(t => `<button data-t="${t}" class="${t === invTab ? 'on' : ''}">${t}</button>`).join('') + `<div class="slot trash" data-g="trash" data-i="0" title="Trash: put an item here to delete it"></div>`;
+  $('catQ').classList.toggle('hide', invTab !== 'Search'); $('catGrid').classList.toggle('hide', bag); $('topBox').classList.toggle('hide', !bag);
+  if (bag) return;
   const q = ($('catQ').value || '').toLowerCase();
-  $('catGrid').innerHTML = ITEMS.filter(it => !it.hidden && it.name.toLowerCase().includes(q)).map(it => `<div class="slot" data-c="${it.id}" title="${it.name}"><img src="${itemIcon(it.id)}" alt=""></div>`).join('');
+  $('catGrid').innerHTML = ITEMS.filter(it => !it.hidden && (invTab === 'Search' ? it.name.toLowerCase().includes(q) : itemCat(it) === invTab)).map(it => `<div class="slot" data-c="${it.id}" title="${it.name}"><img src="${itemIcon(it.id)}" alt=""></div>`).join('');
+}
+function itemTip(s) {
+  const it = ITEMS[s.id]; let t = it.name;
+  if (it.armor) return '<b>' + it.name + '</b>' + gearHTML(it) + (s.dur !== undefined ? `<div class="gs"><span>Durability ${s.dur} / ${it.adur}</span></div>` : '');
+  else if (it.food) t += ' (food, ' + it.food.hunger + ' hunger)'; else if (it.use === 'fx') t += ' (' + { stam: 'endless stamina for 3 minutes', warm: 'keeps you warm for 3 minutes', night: 'see in the dark for 3 minutes' }[it.fx] + ')';
+  else if (it.use === 'heal') t += ' (heals ' + it.heal + ')'; else if (FUEL[s.id]) t += ' (fuel)';
+  return t;
 }
 function setupInvUI() {
-  const grids = ['barGrid', 'bagGrid', 'chestGrid'];
-  for (const g of grids) {
-    const el = $(g);
-    el.addEventListener('mousedown', e => { const d = e.target.closest('.slot'); if (!d) return; e.preventDefault(); slotClick(el, d._i, e.button === 2, e.shiftKey); });
-    el.addEventListener('contextmenu', e => e.preventDefault());
-    el.addEventListener('touchstart', e => { const d = e.target.closest('.slot'); if (!d) return; e.preventDefault(); slotClick(el, d._i, false, false); }, { passive: false });
-    el.addEventListener('mousemove', e => { const d = e.target.closest('.slot'); const tip = $('tip'); if (d && el._get(d._i)) { const s = el._get(d._i); tip.textContent = ITEMS[s.id].name + (ITEMS[s.id].food ? ' (food)' : ''); tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 10 + 'px'; tip.classList.remove('hide'); } else tip.classList.add('hide'); });
-    el.addEventListener('mouseleave', () => $('tip').classList.add('hide'));
-  }
-  const arm = $('armorSlot'); const armClick = () => { const c = P.cursor; if (c && !ITEMS[c.id].armor) return toast('Only armor fits here'); const old = P.armor; P.armor = c || null; P.cursor = old || null; renderInv(); };
-  arm.addEventListener('mousedown', e => { e.preventDefault(); armClick(); }); arm.addEventListener('touchstart', e => { e.preventDefault(); armClick(); }, { passive: false });
-  $('stabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { station = b.dataset.s; renderCraft(); } });
-  $('recipes').addEventListener('click', e => { const d = e.target.closest('.rec.ok'); if (d) craft(+d.dataset.r, e.shiftKey ? 5 : 1); });
+  const inv = $('inv'), slotOf = e => { const d = e.target.closest && e.target.closest('[data-g]'); return d ? [d.dataset.g, +d.dataset.i] : null; };
+  const mark = t => { const d = inv.querySelector(`[data-g="${t[0]}"][data-i="${t[1]}"]`); if (d) d.classList.add('dragon'); };
+  inv.addEventListener('mousedown', e => {
+    const t = slotOf(e); if (!t) return; e.preventDefault(); const right = e.button === 2;
+    if (P.cursor && !e.shiftKey && t[0] !== 'out' && t[0] !== 'trash') { drag = { right, list: [t] }; mark(t); return; }
+    slotClick(t[0], t[1], right, e.shiftKey);
+  });
+  inv.addEventListener('mouseover', e => {
+    const t = slotOf(e); hover = t; if (!drag || !t || !P.cursor || drag.list.some(([g, i]) => g === t[0] && i === t[1])) return;
+    if (!['bar', 'bag', 'chest', 'craft', 'm', 'armor', 'off'].includes(t[0])) return;
+    const g = grids()[t[0]], s = g && g.get(t[1]); if (g && (!s || s.id === P.cursor.id) && (!g.ok || g.ok(P.cursor, t[1]))) { drag.list.push(t); mark(t); }
+  });
+  addEventListener('mouseup', () => { if (!drag) return; const d = drag; drag = null; if (game.state !== 'ui') return; if (d.list.length === 1) slotClick(d.list[0][0], d.list[0][1], d.right, false); else spread(d); });
+  inv.addEventListener('contextmenu', e => e.preventDefault());
+  inv.addEventListener('mousemove', e => { const t = slotOf(e), tip = $('tip'); const g = t && grids()[t[0]], s = g && g.get(t[1]); if (s) { tip.innerHTML = itemTip(s); tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 10 + 'px'; tip.classList.remove('hide'); } else tip.classList.add('hide'); });
+  inv.addEventListener('mouseleave', () => { $('tip').classList.add('hide'); hover = null; });
+  // phones: tap = click, long press = split (right click), double tap = quick move
+  let lp = null, lastTap = null;
+  inv.addEventListener('touchstart', e => {
+    const t = slotOf(e); if (!t) return; e.preventDefault(); const p = e.touches[0];
+    lp = { t, x: p.clientX, y: p.clientY, fired: false }; const me = lp;
+    me.tm = setTimeout(() => { if (lp !== me) return; me.fired = true; slotClick(t[0], t[1], true, false); if (navigator.vibrate) navigator.vibrate(12); }, 430);
+  }, { passive: false });
+  inv.addEventListener('touchmove', e => { if (lp) { const p = e.touches[0]; if (Math.hypot(p.clientX - lp.x, p.clientY - lp.y) > 12) { clearTimeout(lp.tm); lp = null; } } }, { passive: true });
+  inv.addEventListener('touchend', e => {
+    if (!lp) return; clearTimeout(lp.tm); const { t, fired } = lp; lp = null; if (fired) return; e.preventDefault();
+    const now = performance.now();
+    if (lastTap && lastTap.g === t[0] && lastTap.i === t[1] && now - lastTap.at < 330 && t[0] !== 'out' && t[0] !== 'trash') {
+      lastTap = null; const g = grids()[t[0]];
+      if (g && !g.get(t[1]) && P.cursor) { g.set(t[1], P.cursor); P.cursor = null; }
+      slotClick(t[0], t[1], false, true);
+    } else { lastTap = { g: t[0], i: t[1], at: now }; slotClick(t[0], t[1], false, false); }
+  }, { passive: false });
+  $('recipes').addEventListener('click', e => { const d = e.target.closest('.rec.ok'); if (d) fillGrid(RECIPES[+d.dataset.r], e.shiftKey); });
+  $('bookQ').addEventListener('input', renderBook);
   $('catQ').addEventListener('input', renderCat);
-  $('catGrid').addEventListener('click', e => { const d = e.target.closest('[data-c]'); if (!d) return; const id = +d.dataset.c; const it = ITEMS[id]; P.cursor = { id, n: it.stack, dur: it.tool ? it.tool.dur : it.armor ? 120 : undefined }; P.known.add(id); if (it.block !== undefined && BLOCKS[it.block].opaque) P.brushMat = it.block; renderInv(); });
+  $('ctabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { invTab = b.dataset.t; renderCat(); renderTop(); } });
+  $('catGrid').addEventListener('click', e => { const d = e.target.closest('[data-c]'); if (!d) return; const id = +d.dataset.c; const it = ITEMS[id]; if (P.cursor && P.cursor.id !== id) { P.cursor = null; } else { P.cursor = { id, n: e.shiftKey || !P.cursor ? it.stack : Math.min(it.stack, P.cursor.n + 1), dur: maxDur(it) || undefined }; } P.known.add(id); if (it.block !== undefined && BLOCKS[it.block].opaque) P.brushMat = it.block; renderInv(); });
   addEventListener('mousemove', e => { const c = $('cursor'); c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; });
   addEventListener('touchmove', e => { const t = e.touches[0]; if (!t) return; const c = $('cursor'); c.style.left = t.clientX + 'px'; c.style.top = (t.clientY - 30) + 'px'; }, { passive: true });
+  addEventListener('touchstart', e => { const t = e.touches[0]; if (!t || game.state !== 'ui') return; const c = $('cursor'); c.style.left = t.clientX + 'px'; c.style.top = (t.clientY - 30) + 'px'; }, { passive: true });
   $('bInvClose').addEventListener('click', closeInv);
 }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => d.remove(), 2700); }
@@ -2448,9 +2884,12 @@ function pickMob(o, d, maxT) {
   return best;
 }
 function attackMob(e) {
-  const it = heldItem(); let dmg = it && it.tool ? it.tool.dmg : 1; if (game.mode === 'creative') dmg = 99;
+  const it = heldItem(); let dmg = (it && it.tool ? it.tool.dmg : 1) * (1 + gearStats().dmg / 100); if (game.mode === 'creative') dmg = 99;
   if (P.vel.y < -1 && !P.onGround) dmg *= 1.4; // falling strike
-  hurtMob(e, dmg, P.pos); if (it && it.tool) wearTool();
+  hurtMob(e, dmg, P.pos); hitMarker(e.hp <= 0); if (it && it.tool) wearTool();
+  const crit = dmg >= 7 || (P.vel.y < -1 && !P.onGround), sharp = it && it.tool && (it.tool.type === 'sword' || it.tool.type === 'spear'), W = sharp ? SLASH_WORDS : HIT_WORDS;
+  comicPop(e.pos.x, e.pos.y + e.h + .25, e.pos.z, e.hp <= 0 ? 'K.O.!' : crit ? 'KRAKOOM!' : W[Math.floor(Math.random() * W.length)], e.hp <= 0 ? 'ko' : crit ? 'crit' : 'hit');
+  if (game.mode !== 'creative') comicPop(e.pos.x + .3, e.pos.y + e.h * .6, e.pos.z, '-' + Math.round(dmg), 'dmg');
   if (R().hunger) P.hunger = Math.max(0, P.hunger - .08);
 }
 function hurtMob(e, dmg, from) {
@@ -2480,7 +2919,7 @@ function spawnTick(dt) {
   if (Math.random() < .5) { // surface
     const y = w.topAt(x, z) + 1; if (y < 2 || !canStand(x, y, z)) return; const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), lit = w.blockLightAt(x + .5, y + .5, z + .5) > .3;
     const count = t => mobs.filter(e => e.type === t).length;
-    if (night && hostOK && !lit) { if ((bio === 'forest' || bio === 'taiga') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
+    if (night && hostOK && !lit) { if ((bio === 'forest' || bio === 'taiga' || bio === 'tundra') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
     else if (!night && (ground === B.grass || ground === B.snow) && Math.random() < .55) { const t = bio === 'forest' && Math.random() < .5 ? 'boar' : bio === 'taiga' && Math.random() < .4 && hostOK ? 'wolf' : 'deer'; if (count(t) < 4) { spawnMob(t, x + .5, y, z + .5); if (t === 'deer' && Math.random() < .5 && canStand(x + 1, y, z)) spawnMob('deer', x + 1.5, y, z + .5); } }
   } else if (hostOK) { // caves
     const yy = Math.floor(P.pos.y) + Math.floor(Math.random() * 16) - 8;
@@ -2680,7 +3119,7 @@ updateMobs = function (dt) {
 };
 // ===== Floating item drops: what you break or harvest pops out as a small 3D item that hovers, spins and sparkles until you pick it up =====
 const DROPS = { list: [], geo: new Map(), mats: null, max: MOBILE ? 60 : 160, sp: null };
-const dropSolid = id => { const b = BLOCKS[id]; return id !== B.air && !b.liquid && b.shape !== 'cross' && b.shape !== 'none'; };
+const dropSolid = id => { const b = BLOCKS[id]; return id !== B.air && !b.liquid && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'mat' && b.shape !== 'none'; };
 function dropInit() {
   if (DROPS.mats) return;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -2716,11 +3155,11 @@ function voxelIcon(cv) {
 function dropGeo(id) {
   let r = DROPS.geo.get(id); if (r) return r;
   const it = ITEMS[id], b = it.block !== undefined && it.key !== 'blast_charge' ? BLOCKS[it.block] : null;
-  if (b && b.shape !== 'cross' && b.shape !== 'none') {
+  if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
     const sy = b.shape === 'slab' ? .5 : 1, g = new THREE.BoxGeometry(.3, .3 * sy, .3), uv = g.attributes.uv;
     for (let f = 0; f < 6; f++) { const t = b.faces[f]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     r = { g, m: 'cube', h: .15 * sy };
-  } else r = { g: voxelIcon(itemIcon(id)), m: 'vox', h: .2 };
+  } else r = { g: voxelIcon((itemIcon(id), iconCvs[id])), m: 'vox', h: .2 };
   DROPS.geo.set(id, r); return r;
 }
 function dropCopies(d) {
@@ -2748,7 +3187,7 @@ function updateDrops(dt) {
     const dx = px - d.x, dy = py - d.y, dz = pz - d.z, dist = Math.hypot(dx, dy, dz) || 1;
     if (alive && !d.full && d.age > (d.mine ? .45 : .8) && (dist < 2.4 || (d.mine && dist < 6.5))) {
       const sp = Math.min(16, 4 + (d.age - .45) * 18) * dt; d.x += dx / dist * Math.min(sp, dist); d.y += dy / dist * Math.min(sp, dist); d.z += dz / dist * Math.min(sp, dist); d.land = false; d.vy = 0;
-      if (dist < .7) { const left = addItem(d.id, d.n, d.dur || undefined), got = d.n - left; if (got) { toast('+' + got + ' ' + ITEMS[d.id].name); sfx('pick'); }
+      if (dist < .7) { const left = addItem(d.id, d.n, d.dur || undefined), got = d.n - left; if (got) { comicPop(d.x, d.y + .5, d.z, '+' + got + ' ' + ITEMS[d.id].name, 'pick'); sfx('pick'); }
         if (left) { d.n = left; d.full = 3; d.mine = false; dropCopies(d); if (!got) toast('Your bag is full'); } else { dropRemove(d); continue; } }
     } else if (!d.land) {
       d.vy -= 16 * dt; const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt, nz = d.z + d.vz * dt;
@@ -2773,6 +3212,79 @@ function updateDrops(dt) {
 }
 const dropSave = () => DROPS.list.map(d => [d.id, d.n, d.dur, +d.x.toFixed(2), +d.y.toFixed(2), +d.z.toFixed(2)]);
 function dropLoad(a) { clearDrops(); for (const [id, n, dur, x, y, z] of a || []) { spawnDrop(x, y, z, id, n, dur, false); const d = DROPS.list[DROPS.list.length - 1]; if (d && d.id === id) { d.vx = d.vz = d.vy = 0; d.age = 1; } } }
+
+// ---------- voxel flames: torches, campfires and braziers burn with tiny shaded cubes, animated on the GPU ----------
+const FLAMES = { mesh: null, max: MOBILE ? 760 : 2000, t: 0, scanT: 9, kT: MOBILE ? 20 : 32, kF: MOBILE ? 48 : 90, held: 0 };
+const FLAME_VS = `attribute vec3 iPos;attribute vec2 iSeed;uniform float uT;varying vec3 vC;varying float vA;
+float hh(float n){return fract(sin(n)*43758.5453);}
+void main(){float s=iSeed.x,big=iSeed.y,r1=hh(s*91.7),r2=hh(s*17.3+1.),r3=hh(s*53.1+2.);
+float age=fract(uT*mix(1.5,1.05,big)*(.8+.4*r3)+s);
+float rad=mix(.075,.23,big)*(1.-age*.75)*sqrt(r2),ang=r1*6.2832+age*(r3-.5)*3.;
+float sway=sin(uT*2.3+s*9.)*.025*age+sin(uT*5.7+r1*20.)*.012;
+vec3 off=vec3(cos(ang)*rad+sway,age*mix(.36,.7,big)*(.75+.5*r3),sin(ang)*rad+sway*.6);
+float sz=mix(.05,.085,big)*(1.-age*.85)*(.55+.7*r3)*(1.-r2*.35)+.008;
+vec3 p=iPos+off+position*sz;
+vec3 c0=vec3(1.,.96,.72),c1=vec3(1.,.74,.2),c2=vec3(.98,.33,.06),c3=vec3(.35,.07,.03);float a2=age+r2*.25;
+vec3 c=a2<.3?mix(c0,c1,a2/.3):a2<.65?mix(c1,c2,(a2-.3)/.35):mix(c2,c3,clamp((a2-.65)/.4,0.,1.));
+float sh=normal.y>.5?1.18:normal.y<-.5?.62:abs(normal.x)>.5?.92:.8;
+vC=c*sh;vA=(1.-smoothstep(.7,1.,age))*.95;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+function flameInit() {
+  if (FLAMES.mesh) return;
+  const box = new THREE.BoxGeometry(1, 1, 1), g = new THREE.InstancedBufferGeometry(), n = FLAMES.max;
+  g.setIndex(box.index); g.setAttribute('position', box.attributes.position); g.setAttribute('normal', box.attributes.normal);
+  FLAMES.pos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  FLAMES.seed = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iPos', FLAMES.pos); g.setAttribute('iSeed', FLAMES.seed); g.instanceCount = 0;
+  const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, vertexShader: FLAME_VS, fragmentShader: 'varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}' });
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; scene.add(m); FLAMES.mesh = m; FLAMES.geo = g;
+}
+const _ft = new THREE.Vector3();
+function flameScan() {
+  const w = game.w, F = FLAMES, P3 = F.pos.array, S = F.seed.array; let k = 0;
+  const put = (x, y, z, big, K) => { for (let j = 0; j < K && k < F.max; j++, k++) { P3[k * 3] = x; P3[k * 3 + 1] = y; P3[k * 3 + 2] = z; S[k * 2] = (j + Math.random() * .8) / K; S[k * 2 + 1] = big; } };
+  F.held = vmTorchTop && vm.visible ? F.kT : 0; if (F.held) { vmTorchTop.getWorldPosition(_ft); put(_ft.x, _ft.y, _ft.z, 0, F.kT); }
+  if (w && game.state !== 'title') {
+    const R = MOBILE ? 22 : 34, list = [];
+    for (const e of w.lights.values()) {
+      const dx = e.x - P.pos.x, dy = e.y - P.pos.y, dz = e.z - P.pos.z, d = dx * dx + dy * dy + dz * dz; if (d > R * R) continue;
+      const fy = Math.floor(e.y), id = w.get(Math.floor(e.x), fy, Math.floor(e.z));
+      if (id === B.torch) list.push([d, e.x, fy + .64, e.z, 0]); else if (id === B.campfire) list.push([d, e.x, fy + .16, e.z, 1]); else if (id === B.brazier_lit) list.push([d, e.x, fy + 1.02, e.z, 1]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    for (const s of list) { const K = s[4] ? F.kF : F.kT; if (k + K > F.max) break; put(s[1], s[2], s[3], s[4], K); }
+  }
+  F.geo.instanceCount = k; F.pos.updateRange.offset = 0; F.pos.updateRange.count = -1; F.pos.needsUpdate = F.seed.needsUpdate = true;
+}
+function updateFlames(dt) {
+  if (!FLAMES.mesh) flameInit(); const F = FLAMES;
+  F.t += dt; F.mesh.material.uniforms.uT.value = F.t % 1000;
+  F.scanT += dt; const wantHeld = !!(vmTorchTop && vm.visible);
+  if (F.scanT > .35 || wantHeld !== !!F.held) { F.scanT = 0; flameScan(); return; }
+  if (F.held) { vmTorchTop.getWorldPosition(_ft); const a = F.pos.array; for (let j = 0; j < F.held; j++) { a[j * 3] = _ft.x; a[j * 3 + 1] = _ft.y; a[j * 3 + 2] = _ft.z; } F.pos.updateRange.offset = 0; F.pos.updateRange.count = F.held * 3; F.pos.needsUpdate = true; }
+}
+function clearFlames() { if (FLAMES.geo) FLAMES.geo.instanceCount = 0; FLAMES.scanT = 9; }
+
+// ---------- comic-book pop text and hit markers ----------
+const COMIC = { list: [] }, _cv = new THREE.Vector3();
+const HIT_WORDS = ['POW!', 'BAM!', 'WHAM!', 'THWACK!', 'SMACK!', 'BONK!', 'KAPOW!', 'CRUNCH!'], SLASH_WORDS = ['SLASH!', 'SHINK!', 'SWISH!', 'STAB!'];
+function comicAdd(p, sx, sy, text, kind) {
+  const box = $('comics'); if (!box || !settings.comics) return;
+  if (COMIC.list.length >= (MOBILE ? 7 : 12)) { const o = COMIC.list.shift(); o.el.remove(); }
+  const d = document.createElement('div'); d.className = 'comic ' + (kind || 'hit'); const s = document.createElement('span'); s.textContent = text; d.appendChild(s);
+  d.style.setProperty('--rot', ((Math.random() - .5) * 20).toFixed(1) + 'deg'); box.appendChild(d);
+  COMIC.list.push({ el: d, p, sx, sy, t: 0, life: kind === 'pick' ? 1.2 : 1, dx: (Math.random() - .5) * 40 });
+}
+function comicPop(x, y, z, text, kind) { comicAdd(new THREE.Vector3(x, y, z), 0, 0, text, kind); }
+function comicScreen(text, kind) { comicAdd(null, (Math.random() - .5) * 60, .38 + Math.random() * .06, text, kind); }
+function updateComics(dt) {
+  for (let i = COMIC.list.length - 1; i >= 0; i--) {
+    const c = COMIC.list[i]; c.t += dt; if (c.t > c.life) { c.el.remove(); COMIC.list.splice(i, 1); continue; }
+    let sx, sy; if (c.p) { _cv.copy(c.p).project(camera); if (_cv.z > 1) { c.el.style.display = 'none'; continue; } sx = (_cv.x + 1) / 2 * innerWidth; sy = (1 - _cv.y) / 2 * innerHeight; } else { sx = innerWidth / 2 + c.sx; sy = innerHeight * c.sy; }
+    c.el.style.display = ''; c.el.style.transform = `translate(${(sx + c.dx * c.t).toFixed(1)}px,${(sy - c.t * 46).toFixed(1)}px)`; c.el.style.opacity = c.t > c.life - .25 ? ((c.life - c.t) / .25).toFixed(2) : 1;
+  }
+}
+function clearComics() { for (const c of COMIC.list) c.el.remove(); COMIC.list.length = 0; }
+function hitMarker(kill) { const h = $('hitmark'); if (!h || !settings.comics) return; h.classList.remove('on', 'kill'); void h.offsetWidth; h.classList.add('on'); if (kill) h.classList.add('kill'); }
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
@@ -2781,7 +3293,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -2925,9 +3437,9 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
-    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
-    edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
+  const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
+    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
@@ -2940,11 +3452,24 @@ function deleteWorld(id) { LS.del('umv_w_' + id); setIndex(worldIndex().filter(x
 
 // ---------- starting a world ----------
 function resetPlayer() {
-  P.inv = Array(36).fill(null); P.armor = null; P.sel = 0; P.cursor = null; P.known = new Set(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
-  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
+  P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; P.fx = {}; P.sel = 0; P.cursor = null; P.known = new Set(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
+  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.water = 20; P.temp = 37; P.thirstT = P.tempT = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
+}
+function remapSave(save) {
+  let keys = save.ikeys;
+  if (!keys) { keys = ITEMS.map(i => i.key).filter(k => !NEW_KEYS.has(k)); if (!save.savedAt) keys = keys.filter(k => k !== 'seagrass' && k !== 'precision_chisel'); }
+  const map = keys.map(k => I[k]), id = n => map[n];
+  const slot = s => { if (!s || typeof s.id !== 'number') return null; const n = id(s.id); if (n === undefined) return null; s.id = n; return s; };
+  const p = save.player;
+  p.inv = (p.inv || []).map(slot); while (p.inv.length < 36) p.inv.push(null);
+  p.armor = Array.isArray(p.armor) ? p.armor.map(slot) : [null, slot(p.armor), null, null]; while (p.armor.length < 5) p.armor.push(null);
+  p.off = slot(p.off); p.known = (p.known || []).map(id).filter(n => n !== undefined); p.fx = p.fx || {};
+  for (const k in save.chests || {}) save.chests[k] = save.chests[k].map(slot);
+  save.drops = (save.drops || []).filter(d => id(d[0]) !== undefined).map(d => (d[0] = id(d[0]), d));
+  for (const [, m] of save.machines || []) m.s = m.s.map(slot);
 }
 function startWorld(cfg, save) {
-  clearMobs(); clearMeshes(); resetPlayer();
+  clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = cfg.R || settings.dist; buildRing(game.R);
   const w = game.w = new World(cfg.seed);
@@ -2965,7 +3490,8 @@ function startWorld(cfg, save) {
     for (const k in save.micro) w.micro.set(k, octDecode(unb64(save.micro[k])));
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
-    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
+    remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
+    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
     game.pendingDrops = save.drops;
@@ -3004,7 +3530,7 @@ function loadAround() {
 function applyDeadUI() { $('bars').classList.toggle('hide', P.spectator || game.mode === 'creative'); if (P.spectator) toast('Spectating. Your Hardcore run has ended'); }
 
 // ---------- death / end ----------
-const CAUSE = { fall: 'You fell too far.', starve: 'You starved.', mob: 'A creature got you.', blast: 'You were caught in a blast.', void: 'You fell out of the world.' };
+const CAUSE = { fall: 'You fell too far.', starve: 'You starved.', thirst: 'You died of thirst.', cold: 'You froze to death.', heat: 'You died of heatstroke.', mob: 'A creature got you.', blast: 'You were caught in a blast.', void: 'You fell out of the world.' };
 function onDeath(src) {
   P.dead = true; mouse.l = mouse.r = false; touch.mine = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -3016,19 +3542,19 @@ function onDeath(src) {
     return;
   }
   if (!cr.keepInventory) {
-    const items = [...P.inv, P.armor].filter(Boolean);
+    const items = [...P.inv, ...P.armor, P.off].filter(Boolean);
     if (items.length) {
       const w = game.w, x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = Math.max(1, Math.floor(P.pos.y));
       while (y < WH - 1 && isOpq(w.get(x, y, z))) y++;
-      if (canEdit(x, y, z, true) && w.set(x, y, z, B.chest)) { const k = pk(x, y, z), chest = Array(Math.max(18, items.length)).fill(null); items.forEach((s, i) => chest[i] = s); w.chests.set(k, chest); msg += ' Your things are in a chest where you fell (' + x + ', ' + y + ', ' + z + ').'; P.inv = Array(36).fill(null); P.armor = null; game.grave = [x, y, z]; }
+      if (canEdit(x, y, z, true) && w.set(x, y, z, B.chest)) { const k = pk(x, y, z), chest = Array(Math.max(18, items.length)).fill(null); items.forEach((s, i) => chest[i] = s); w.chests.set(k, chest); msg += ' Your things are in a chest where you fell (' + x + ', ' + y + ', ' + z + ').'; P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; game.grave = [x, y, z]; }
     }
   }
-  showEnd('You died', msg + (P.spawn ? ' You will wake at your campfire.' : ''), false, [['Respawn', respawn]]);
+  showEnd('You died', msg + (P.spawn ? ' You will wake at your bed or campfire.' : ''), false, [['Respawn', respawn]]);
 }
 function respawn() {
-  const w = game.w; let sp = P.spawn && w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2]) === B.campfire ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
+  const w = game.w; let sp = P.spawn && [B.campfire, B.bed].includes(w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2])) ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
   if (!sp) { P.spawn = null; sp = P.spawnPt; }
-  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0;
+  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0; P.water = Math.max(P.water, 14); P.temp = 37;
   for (const e of [...mobs]) if (!e.persist && Math.hypot(e.pos.x - sp[0], e.pos.z - sp[2]) < 14 && MOBDEF[e.type].kind !== 'passive') removeMob(e);
   hideEnd(); invDirty();
   if (game.grave) toast('Your chest is at ' + game.grave.join(', '));
@@ -3069,6 +3595,7 @@ function renderWorldList() {
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
+  clearFlames(); clearComics();
   game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; seasonsOff(); clearDrops(); game.rain = 0; game.titleT = 0;
   const [x, z] = findLand(game.w, 0, 0); game.titleC = [x, z]; P.pos.set(x, 40, z);
   showMenu('title'); renderWorldList();
@@ -3129,15 +3656,24 @@ function setupMenus() {
 
 // ---------- HUD ----------
 let hudT = 0, fpsN = 0, fpsT = 0, fps = 0;
+const fF = c => Math.round(c * 9 / 5 + 32);
+let bodyFx = '';
+function bodyHUD() {
+  const on = R().hunger && !P.spectator, tp = $('tp'); tp.classList.toggle('hide', !on); if (!on) return;
+  const t = P.temp, cls = t < 35 ? 'cold' : t < 36.3 ? 'cool' : t > 38.5 ? 'hot' : t > 37.6 ? 'warm' : '';
+  tp.className = 'tp ' + cls; tp.innerHTML = `<b>${(t * 9 / 5 + 32).toFixed(1)}°F</b> body · air ${fF(BODY.air)}°F${cls === 'cold' ? ' · Hypothermia' : cls === 'hot' ? ' · Heat exhaustion' : cls === 'cool' ? ' · Chilly' : cls === 'warm' ? ' · Overheating' : ''}`;
+  const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
+  if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
+}
 function updateHUD(dt) {
   if (_invDirty) { _invDirty = false; renderHotbar(); }
   hudT -= dt; if (hudT > 0) return; hudT = .12;
   const w = game.w;
-  $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%';
+  $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%'; $('wa').querySelector('i').style.width = P.water / 20 * 100 + '%'; $('wa').classList.toggle('low', P.water <= 4); bodyHUD();
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
   const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
-  if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
+  if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
   if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
@@ -3199,7 +3735,7 @@ function frame(now) {
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
-    updateMobs(dt); updateDrops(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
+    updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); if (w.get(x, y, z) === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
     saveT += dt; if (saveT > 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
@@ -3220,12 +3756,12 @@ function frame(now) {
   updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
-  const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
+  const it = heldItem(), lt = s => { const d = s && ITEMS[s.id]; return d && d.block !== undefined ? BLOCKS[d.block].light : 0; }, hl = Math.max(it && it.block !== undefined ? BLOCKS[it.block].light : 0, lt(P.off)); UNI.uMin.value = P.fx.night ? .45 : .03;
   UNI.uHeld.value = hl && !P.spectator ? hl / 15 : 0; UNI.uHeldPos.value.copy(camPos);
   $('water').classList.toggle('hide', !inWater);
   const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
-  updateParticles(dt);
+  updateParticles(dt); updateFlames(dt); updateComics(dt);
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day });
   if (st === 'play' || st === 'ui') updateHUD(dt);
   const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
@@ -3238,7 +3774,7 @@ function boot() {
   try { buildArt(); initRenderer(); initWeather(); genInit(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);
-  window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, craft, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };
+  window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };
 }
 boot();
 </script>

@@ -17,7 +17,7 @@ const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 class World {
   constructor(seed) {
     this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
-    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.chests = new Map(); this.lights = new Map();
+    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
   }
@@ -32,7 +32,7 @@ class World {
     const temp = n.fbm2(x / 520 + 999, z / 520, 2), moist = n.fbm2(x / 480 - 777, z / 480, 2);
     h = Math.floor(clamp(h, 3, WH - 6));
     let bio = 'plains';
-    if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.3) bio = 'taiga';
+    if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
     return { h, bio, temp, moist, river };
   }
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).bio; }
@@ -106,7 +106,7 @@ class World {
           if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
-          else id = dp === 0 ? (h >= SEA ? B.grass : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
+          else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
           if (id === B.stone && y > 1) {
             if (y < 52 && o.n3(wx / 5, y / 5, wz / 5) > .62) id = B.coal_ore;
             else if (y < 38 && o.n3(wx / 4 + 100, y / 4, wz / 4) > .7) id = B.copper_ore;
@@ -138,8 +138,8 @@ class World {
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
       if (s === B.grass || s === B.snow) {
-        const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'mountain' || col.temp < -.15;
-        const tc = forest ? .045 : col.bio === 'taiga' ? .03 : col.bio === 'mountain' ? .012 : .005;
+        const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
+        const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
         if (inner && r < tc) { pine ? this.pineTree(st, lx, y + 1, lz, r2) : this.oakTree(st, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
         if (s === B.snow) continue;
         if (forest && inner && r2 < .006) { const ax = r < .5, L = 3 + (r2 * 1000 | 0) % 2; let ok = true; for (let k = 0; k < L; k++) { const a = ax ? lx + k : lx, b = ax ? lz : lz + k; if (a >= CS || b >= CS || top[a + b * CS] !== y || at(a, y + 1, b) !== B.air) ok = false; } if (ok) { for (let k = 0; k < L; k++) st(ax ? lx + k : lx, y + 1, ax ? lz : lz + k, ax ? B.log_x : B.log_z); continue; } }
@@ -199,15 +199,17 @@ class World {
   // ---------- collision / selection boxes ----------
   boxes(x, y, z, sel) {
     const id = this.get(x, y, z), b = BLOCKS[id];
-    if (id === B.air || b.liquid) return null;
+    if (id === B.air || (b.liquid && !(sel && id === B.seagrass))) return null;
     switch (b.shape) {
       case 'cube': return (b.solid || sel) ? [[0, 0, 0, 1, 1, 1]] : null;
       case 'slab': return [[0, 0, 0, 1, .5, 1]];
+      case 'mat': return [[0, 0, 0, 1, .18, 1]];
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
       case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
+        if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
         if (b.shape === 'campfire') return [[.05, 0, .05, .95, .4, .95]];
         if (b.shape === 'lantern') return [[.3, 0, .3, .7, .6, .7]];
         if (b.shape === 'charge') return [[.25, 0, .25, .75, .5, .75]];
@@ -342,11 +344,18 @@ function meshChunk(w, c, lod = 0) {
       const lt = light(x, y, z), F6 = b.faces;
       const cullEdge = (f, b0, b1) => { const D = FACES[f].d; const onEdge = (D[0] === 1 && b1[0] === 1) || (D[0] === -1 && b0[0] === 0) || (D[1] === 1 && b1[1] === 1) || (D[1] === -1 && b0[1] === 0) || (D[2] === 1 && b1[2] === 1) || (D[2] === -1 && b0[2] === 0); return onEdge && isOpq(g(x + D[0], y + D[1], z + D[2])); };
       if (b.shape === 'slab') box(x, y, z, [0, 0, 0], [1, .5, 1], F6, cullEdge, lt);
+      else if (b.shape === 'torch') { // iron-caged torch: wrapped handle, iron bands and pommel, glowing embers in the cage (flames are voxel particles)
+        const W6 = Array(6).fill(tile('torch_wood')), I6 = Array(6).fill(tile('torch_iron')), E6 = Array(6).fill(tile('embers'));
+        box(x, y, z, [.45, .04, .45], [.55, .5, .55], W6, null, lt); box(x, y, z, [.435, 0, .435], [.565, .06, .565], I6, null, lt); box(x, y, z, [.435, .2, .435], [.565, .24, .565], I6, null, lt);
+        box(x, y, z, [.4, .5, .4], [.6, .54, .6], I6, null, lt); box(x, y, z, [.42, .54, .42], [.58, .6, .58], E6, null, lt);
+        for (const [a, c] of [[.38, .38], [.58, .38], [.38, .58], [.58, .58]]) box(x, y, z, [a, .54, c], [a + .04, .7, c + .04], I6, null, lt);
+        box(x, y, z, [.37, .68, .37], [.63, .71, .41], I6, null, lt); box(x, y, z, [.37, .68, .59], [.63, .71, .63], I6, null, lt); box(x, y, z, [.37, .68, .41], [.41, .71, .59], I6, null, lt); box(x, y, z, [.59, .68, .41], [.63, .71, .59], I6, null, lt); }
+      else if (b.shape === 'mat') box(x, y, z, [0, 0, 0], [1, .18, 1], F6, cullEdge, lt);
       else if (b.shape === 'door') { const Td = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [Td, 1, 1]] : [[0, 0, 0], [1, 1, Td]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
-      else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); cross(x, y, z, tile('fire'), false, .8, .15); }
+      else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
-      else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); cross(x, y + 1, z, tile('fire'), false, .8, -.1); }
+      else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }
     }
   }
   // pass 2: greedy merge of cube faces, slice by slice

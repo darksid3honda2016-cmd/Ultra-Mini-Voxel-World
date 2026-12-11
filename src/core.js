@@ -94,12 +94,12 @@ defB('berry_bush', 'Berry bush', Object.assign({}, plant, { hard: .3 }));
 defB('bush_empty', 'Picked bush', Object.assign({}, plant, { hard: .3, drop: 'berry_bush' }));
 defB('deadbush', 'Dead bush', Object.assign({}, plant, { drop: 'stick' }));
 // sea grass grows on lake and sea floors; it counts as water (so the water around it stays whole) and sways in the current
-defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, hard: Infinity, drop: null }));
+defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, hard: .05, drop: null }));
 defB('cactus', 'Cactus', { hard: .8, tex: ['cactus_top', 'cactus_top', 'cactus_side'] });
-defB('torch', 'Torch', Object.assign({}, plant, { light: 12 }));
+defB('torch', 'Torch', Object.assign({}, plant, { shape: 'torch', light: 12 }));
 defB('campfire', 'Campfire', { solid: false, opaque: false, shape: 'campfire', hard: 1, tool: 'axe', light: 14, tex: 'log_side' });
 defB('workbench', 'Workbench', { hard: 2, tool: 'axe', tex: ['bench_top', 'planks', 'bench_side'] });
-defB('kiln', 'Kiln', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
+defB('kiln', 'Forge', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
 BLOCKS[B.kiln].faces = ['kiln_side', 'kiln_side', 'kiln_top', 'cobble', 'kiln_front', 'kiln_front'].map(tile);
 defB('chest', 'Chest', { hard: 2, tool: 'axe' });
 BLOCKS[B.chest].faces = ['chest_side', 'chest_side', 'chest_top', 'chest_top', 'chest_front', 'chest_front'].map(tile);
@@ -115,6 +115,11 @@ defB('pine_log', 'Pine log', { hard: 2.6, tool: 'axe', drop: 'log', tex: ['log_t
 defB('stone_bricks', 'Stone bricks', { hard: 4.5, tool: 'pick', tier: 1 });
 defB('mossy_bricks', 'Mossy stone bricks', { hard: 4.5, tool: 'pick', tier: 1 });
 defB('cracked_bricks', 'Cracked stone bricks', { hard: 3.5, tool: 'pick', tier: 1 });
+defB('chemist_bench', 'Chemist bench', { hard: 2, tool: 'axe', tex: ['chem_top', 'planks', 'chem_side'] });
+defB('drying_rack', 'Meat drying rack', { opaque: false, cutout: true, hard: 1, tool: 'axe', tex: ['rack_top', 'rack_top', 'rack_side'] });
+defB('bed', 'Bed', { opaque: false, shape: 'slab', hard: 1, tool: 'axe', tex: ['bed_top', 'planks', 'bed_side'] });
+defB('bedroll', 'Bedroll', { opaque: false, shape: 'mat', hard: .4, tex: 'bedroll' });
+for (const [k, n] of [['red', 'Red'], ['yellow', 'Yellow'], ['blue', 'Blue']]) defB('concrete_' + k, n + ' concrete', { hard: 6, tool: 'pick', tier: 1 });
 
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
@@ -154,33 +159,84 @@ defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
 defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
 defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
 defI('precision_chisel', 'Precision chisel', tl('chisel', 2, 1, 1, 900, { precise: true }));
-defI('hide_armor', 'Hide armor', { stack: 1, armor: .22 });
-defI('copper_armor', 'Copper armor', { stack: 1, armor: .38 });
-defI('iron_armor', 'Iron armor', { stack: 1, armor: .52 });
+// armor: four pieces per material (head, chest, legs, feet); the older *_armor item is the chest piece
+// Gear works like survival games with weight classes: each piece has an armor value, weight, cold and heat resistance, durability and a small bonus.
+// [class, armor for a full set, durability, cold per piece, heat per piece, weight for a full set, bonus kind, bonus per piece]
+const ARMOR_MAT = { fiber: ['Light', 30, 90, 0, 3, 4, 'cool', 6], hide: ['Light', 70, 150, 4, -1, 7, 'stam', 4], copper: ['Medium', 150, 260, 1, -1, 16, 'dmg', 2], iron: ['Heavy', 240, 440, 1, -2, 28, 'dmg', 3] };
+const ARMOR_SLOTS = [['head', .15], ['chest', .33], ['legs', .24], ['feet', .14], ['hands', .14]];
+const armI = (m, si) => { const a = ARMOR_MAT[m], f = ARMOR_SLOTS[si][1]; return { stack: 1, armor: Math.round(a[1] * f), adur: a[2], slot: si, mat: m, wclass: a[0], cold: a[3], heat: a[4], weight: Math.round(a[5] * f * 10) / 10, bonus: a[6], bonusN: a[7] }; };
+defI('hide_armor', 'Hide tunic', armI('hide', 1));
+defI('copper_armor', 'Copper chestplate', armI('copper', 1));
+defI('iron_armor', 'Iron chestplate', armI('iron', 1));
 for (const [k, n] of [['raise', 'Raise'], ['dig', 'Dig'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
+defI('kelp', 'Sea grass');
+defI('jerky', 'Jerky', { food: { hunger: 6, heal: 1 } });
+defI('vial', 'Glass vial');
+defI('healing_salve', 'Healing salve', { use: 'heal', heal: 10, stack: 16 });
+defI('stamina_tonic', 'Stamina tonic', { use: 'fx', fx: 'stam', stack: 16 });
+defI('warming_draught', 'Warming draught', { use: 'fx', fx: 'warm', stack: 16 });
+defI('night_tonic', 'Night-sight tonic', { use: 'fx', fx: 'night', stack: 16 });
+for (const c of ['red', 'yellow', 'blue']) defI(c + '_dye', c[0].toUpperCase() + c.slice(1) + ' dye');
+for (const [m, M] of [['hide', 'Hide'], ['copper', 'Copper'], ['iron', 'Iron']]) {
+  defI(m + '_head', M + (m === 'hide' ? ' cap' : ' helmet'), armI(m, 0)); defI(m + '_legs', M + ' leggings', armI(m, 2)); defI(m + '_feet', M + ' boots', armI(m, 3));
+}
+defI('water_vial', 'Water vial', { use: 'drink', drink: 7, stack: 16 });
+defI('hide_hands', 'Hide gloves', armI('hide', 4)); defI('copper_hands', 'Copper gauntlets', armI('copper', 4)); defI('iron_hands', 'Iron gauntlets', armI('iron', 4));
+defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven shirt', armI('fiber', 1)); defI('fiber_legs', 'Woven trousers', armI('fiber', 2)); defI('fiber_feet', 'Sandals', armI('fiber', 3)); defI('fiber_hands', 'Woven wraps', armI('fiber', 4));
+const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
+const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
+// item keys added in this release; older saves did not have them (used to map old item ids)
+const NEW_KEYS = new Set(['chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+  'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
-// recipes: st = hand | bench | kiln | fire
+// recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
+// hand = 2x2 grid (4 items at most), bench = workbench 3x3 (also makes hand recipes), chem = chemist bench 3x3
 const RECIPES = [
   ['planks', 4, [['log', 1]], 'hand'], ['stick', 4, [['planks', 2]], 'hand'], ['workbench', 1, [['planks', 4]], 'hand'],
-  ['club', 1, [['log', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
-  ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'hand'], ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'],
-  ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'], ['campfire', 1, [['log', 2], ['stick', 2], ['flint', 1]], 'hand'],
-  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
-  ['stone_pick', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'], ['stone_axe', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'],
-  ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'], ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
+  ['club', 1, [['log', 1], ['stick', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
+  ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'], ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'],
+  ['campfire', 1, [['log', 2], ['stick', 1], ['flint', 1]], 'hand'], ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'],
+  ['thatch', 2, [['fiber', 3]], 'hand'], ['cobble', 1, [['stone', 1]], 'hand'], ['stone_bricks', 4, [['stone', 4]], 'hand'], ['mossy_bricks', 1, [['stone_bricks', 1], ['moss_clump', 1]], 'hand'],
+  ['sandstone', 1, [['sand', 4]], 'hand'], ['bedroll', 1, [['hide', 2], ['fiber', 2]], 'hand'],
+  ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'bench'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'],
+  ['stone_pick', 1, [['cobble', 3], ['stick', 2]], 'bench'], ['stone_axe', 1, [['cobble', 2], ['stick', 2]], 'bench'], ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'],
+  ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
   ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
-  ['kiln', 1, [['cobble', 8], ['clay', 2]], 'bench'], ['hide_armor', 1, [['hide', 5], ['fiber', 2]], 'bench'],
-  ['copper_pick', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'], ['copper_axe', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'],
-  ['copper_sword', 1, [['copper_ingot', 2], ['stick', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'],
-  ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'],
-  ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'],
+  ['kiln', 1, [['cobble', 7], ['clay', 2]], 'bench'], ['chemist_bench', 1, [['planks', 4], ['cobble', 3], ['glass', 1]], 'bench'],
+  ['drying_rack', 1, [['stick', 4], ['fiber', 3]], 'bench'], ['bed', 1, [['planks', 3], ['hide', 3], ['fiber', 3]], 'bench'],
+  ['fiber_head', 1, [['fiber', 3], ['stick', 1]], 'bench'], ['fiber_armor', 1, [['fiber', 7]], 'bench'], ['fiber_legs', 1, [['fiber', 5]], 'bench'], ['fiber_feet', 1, [['fiber', 2], ['hide', 1]], 'bench'], ['fiber_hands', 1, [['fiber', 2]], 'bench'],
+  ['hide_hands', 1, [['hide', 2]], 'bench'], ['copper_hands', 1, [['copper_ingot', 2], ['fiber', 1]], 'bench'], ['iron_hands', 1, [['iron_ingot', 2], ['fiber', 1]], 'bench'],
+  ['hide_head', 1, [['hide', 3]], 'bench'], ['hide_armor', 1, [['hide', 5], ['fiber', 2]], 'bench'], ['hide_legs', 1, [['hide', 4], ['fiber', 2]], 'bench'], ['hide_feet', 1, [['hide', 2], ['fiber', 1]], 'bench'],
+  ['copper_pick', 1, [['copper_ingot', 3], ['stick', 2]], 'bench'], ['copper_axe', 1, [['copper_ingot', 2], ['stick', 2]], 'bench'], ['copper_sword', 1, [['copper_ingot', 2], ['stick', 1]], 'bench'],
+  ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
+  ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
+  ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
   ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
-  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['cobble', 1, [['stone', 1]], 'hand'], ['stone_bricks', 4, [['stone', 4]], 'bench'], ['mossy_bricks', 1, [['stone_bricks', 1], ['moss_clump', 1]], 'hand'],
-  ['coal', 1, [['log', 2]], 'kiln'], ['copper_ingot', 1, [['copper_ore', 1], ['coal', 1]], 'kiln'], ['iron_ingot', 1, [['iron_ore', 1], ['coal', 2]], 'kiln'],
-  ['glass', 2, [['sand', 2], ['coal', 1]], 'kiln'], ['brick', 2, [['clay', 2], ['coal', 1]], 'kiln'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'kiln'],
-  ['sandstone', 1, [['sand', 2]], 'kiln'], ['cooked_meat', 1, [['raw_meat', 1]], 'fire'], ['berries', 1, [['berries', 1]], 'never'],
-].filter(r => r[3] !== 'never').map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
-const STATIONS = { hand: 'Hands', bench: 'Workbench', kiln: 'Kiln', fire: 'Campfire' };
+  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
+  ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
+  ['vial', 3, [['glass', 1]], 'chem'], ['healing_salve', 1, [['vial', 1], ['flower_red', 1], ['kelp', 1], ['fiber', 1]], 'chem'], ['bandage', 3, [['fiber', 2], ['flower_yellow', 1]], 'chem'],
+  ['stamina_tonic', 1, [['vial', 1], ['flower_yellow', 2], ['berries', 1]], 'chem'], ['warming_draught', 1, [['vial', 1], ['cactus', 1], ['flower_red', 1], ['coal', 1]], 'chem'],
+  ['night_tonic', 1, [['vial', 1], ['flower_blue', 2], ['kelp', 1]], 'chem'],
+  ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
+].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
+const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
+// forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
+const SMELT_T = 8, SMELT = {}, FUEL = {}, COOK = {}, DRY = {};
+for (const [a, o, n, t] of [['log', 'coal', 1, 8], ['copper_ore', 'copper_ingot', 1, 10], ['iron_ore', 'iron_ingot', 1, 12], ['sand', 'glass', 1, 8], ['clay', 'brick', 1, 8], ['cobble', 'stone', 1, 8], ['raw_meat', 'cooked_meat', 1, 6], ['kelp', 'fiber', 1, 4]]) SMELT[I[a]] = [I[o], n, t];
+for (const [a, f] of [['coal', 8], ['log', 2], ['planks', 1.5], ['plank_slab', .75], ['stick', .5], ['fiber', .25], ['thatch', .5], ['ember_core', 32], ['chest', 1.5], ['workbench', 1.5]]) FUEL[I[a]] = f;
+// campfire cooks one item per slot; it also slowly chars logs into coal. The drying rack turns raw meat into jerky.
+for (const [a, o, t] of [['raw_meat', 'cooked_meat', 15], ['log', 'coal', 60], ['kelp', 'fiber', 20]]) COOK[I[a]] = [I[o], t];
+DRY[I.raw_meat] = [I.jerky, 90];
+// creative tabs
+const CAT_TABS = ['Building', 'Nature', 'Stations', 'Tools', 'Food', 'Materials'];
+function itemCat(it) {
+  const k = it.key;
+  if (it.tool || it.armor || it.brush) return 'Tools';
+  if (it.food || it.use) return 'Food';
+  if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
+  if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
+  return 'Materials';
+}
 
 // ===== Procedural pixel art =====
 const TS = 32, ATW = 16; // tile px, atlas tiles per row
@@ -265,7 +321,14 @@ function buildArt() {
   drawTile('deadbush', cross((x, y, r) => { if (crackAt(17, x, 15 - y, 4) && y > 3) return jit(hexRGB('#8a6a3a'), r, .2); }));
   drawTile('cactus_side', (x, y, r) => { let c = jit(hexRGB('#3f8a3c'), r, .1); if (x % 4 === 1) c = sh(c, .78); if (x % 4 === 3 && y % 5 === 2) c = hexRGB('#e8e2b0'); return c; });
   drawTile('cactus_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 5 ? '#6ab04f' : '#3f8a3c'), r, .1));
-  drawTile('torch', cross((x, y, r) => { if (x >= 7 && x <= 8 && y >= 6) return hexRGB(y > 12 ? '#5a3d22' : '#7a5232'); if (x >= 6 && x <= 9 && y >= 2 && y < 6) return hexRGB(y < 4 ? '#ffe07a' : '#ff8a2a'); }));
+  drawTile('torch', cross((x, y, r) => { // iron-caged torch: flame, cage with embers, wrapped handle, iron pommel
+    if (y < 6) { const w = (6 - y) * .55 - Math.abs(x - 7.5) + vn(x, y, 2) * 1.6 + 2.2; if (w > 1.2) return hexRGB(w > 3.2 ? '#fff2a8' : w > 2.2 ? '#ffb030' : '#ff5a1a'); return; }
+    if (y < 9) { if (x < 5 || x > 10) return; if (y === 6 || y === 8 || x === 5 || x === 10 || x === 7) return hexRGB(y === 6 ? '#6a6e74' : '#4a4d52'); return hexRGB(r() < .5 ? '#ff9a30' : '#ffd060'); }
+    if (x < 7 || x > 8) return; if (y === 15) return hexRGB('#3a3d42'); if (y === 12) return hexRGB('#5a5e64');
+    return hexRGB((x + y) % 3 === 0 ? '#c9a66b' : x === 7 ? '#8a6236' : '#6a4a2a'); }));
+  drawTile('torch_wood', (x, y, r) => { let c = jit(hexRGB('#7a5232'), r, .12); if (x % 5 === 2) c = sh(c, .8); if ((x + y * 2) % 9 < 2 && ((y >> 2) % 2 === 0)) c = jit(hexRGB('#c9a66b'), r, .08); return c; });
+  drawTile('torch_iron', (x, y, r) => { let c = jit(hexRGB('#50545a'), r, .1); if (y < 2) c = sh(c, 1.25); if (y > 13) c = sh(c, .7); if (x % 8 === 4 && y % 8 === 4) c = hexRGB('#8a8e94'); return c; });
+  drawTile('embers', (x, y, r) => { const v = vn(x, y, 3); return jit(hexRGB(v > .3 ? '#ffd060' : v > -.2 ? '#ff8a2a' : '#c83a1a'), r, .15); });
   drawTile('fire', cross((x, y, r) => { const w = (15 - y) * .45 - Math.abs(x - 7.5) + vn(x, y, 2) * 2; if (w > 2.5) return hexRGB(w > 4.5 ? '#fff0a0' : w > 3.4 ? '#ffb030' : '#ff5a1a'); }));
   drawTile('bench_top', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || y === 0 || x === 15 || y === 15) return sh(c, .6); if ((x === 4 || x === 11) && y > 2 && y < 13) return hexRGB('#5a4a3a'); return c; });
   drawTile('bench_side', (x, y, r) => { const c = planks(x, y, r); if (y < 3) return sh(c, .75); if ((x > 2 && x < 6 && y > 5 && y < 12)) return hexRGB(y < 8 ? '#a7a7a7' : '#6a4a2a'); return c; });
@@ -275,6 +338,14 @@ function buildArt() {
   drawTile('chest_side', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
   drawTile('chest_top', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
   drawTile('chest_front', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || x === 15 || y === 0 || y === 15 || y === 6) return sh(c, .55); if (x >= 7 && x <= 8 && y >= 5 && y <= 8) return hexRGB('#d8c070'); return c; });
+  drawTile('chem_top', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || y === 0 || x === 15 || y === 15) return sh(c, .6); if (x > 2 && x < 6 && y > 2 && y < 7) return hexRGB(y < 4 ? '#e8e8f0' : '#c8233a'); if (x > 8 && x < 12 && y > 3 && y < 8) return hexRGB(y < 5 ? '#e8e8f0' : '#3a7ad0'); if (x > 5 && x < 10 && y > 9 && y < 13) return jit(hexRGB('#8a8780'), r, .1); return c; });
+  drawTile('chem_side', (x, y, r) => { const c = planks(x, y, r); if (y < 3) return sh(c, .75); if (x > 2 && x < 5 && y > 5 && y < 12) return hexRGB(y < 8 ? '#d8e8f0' : '#7ee05a'); if (x > 9 && x < 13 && y > 6 && y < 12) return hexRGB(y < 8 ? '#d8e8f0' : '#e0c040'); return c; });
+  drawTile('rack_side', (x, y, r) => { if (x < 2 || x > 13 || y < 2) return jit(hexRGB('#7a5232'), r, .12); if (y === 4) return hexRGB('#c9b27a'); if (y > 4 && y < 12 && (x === 4 || x === 5 || x === 8 || x === 9 || x === 11)) return jit(hexRGB(y > 9 ? '#8a3a2a' : '#b04a3a'), r, .15); return [0, 0, 0, 0]; });
+  drawTile('rack_top', (x, y, r) => (x < 2 || x > 13 || y < 2 || y > 13 || y === 7) ? jit(hexRGB('#7a5232'), r, .12) : [0, 0, 0, 0]);
+  drawTile('bed_top', (x, y, r) => { if (x === 0 || x === 15 || y === 0 || y === 15) return sh(planks(x, y, r), .7); if (y < 5) return jit(hexRGB('#efe6d2'), r, .04); let c = jit(hexRGB('#b0303a'), r, .06); if (y === 5 || (x + y) % 7 === 0) c = sh(c, .82); return c; });
+  drawTile('bed_side', (x, y, r) => { if (y > 7) return planks(x, y, r); if (y === 7) return sh(planks(x, y, r), .7); return jit(hexRGB(x < 4 ? '#efe6d2' : '#a02a34'), r, .06); });
+  drawTile('bedroll', (x, y, r) => { let c = jit(hexRGB('#8a6a44'), r, .08); if (y === 4 || y === 11) c = hexRGB('#c9b27a'); if (x === 0 || x === 15 || y === 0 || y === 15) c = sh(c, .7); return c; });
+  for (const [k, h] of [['red', '#b8342c'], ['yellow', '#d8b030'], ['blue', '#2f5fb0']]) drawTile('concrete_' + k, (x, y, r) => jit(hexRGB(h), r, .04));
   drawTile('door', (x, y, r) => { let c = jit(hexRGB('#9c7040'), r, .07); if (x % 5 === 0) c = sh(c, .7); if (x === 0 || x === 15 || y === 0 || y === 15) c = sh(c, .55); if (x === 12 && y === 8) c = hexRGB('#2a2a2a'); return c; });
   drawTile('brazier_side', (x, y, r) => { const c = cob(x, y, r); return y < 3 ? sh(c, 1.2) : c; });
   drawTile('brazier_top', (x, y, r) => (x < 2 || y < 2 || x > 13 || y > 13) ? cob(x, y, r) : jit(hexRGB('#2a2522'), r, .3));
@@ -333,7 +404,7 @@ function makeWaterCanvas() {
 }
 
 // ===== Icons =====
-const iconCache = {};
+const iconCache = {}, iconCvs = {};
 function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
 function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
 const TIERC = { flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
@@ -355,11 +426,11 @@ function itemIcon(id) {
   const it = ITEMS[id]; let c;
   if (it.block !== undefined && it.key !== 'blast_charge') {
     const b = BLOCKS[it.block];
-    if (b.shape === 'cross' || b.shape === 'none') c = tileCanvas(b.faces[0]);
+    if (b.shape === 'cross' || b.shape === 'torch' || b.shape === 'none') c = tileCanvas(b.faces[0]);
     else {
       c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
       const top = tileCanvas(b.faces[2]), side = tileCanvas(b.faces[4]), side2 = tileCanvas(b.faces[0]);
-      const sy = b.shape === 'slab' ? .5 : 1;
+      const sy = b.shape === 'slab' ? .5 : b.shape === 'mat' ? .25 : 1;
       x.setTransform(.85, .45, -.85, .45, 16, 1 + (1 - sy) * 14); x.drawImage(top, 0, 0);
       x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
       x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
@@ -384,11 +455,23 @@ function itemIcon(id) {
       else if (k === 'bandage') p('#efe6d2', [3, 4, 10, 8]), p('#c9b27a', [3, 7, 10, 2]), p('#c8372d', [7, 5, 2, 6]);
       else if (k === 'door') p('#9c7040', [4, 1, 8, 14]), p('#6a4a2a', [4, 1, 8, 1], [4, 14, 8, 1], [7, 2, 1, 12]), p('#222', [10, 8, 1, 1]);
       else if (k === 'blast_charge') p('#c8372d', [4, 5, 8, 9]), p('#6a2a1a', [4, 8, 8, 2]), p('#ddd', [7, 1, 2, 4]);
-      else if (k.endsWith('armor')) { const col = k[0] === 'h' ? '#a8774a' : k[0] === 'c' ? '#d0773a' : '#c8ced4'; p(col, [3, 2, 3, 3], [10, 2, 3, 3], [3, 4, 10, 10]); p('#000', [6, 2, 4, 2]); p('rgba(0,0,0,.25)', [7, 6, 2, 7]); }
+      else if (it.armor) { const col = { fiber: '#d8c07a', hide: '#a8774a', copper: '#d0773a', iron: '#c8ced4' }[it.mat], dk = 'rgba(0,0,0,.28)';
+        if (it.slot === 0) { p(col, [3, 4, 10, 4], [3, 8, 3, 4], [10, 8, 3, 4], [4, 3, 8, 1]); p(dk, [3, 7, 10, 1]); }
+        else if (it.slot === 1) { p(col, [3, 2, 3, 3], [10, 2, 3, 3], [3, 4, 10, 10]); p('#000', [6, 2, 4, 2]); p(dk, [7, 6, 2, 7]); }
+        else if (it.slot === 2) { p(col, [4, 2, 8, 3], [4, 5, 3, 9], [9, 5, 3, 9]); p(dk, [4, 4, 8, 1]); }
+        else if (it.slot === 3) { p(col, [3, 7, 4, 5], [9, 7, 4, 5], [2, 11, 5, 3], [9, 11, 5, 3]); p(dk, [2, 13, 5, 1], [9, 13, 5, 1]); }
+        else { p(col, [4, 6, 7, 6], [5, 3, 1, 3], [7, 2, 1, 4], [9, 3, 1, 3], [11, 7, 2, 3], [4, 12, 6, 2]); p(dk, [4, 11, 7, 1]); } }
+      else if (k === 'kelp') { for (let j = 0; j < 13; j++) p(j % 3 ? '#3f8a4a' : '#2f6a3a', [6 + Math.round(Math.sin(j * .7) * 1.5), 1 + j, 2, 1], [9 + Math.round(Math.cos(j * .6) * 1.5), 2 + j, 2, 1]); }
+      else if (k === 'jerky') { p('#6a2a1a', [3, 6, 11, 4], [4, 5, 8, 1], [5, 10, 8, 1]); p('#9a4a2a', [5, 7, 5, 1], [8, 8, 4, 1]); }
+      else if (k === 'vial' || k === 'water_vial' || k.endsWith('tonic') || k === 'warming_draught' || k === 'healing_salve') {
+        const col = { vial: 'rgba(200,230,240,.35)', water_vial: '#3a8ee0', healing_salve: '#d0303a', stamina_tonic: '#e8c030', warming_draught: '#ff7a2a', night_tonic: '#4a6ae0' }[k];
+        if (k === 'healing_salve') { p('#c9b27a', [3, 5, 10, 8]); p('#8a6a44', [3, 4, 10, 2]); p(col, [5, 7, 6, 4]); p('#fff', [7, 8, 2, 2]); }
+        else { p('#d8e8f0', [6, 2, 4, 2], [5, 5, 6, 1], [4, 6, 1, 7], [11, 6, 1, 7], [5, 13, 6, 1]); p('#8a6236', [6, 1, 4, 1]); p(col, [5, 7, 6, 6]); p('rgba(255,255,255,.55)', [6, 8, 1, 3]); } }
+      else if (k.endsWith('_dye')) { const col = { red_dye: '#c8233a', yellow_dye: '#e8c030', blue_dye: '#2f5fd0' }[k]; p(col, [4, 6, 8, 7], [5, 5, 6, 9], [6, 3, 3, 2]); p('rgba(255,255,255,.4)', [6, 7, 2, 2]); }
       else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c' }[it.brush]; p(col, [5, 1, 6, 4]); }
       else p('#f0f', [4, 4, 8, 8]);
     });
   }
-  return iconCache[id] = c.toDataURL();
+  iconCvs[id] = c; return iconCache[id] = c.toDataURL();
 }
 for (const k of ['stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;

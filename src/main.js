@@ -6,7 +6,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -150,9 +150,9 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
-    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
-    edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
+  const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
+    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
@@ -165,11 +165,24 @@ function deleteWorld(id) { LS.del('umv_w_' + id); setIndex(worldIndex().filter(x
 
 // ---------- starting a world ----------
 function resetPlayer() {
-  P.inv = Array(36).fill(null); P.armor = null; P.sel = 0; P.cursor = null; P.known = new Set(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
-  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
+  P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; P.fx = {}; P.sel = 0; P.cursor = null; P.known = new Set(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
+  P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.water = 20; P.temp = 37; P.thirstT = P.tempT = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
+}
+function remapSave(save) {
+  let keys = save.ikeys;
+  if (!keys) { keys = ITEMS.map(i => i.key).filter(k => !NEW_KEYS.has(k)); if (!save.savedAt) keys = keys.filter(k => k !== 'seagrass' && k !== 'precision_chisel'); }
+  const map = keys.map(k => I[k]), id = n => map[n];
+  const slot = s => { if (!s || typeof s.id !== 'number') return null; const n = id(s.id); if (n === undefined) return null; s.id = n; return s; };
+  const p = save.player;
+  p.inv = (p.inv || []).map(slot); while (p.inv.length < 36) p.inv.push(null);
+  p.armor = Array.isArray(p.armor) ? p.armor.map(slot) : [null, slot(p.armor), null, null]; while (p.armor.length < 5) p.armor.push(null);
+  p.off = slot(p.off); p.known = (p.known || []).map(id).filter(n => n !== undefined); p.fx = p.fx || {};
+  for (const k in save.chests || {}) save.chests[k] = save.chests[k].map(slot);
+  save.drops = (save.drops || []).filter(d => id(d[0]) !== undefined).map(d => (d[0] = id(d[0]), d));
+  for (const [, m] of save.machines || []) m.s = m.s.map(slot);
 }
 function startWorld(cfg, save) {
-  clearMobs(); clearMeshes(); resetPlayer();
+  clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = cfg.R || settings.dist; buildRing(game.R);
   const w = game.w = new World(cfg.seed);
@@ -190,7 +203,8 @@ function startWorld(cfg, save) {
     for (const k in save.micro) w.micro.set(k, octDecode(unb64(save.micro[k])));
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
-    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
+    remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
+    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
     game.pendingDrops = save.drops;
@@ -229,7 +243,7 @@ function loadAround() {
 function applyDeadUI() { $('bars').classList.toggle('hide', P.spectator || game.mode === 'creative'); if (P.spectator) toast('Spectating. Your Hardcore run has ended'); }
 
 // ---------- death / end ----------
-const CAUSE = { fall: 'You fell too far.', starve: 'You starved.', mob: 'A creature got you.', blast: 'You were caught in a blast.', void: 'You fell out of the world.' };
+const CAUSE = { fall: 'You fell too far.', starve: 'You starved.', thirst: 'You died of thirst.', cold: 'You froze to death.', heat: 'You died of heatstroke.', mob: 'A creature got you.', blast: 'You were caught in a blast.', void: 'You fell out of the world.' };
 function onDeath(src) {
   P.dead = true; mouse.l = mouse.r = false; touch.mine = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -241,19 +255,19 @@ function onDeath(src) {
     return;
   }
   if (!cr.keepInventory) {
-    const items = [...P.inv, P.armor].filter(Boolean);
+    const items = [...P.inv, ...P.armor, P.off].filter(Boolean);
     if (items.length) {
       const w = game.w, x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = Math.max(1, Math.floor(P.pos.y));
       while (y < WH - 1 && isOpq(w.get(x, y, z))) y++;
-      if (canEdit(x, y, z, true) && w.set(x, y, z, B.chest)) { const k = pk(x, y, z), chest = Array(Math.max(18, items.length)).fill(null); items.forEach((s, i) => chest[i] = s); w.chests.set(k, chest); msg += ' Your things are in a chest where you fell (' + x + ', ' + y + ', ' + z + ').'; P.inv = Array(36).fill(null); P.armor = null; game.grave = [x, y, z]; }
+      if (canEdit(x, y, z, true) && w.set(x, y, z, B.chest)) { const k = pk(x, y, z), chest = Array(Math.max(18, items.length)).fill(null); items.forEach((s, i) => chest[i] = s); w.chests.set(k, chest); msg += ' Your things are in a chest where you fell (' + x + ', ' + y + ', ' + z + ').'; P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; game.grave = [x, y, z]; }
     }
   }
-  showEnd('You died', msg + (P.spawn ? ' You will wake at your campfire.' : ''), false, [['Respawn', respawn]]);
+  showEnd('You died', msg + (P.spawn ? ' You will wake at your bed or campfire.' : ''), false, [['Respawn', respawn]]);
 }
 function respawn() {
-  const w = game.w; let sp = P.spawn && w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2]) === B.campfire ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
+  const w = game.w; let sp = P.spawn && [B.campfire, B.bed].includes(w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2])) ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
   if (!sp) { P.spawn = null; sp = P.spawnPt; }
-  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0;
+  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0; P.water = Math.max(P.water, 14); P.temp = 37;
   for (const e of [...mobs]) if (!e.persist && Math.hypot(e.pos.x - sp[0], e.pos.z - sp[2]) < 14 && MOBDEF[e.type].kind !== 'passive') removeMob(e);
   hideEnd(); invDirty();
   if (game.grave) toast('Your chest is at ' + game.grave.join(', '));
@@ -294,6 +308,7 @@ function renderWorldList() {
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
+  clearFlames(); clearComics();
   game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; seasonsOff(); clearDrops(); game.rain = 0; game.titleT = 0;
   const [x, z] = findLand(game.w, 0, 0); game.titleC = [x, z]; P.pos.set(x, 40, z);
   showMenu('title'); renderWorldList();
@@ -354,15 +369,24 @@ function setupMenus() {
 
 // ---------- HUD ----------
 let hudT = 0, fpsN = 0, fpsT = 0, fps = 0;
+const fF = c => Math.round(c * 9 / 5 + 32);
+let bodyFx = '';
+function bodyHUD() {
+  const on = R().hunger && !P.spectator, tp = $('tp'); tp.classList.toggle('hide', !on); if (!on) return;
+  const t = P.temp, cls = t < 35 ? 'cold' : t < 36.3 ? 'cool' : t > 38.5 ? 'hot' : t > 37.6 ? 'warm' : '';
+  tp.className = 'tp ' + cls; tp.innerHTML = `<b>${(t * 9 / 5 + 32).toFixed(1)}°F</b> body · air ${fF(BODY.air)}°F${cls === 'cold' ? ' · Hypothermia' : cls === 'hot' ? ' · Heat exhaustion' : cls === 'cool' ? ' · Chilly' : cls === 'warm' ? ' · Overheating' : ''}`;
+  const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
+  if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
+}
 function updateHUD(dt) {
   if (_invDirty) { _invDirty = false; renderHotbar(); }
   hudT -= dt; if (hudT > 0) return; hudT = .12;
   const w = game.w;
-  $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%';
+  $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%'; $('wa').querySelector('i').style.width = P.water / 20 * 100 + '%'; $('wa').classList.toggle('low', P.water <= 4); bodyHUD();
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
   const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
-  if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
+  if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
   if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
@@ -424,7 +448,7 @@ function frame(now) {
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
-    updateMobs(dt); updateDrops(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
+    updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); if (w.get(x, y, z) === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
     saveT += dt; if (saveT > 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
@@ -445,12 +469,12 @@ function frame(now) {
   updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
-  const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
+  const it = heldItem(), lt = s => { const d = s && ITEMS[s.id]; return d && d.block !== undefined ? BLOCKS[d.block].light : 0; }, hl = Math.max(it && it.block !== undefined ? BLOCKS[it.block].light : 0, lt(P.off)); UNI.uMin.value = P.fx.night ? .45 : .03;
   UNI.uHeld.value = hl && !P.spectator ? hl / 15 : 0; UNI.uHeldPos.value.copy(camPos);
   $('water').classList.toggle('hide', !inWater);
   const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
-  updateParticles(dt);
+  updateParticles(dt); updateFlames(dt); updateComics(dt);
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day });
   if (st === 'play' || st === 'ui') updateHUD(dt);
   const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
@@ -463,6 +487,6 @@ function boot() {
   try { buildArt(); initRenderer(); initWeather(); genInit(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);
-  window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, craft, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };
+  window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };
 }
 boot();

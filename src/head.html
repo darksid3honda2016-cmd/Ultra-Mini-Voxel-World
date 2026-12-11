@@ -53,7 +53,12 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 #cross:before{left:10px;top:2px;width:2px;height:18px}#cross:after{top:10px;left:2px;height:2px;width:18px}
 #prog{position:absolute;left:50%;top:calc(50% + 18px);width:44px;height:4px;margin-left:-22px;background:rgba(0,0,0,.5);border-radius:2px;overflow:hidden}
 #prog i{display:block;height:100%;width:0;background:var(--ember2)}
-#bars{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(460px,92vw)}
+#bars{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(520px,94vw)}
+#tp{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;background:rgba(0,0,0,.45);text-shadow:0 1px 2px #000;white-space:nowrap}
+#tp.cool{color:#bfe3ff}#tp.cold{color:#7cc8ff;animation:shiv .25s infinite}#tp.warm{color:#ffd08a}#tp.hot{color:#ff8a4a}
+@keyframes shiv{50%{transform:translateX(calc(-50% + 1px))}}
+#wa i{background:linear-gradient(#7cc8ff,#2f7ad0)}
+#bodyfx{position:fixed;inset:0;pointer-events:none;z-index:4;transition:box-shadow .6s}
 .bar{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800;text-shadow:0 1px 2px #000}
 .bar svg{width:16px;height:16px;flex:none}
 .bar .t{flex:1;height:10px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
@@ -103,6 +108,57 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 .rec.no{opacity:.45;cursor:default}
 .rec.ok:hover{border-color:var(--ember2)}
 .rec.lock .nm{color:var(--bone2);font-style:italic}
+.invL{min-width:0}
+.note.small{font-size:12px}
+.pl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.armc{display:flex;flex-direction:column;gap:3px}
+.gtot{font-size:11.5px;margin-top:6px;line-height:1.5;color:#e8dcc4}.gtot b{color:#fff}
+.gs{display:flex;flex-direction:column;gap:1px;font-size:11.5px;font-weight:600;margin-top:3px;color:#d8ccb4}.gs b{color:#fff}.gs .c{color:#9fd4ff}.gs .h{color:#ffb070}
+.rb{display:inline-flex;gap:1px;vertical-align:middle;margin:0 3px}.rb b{width:6px;height:6px;border-radius:1px;background:rgba(255,255,255,.18)}.gs .c .rb b.on,.gtot .rb b.on{background:#7cc8ff}.gs .h .rb b.on{background:#ff9a4a}.rb b.neg{background:#e04a3a}
+#pview{width:64px;height:112px;image-rendering:pixelated;background:rgba(0,0,0,.35);border:2px solid #3b352c;border-radius:7px}
+.offc{align-self:flex-end}
+.cg{display:flex;align-items:center;gap:8px;margin-left:auto}
+.g2,.g3{display:grid;gap:3px}.g2{grid-template-columns:repeat(2,auto)}.g3{grid-template-columns:repeat(3,auto)}
+.arr{font-size:22px;color:var(--bone2)}
+.slot.big{width:56px;height:56px}.slot.big img{width:40px;height:40px}
+.slot.out.ready{border-color:var(--ember2);box-shadow:0 0 10px rgba(255,178,90,.35)}
+.slot.ghost::after{content:attr(data-ph);font-size:9px;font-weight:800;opacity:.4;text-align:center;line-height:1.1}
+.slot.dragon{border-color:#7ee05a}
+.slot.trash{background:rgba(160,40,30,.35);border-color:#7a3a30}.slot.trash::after{content:'Trash';font-size:10px;font-weight:800;opacity:.75}
+.ctabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.ctabs button{background:var(--slate2);border:2px solid var(--edge);border-radius:8px;padding:4px 8px;font-weight:800;font-size:12px;min-height:32px}
+.ctabs button.on{border-color:var(--ember);color:var(--ember2)}
+.forge{display:flex;align-items:center;gap:14px;margin:4px 0 6px}
+.fcol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.flame{width:14px;height:22px;background:rgba(0,0,0,.4);border-radius:4px;display:flex;align-items:flex-end;overflow:hidden}
+.flame i{display:block;width:100%;background:linear-gradient(#ffe07a,#ff5a1a)}
+.parr{width:60px;height:12px;background:rgba(0,0,0,.4);border-radius:6px;overflow:hidden}
+.parr i{display:block;height:100%;background:linear-gradient(90deg,#efe6d2,#ffb25a)}
+.mrow{display:flex;gap:10px;margin:4px 0 6px}
+.mcell{display:flex;flex-direction:column;gap:3px;align-items:center}
+.tbar{width:44px;height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.tbar i{display:block;height:100%;background:#ffb25a}
+.rec.info{cursor:default}.rec .arr2{color:var(--bone2)}
+#bookBox h4{margin:8px 0 4px}
+#hotbar .slot.offh{margin-left:10px;border-style:dashed}
+@media(max-width:560px){#pview{width:48px;height:84px}.slot.big{width:44px;height:44px}.slot.big img{width:30px;height:30px}}
+/* comic pop text and hit marker */
+#comics{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.comic{position:absolute;left:0;top:0;will-change:transform}
+.comic span{position:relative;isolation:isolate;display:block;transform:translate(-50%,-50%) rotate(var(--rot));font:900 26px 'Arial Black',Impact,'Segoe UI',sans-serif;letter-spacing:1px;color:#ffe14a;-webkit-text-stroke:2px #111;paint-order:stroke fill;text-shadow:3px 3px 0 #111;white-space:nowrap;animation:cpop .5s cubic-bezier(.2,1.6,.4,1) both}
+.comic.hit span::before,.comic.crit span::before,.comic.ko span::before{content:'';position:absolute;inset:-16px -20px;z-index:-1;background:#111;clip-path:polygon(50% 0,60% 27%,90% 10%,74% 41%,100% 54%,70% 63%,82% 96%,52% 76%,30% 100%,32% 70%,0 79%,22% 52%,2% 24%,34% 31%,38% 3%)}
+.comic.hit span::after,.comic.crit span::after,.comic.ko span::after{content:'';position:absolute;inset:-12px -16px;z-index:-1;background:#fff6d8;clip-path:polygon(50% 0,60% 27%,90% 10%,74% 41%,100% 54%,70% 63%,82% 96%,52% 76%,30% 100%,32% 70%,0 79%,22% 52%,2% 24%,34% 31%,38% 3%)}
+.comic.crit span{font-size:32px;color:#ff4a2a}.comic.ko span{font-size:36px;color:#ff3a3a}.comic.crit span::after,.comic.ko span::after{background:#ffe14a}
+.comic.dmg span{font-size:20px;color:#fff}.comic.pick span{font-size:16px;color:#8ef07a;-webkit-text-stroke:1.5px #111;text-shadow:2px 2px 0 #111}
+.comic.hurt span{font-size:30px;color:#ff5a4a}.comic.buff span{color:#8ad8ff}
+@keyframes cpop{0%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(.2)}55%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(1.25)}100%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(1)}}
+@media(max-width:560px){.comic span{font-size:21px}.comic.crit span{font-size:26px}.comic.ko span{font-size:28px}.comic.hurt span{font-size:24px}}
+#hitmark{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0}
+#hitmark i{position:absolute;left:-6px;top:-1.5px;width:12px;height:3px;background:#fff;box-shadow:0 0 0 1px #111;border-radius:1px}
+#hitmark i:nth-child(1){transform:rotate(45deg) translateX(-13px)}#hitmark i:nth-child(2){transform:rotate(135deg) translateX(-13px)}#hitmark i:nth-child(3){transform:rotate(225deg) translateX(-13px)}#hitmark i:nth-child(4){transform:rotate(315deg) translateX(-13px)}
+#hitmark.on{animation:hm .3s ease-out}#hitmark.kill i{background:#ff3a2a}
+@keyframes hm{0%{opacity:1;transform:scale(1.6)}100%{opacity:0;transform:scale(1)}}
+#sleepFade{position:fixed;inset:0;z-index:40;background:#05060a;opacity:0;transition:opacity .9s;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#sleepFade.on{opacity:1}#sleepFade b{font:900 34px 'Arial Black',Impact,sans-serif;color:#cfd8ff;opacity:.8}
 #cursor{position:fixed;z-index:60;pointer-events:none;width:40px;height:40px;margin:-20px 0 0 -20px}
 #cursor img{width:100%;height:100%;image-rendering:pixelated}
 #cursor .c{position:absolute;right:0;bottom:-2px;font-weight:800;text-shadow:0 1px 0 #000}
@@ -162,10 +218,11 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 <body>
 <canvas id="gl"></canvas>
 <div id="water" class="hide"></div>
-<div id="hurt"></div>
+<div id="bodyfx"></div><div id="hurt"></div>
+<div id="comics"></div><div id="sleepFade" class="hide"><b>Zzz</b></div>
 
 <div id="hud" class="hide">
-  <div id="cross"></div><div id="prog"><i></i></div><div id="hint"></div>
+  <div id="cross"></div><div id="hitmark"><i></i><i></i><i></i><i></i></div><div id="prog"><i></i></div><div id="hint"></div>
   <div id="info"></div>
   <div id="compass" class="hide"><i></i><span></span></div>
   <div id="obj" class="hide"></div>
@@ -173,8 +230,10 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
   <div id="bars">
     <div class="bar" id="hp"><svg viewBox="0 0 16 16"><path fill="#ff5a4c" d="M8 14 2 8a3.4 3.4 0 0 1 6-4 3.4 3.4 0 0 1 6 4z"/></svg><div class="t"><i></i></div></div>
     <div class="bar" id="hu"><svg viewBox="0 0 16 16"><path fill="#e8a056" d="M10 2c3 0 4 3 3 5l-5 5-2 2-2-2 2-2-1-1C3 6 6 2 10 2z"/><circle cx="4" cy="13" r="1.6" fill="#efe6d2"/></svg><div class="t"><i></i></div></div>
+    <div class="bar" id="wa"><svg viewBox="0 0 16 16"><path fill="#5ab4ff" d="M8 1C6 5 3 7.5 3 10.2a5 5 0 0 0 10 0C13 7.5 10 5 8 1z"/><path fill="#d8f0ff" d="M6 9.5a2 2 0 0 0 1.4 2.6" stroke="#d8f0ff" stroke-width="1" fill-opacity="0"/></svg><div class="t"><i></i></div></div>
     <div class="bar" id="st"><svg viewBox="0 0 16 16"><path fill="#f1d75e" d="M9 1 3 9h4l-1 6 6-8H8z"/></svg><div class="t"><i></i></div></div>
   </div>
+  <div id="tp" class="tp hide"></div>
   <div id="hotbar"></div>
   <div id="dbg" class="hide"></div>
 </div>
@@ -294,6 +353,9 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <kbd>Space</kbd><span>Jump or swim up. In Creative, double-tap or press F to fly.</span>
       <kbd>1 to 9, wheel</kbd><span>Pick a hotbar slot.</span>
       <kbd>E or Tab</kbd><span>Bag and crafting.</span>
+      <kbd>F</kbd><span>Swap the held item with your off hand (G in creative).</span>
+      <kbd>Use a bed</kbd><span>Sleep through the night. A bed also becomes your return point.</span>
+      <kbd>Use at water</kbd><span>Drink with an empty hand, or fill a glass vial to carry. Stay warm with fire, shelter and hide clothes; find shade and water in the heat.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -309,18 +371,16 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 <div id="inv" class="screen hide">
   <div class="tab">
     <div class="invwrap">
-      <div>
-        <div id="chestBox" class="hide"><h3 style="margin-top:0">Chest</h3><div class="sgrid" id="chestGrid"></div></div>
-        <div id="catBox" class="hide"><h3 style="margin-top:0">All items (Creative)</h3><input id="catQ" placeholder="Search" style="margin-bottom:6px"><div class="cat" id="catGrid"></div></div>
-        <h3 id="bagH" style="margin-top:0">Bag</h3>
-        <div class="eq"><div class="slot" id="armorSlot"></div><span id="armorTxt">Armor slot</span></div>
+      <div class="invL">
+        <div id="catBox" class="hide"><div class="ctabs" id="ctabs"></div><input id="catQ" class="hide" placeholder="Search all items" style="margin-bottom:6px"><div class="cat" id="catGrid"></div></div>
+        <div id="topBox"></div>
         <div class="sgrid" id="bagGrid"></div>
         <div class="sgrid" id="barGrid" style="margin-top:8px"></div>
-        <p class="note">Click to pick up and drop stacks. Right click splits a stack. Shift-click moves a stack across.</p>
+        <p class="note small">Click to pick up or place. Right click (long press on phones) splits a stack. Shift-click (double tap) moves it across. Drag with a stack to share it out. Number keys swap with the hotbar.</p>
       </div>
-      <div id="craftBox">
-        <h3 style="margin-top:0">Crafting</h3>
-        <div class="stabs" id="stabs"></div>
+      <div id="bookBox">
+        <h3 style="margin-top:0">Recipe book</h3>
+        <input id="bookQ" placeholder="Search recipes" style="margin-bottom:6px">
         <div id="recipes"></div>
       </div>
     </div>

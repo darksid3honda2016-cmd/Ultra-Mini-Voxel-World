@@ -207,7 +207,7 @@ function burst(x, y, z, rgb, n = 12, speed = 3, size = .12, life = 1.1) {
 }
 // a broken block falls apart into a grid of mini voxels in its own texture colours, which tumble and shrink away
 function dissolve(x, y, z, b, power = 1) {
-  const n = MOBILE ? 3 : 4, cross = b.shape === 'cross', sz = 1 / n, c = new THREE.Color();
+  const n = MOBILE ? 3 : 4, cross = b.shape === 'cross' || b.shape === 'torch', sz = 1 / n, c = new THREE.Color();
   const side = tileGrid[b.faces[0]], top = tileGrid[b.faces[2]] || side, avg = tileAvg[b.faces[2]] || [120, 120, 120];
   const pick = (g, u, v) => { if (!g) return [avg[0], avg[1], avg[2], 1]; return g[Math.min(3, (v * 4) | 0) * 4 + Math.min(3, (u * 4) | 0)]; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let k = 0; k < (cross ? 1 : n); k++) {
@@ -244,14 +244,19 @@ function updateParticles(dt) {
 // ----- first-person held item -----
 function initViewModel() { vm = new THREE.Group(); vm.position.set(.42, -.42, -.62); camera.add(vm); vm.userData = { id: -1, swing: 0, bob: 0 }; }
 function vmMat(col) { return new THREE.MeshBasicMaterial({ color: col, depthTest: false, depthWrite: false, transparent: true }); }
+let vmTorchTop = null;
 function setViewModel(id) {
   if (vm.userData.id === id) return; vm.userData.id = id;
   while (vm.children.length) { const c = vm.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  const g = new THREE.Group(); vm.add(g);
+  const g = new THREE.Group(); vm.add(g); vmTorchTop = null;
   const add = (w, h, d, x, y, z, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), vmMat(col)); m.position.set(x, y, z); m.renderOrder = 999; g.add(m); return m; };
   if (id < 0 || id === undefined) { add(.13, .13, .42, .02, -.05, .05, 0xc48a62); g.rotation.set(-.2, -.3, 0); return; }
   const it = ITEMS[id];
-  if (it.block !== undefined && it.key !== 'blast_charge' && BLOCKS[it.block].shape !== 'cross') {
+  if (it.key === 'torch') { // iron-caged torch with a wrapped handle; its flame comes from the voxel flame system
+    const IR = 0x4a4d52, WD = 0x7a5232, WR = 0xc9a66b; add(.06, .36, .06, 0, -.04, 0, WD); add(.068, .04, .068, 0, .05, 0, WR); add(.068, .04, .068, 0, -.1, 0, WR); add(.07, .03, .07, 0, -.17, 0, IR); add(.05, .04, .05, 0, -.235, 0, IR);
+    add(.11, .03, .11, 0, .15, 0, IR); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(.022, .1, .022, sx * .05, .21, sz * .05, IR); add(.13, .02, .022, 0, .265, .055, IR); add(.13, .02, .022, 0, .265, -.055, IR); add(.022, .02, .13, .055, .265, 0, IR); add(.022, .02, .13, -.055, .265, 0, IR);
+    add(.075, .05, .075, 0, .19, 0, 0xffb040); const top = new THREE.Object3D(); top.position.set(0, .2, 0); g.add(top); vmTorchTop = top; g.rotation.set(-.15, -.3, .12); return; }
+  if (it.block !== undefined && it.key !== 'blast_charge' && BLOCKS[it.block].shape !== 'cross' && BLOCKS[it.block].shape !== 'torch') {
     const b = BLOCKS[it.block], geo = new THREE.BoxGeometry(.26, .26, .26), uv = geo.attributes.uv, order = [0, 1, 2, 3, 4, 5];
     for (let f = 0; f < 6; f++) { const t = b.faces[order[f]]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     const mat = new THREE.MeshBasicMaterial({ map: atlasTex, depthTest: false, depthWrite: false, transparent: true, alphaTest: .5 });

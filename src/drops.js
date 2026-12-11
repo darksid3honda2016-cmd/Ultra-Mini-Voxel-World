@@ -1,6 +1,6 @@
 // ===== Floating item drops: what you break or harvest pops out as a small 3D item that hovers, spins and sparkles until you pick it up =====
 const DROPS = { list: [], geo: new Map(), mats: null, max: MOBILE ? 60 : 160, sp: null };
-const dropSolid = id => { const b = BLOCKS[id]; return id !== B.air && !b.liquid && b.shape !== 'cross' && b.shape !== 'none'; };
+const dropSolid = id => { const b = BLOCKS[id]; return id !== B.air && !b.liquid && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'mat' && b.shape !== 'none'; };
 function dropInit() {
   if (DROPS.mats) return;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -36,11 +36,11 @@ function voxelIcon(cv) {
 function dropGeo(id) {
   let r = DROPS.geo.get(id); if (r) return r;
   const it = ITEMS[id], b = it.block !== undefined && it.key !== 'blast_charge' ? BLOCKS[it.block] : null;
-  if (b && b.shape !== 'cross' && b.shape !== 'none') {
+  if (b && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'none') {
     const sy = b.shape === 'slab' ? .5 : 1, g = new THREE.BoxGeometry(.3, .3 * sy, .3), uv = g.attributes.uv;
     for (let f = 0; f < 6; f++) { const t = b.faces[f]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     r = { g, m: 'cube', h: .15 * sy };
-  } else r = { g: voxelIcon(itemIcon(id)), m: 'vox', h: .2 };
+  } else r = { g: voxelIcon((itemIcon(id), iconCvs[id])), m: 'vox', h: .2 };
   DROPS.geo.set(id, r); return r;
 }
 function dropCopies(d) {
@@ -68,7 +68,7 @@ function updateDrops(dt) {
     const dx = px - d.x, dy = py - d.y, dz = pz - d.z, dist = Math.hypot(dx, dy, dz) || 1;
     if (alive && !d.full && d.age > (d.mine ? .45 : .8) && (dist < 2.4 || (d.mine && dist < 6.5))) {
       const sp = Math.min(16, 4 + (d.age - .45) * 18) * dt; d.x += dx / dist * Math.min(sp, dist); d.y += dy / dist * Math.min(sp, dist); d.z += dz / dist * Math.min(sp, dist); d.land = false; d.vy = 0;
-      if (dist < .7) { const left = addItem(d.id, d.n, d.dur || undefined), got = d.n - left; if (got) { toast('+' + got + ' ' + ITEMS[d.id].name); sfx('pick'); }
+      if (dist < .7) { const left = addItem(d.id, d.n, d.dur || undefined), got = d.n - left; if (got) { comicPop(d.x, d.y + .5, d.z, '+' + got + ' ' + ITEMS[d.id].name, 'pick'); sfx('pick'); }
         if (left) { d.n = left; d.full = 3; d.mine = false; dropCopies(d); if (!got) toast('Your bag is full'); } else { dropRemove(d); continue; } }
     } else if (!d.land) {
       d.vy -= 16 * dt; const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt, nz = d.z + d.vz * dt;
@@ -93,3 +93,76 @@ function updateDrops(dt) {
 }
 const dropSave = () => DROPS.list.map(d => [d.id, d.n, d.dur, +d.x.toFixed(2), +d.y.toFixed(2), +d.z.toFixed(2)]);
 function dropLoad(a) { clearDrops(); for (const [id, n, dur, x, y, z] of a || []) { spawnDrop(x, y, z, id, n, dur, false); const d = DROPS.list[DROPS.list.length - 1]; if (d && d.id === id) { d.vx = d.vz = d.vy = 0; d.age = 1; } } }
+
+// ---------- voxel flames: torches, campfires and braziers burn with tiny shaded cubes, animated on the GPU ----------
+const FLAMES = { mesh: null, max: MOBILE ? 760 : 2000, t: 0, scanT: 9, kT: MOBILE ? 20 : 32, kF: MOBILE ? 48 : 90, held: 0 };
+const FLAME_VS = `attribute vec3 iPos;attribute vec2 iSeed;uniform float uT;varying vec3 vC;varying float vA;
+float hh(float n){return fract(sin(n)*43758.5453);}
+void main(){float s=iSeed.x,big=iSeed.y,r1=hh(s*91.7),r2=hh(s*17.3+1.),r3=hh(s*53.1+2.);
+float age=fract(uT*mix(1.5,1.05,big)*(.8+.4*r3)+s);
+float rad=mix(.075,.23,big)*(1.-age*.75)*sqrt(r2),ang=r1*6.2832+age*(r3-.5)*3.;
+float sway=sin(uT*2.3+s*9.)*.025*age+sin(uT*5.7+r1*20.)*.012;
+vec3 off=vec3(cos(ang)*rad+sway,age*mix(.36,.7,big)*(.75+.5*r3),sin(ang)*rad+sway*.6);
+float sz=mix(.05,.085,big)*(1.-age*.85)*(.55+.7*r3)*(1.-r2*.35)+.008;
+vec3 p=iPos+off+position*sz;
+vec3 c0=vec3(1.,.96,.72),c1=vec3(1.,.74,.2),c2=vec3(.98,.33,.06),c3=vec3(.35,.07,.03);float a2=age+r2*.25;
+vec3 c=a2<.3?mix(c0,c1,a2/.3):a2<.65?mix(c1,c2,(a2-.3)/.35):mix(c2,c3,clamp((a2-.65)/.4,0.,1.));
+float sh=normal.y>.5?1.18:normal.y<-.5?.62:abs(normal.x)>.5?.92:.8;
+vC=c*sh;vA=(1.-smoothstep(.7,1.,age))*.95;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+function flameInit() {
+  if (FLAMES.mesh) return;
+  const box = new THREE.BoxGeometry(1, 1, 1), g = new THREE.InstancedBufferGeometry(), n = FLAMES.max;
+  g.setIndex(box.index); g.setAttribute('position', box.attributes.position); g.setAttribute('normal', box.attributes.normal);
+  FLAMES.pos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  FLAMES.seed = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iPos', FLAMES.pos); g.setAttribute('iSeed', FLAMES.seed); g.instanceCount = 0;
+  const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, vertexShader: FLAME_VS, fragmentShader: 'varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}' });
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; scene.add(m); FLAMES.mesh = m; FLAMES.geo = g;
+}
+const _ft = new THREE.Vector3();
+function flameScan() {
+  const w = game.w, F = FLAMES, P3 = F.pos.array, S = F.seed.array; let k = 0;
+  const put = (x, y, z, big, K) => { for (let j = 0; j < K && k < F.max; j++, k++) { P3[k * 3] = x; P3[k * 3 + 1] = y; P3[k * 3 + 2] = z; S[k * 2] = (j + Math.random() * .8) / K; S[k * 2 + 1] = big; } };
+  F.held = vmTorchTop && vm.visible ? F.kT : 0; if (F.held) { vmTorchTop.getWorldPosition(_ft); put(_ft.x, _ft.y, _ft.z, 0, F.kT); }
+  if (w && game.state !== 'title') {
+    const R = MOBILE ? 22 : 34, list = [];
+    for (const e of w.lights.values()) {
+      const dx = e.x - P.pos.x, dy = e.y - P.pos.y, dz = e.z - P.pos.z, d = dx * dx + dy * dy + dz * dz; if (d > R * R) continue;
+      const fy = Math.floor(e.y), id = w.get(Math.floor(e.x), fy, Math.floor(e.z));
+      if (id === B.torch) list.push([d, e.x, fy + .64, e.z, 0]); else if (id === B.campfire) list.push([d, e.x, fy + .16, e.z, 1]); else if (id === B.brazier_lit) list.push([d, e.x, fy + 1.02, e.z, 1]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    for (const s of list) { const K = s[4] ? F.kF : F.kT; if (k + K > F.max) break; put(s[1], s[2], s[3], s[4], K); }
+  }
+  F.geo.instanceCount = k; F.pos.updateRange.offset = 0; F.pos.updateRange.count = -1; F.pos.needsUpdate = F.seed.needsUpdate = true;
+}
+function updateFlames(dt) {
+  if (!FLAMES.mesh) flameInit(); const F = FLAMES;
+  F.t += dt; F.mesh.material.uniforms.uT.value = F.t % 1000;
+  F.scanT += dt; const wantHeld = !!(vmTorchTop && vm.visible);
+  if (F.scanT > .35 || wantHeld !== !!F.held) { F.scanT = 0; flameScan(); return; }
+  if (F.held) { vmTorchTop.getWorldPosition(_ft); const a = F.pos.array; for (let j = 0; j < F.held; j++) { a[j * 3] = _ft.x; a[j * 3 + 1] = _ft.y; a[j * 3 + 2] = _ft.z; } F.pos.updateRange.offset = 0; F.pos.updateRange.count = F.held * 3; F.pos.needsUpdate = true; }
+}
+function clearFlames() { if (FLAMES.geo) FLAMES.geo.instanceCount = 0; FLAMES.scanT = 9; }
+
+// ---------- comic-book pop text and hit markers ----------
+const COMIC = { list: [] }, _cv = new THREE.Vector3();
+const HIT_WORDS = ['POW!', 'BAM!', 'WHAM!', 'THWACK!', 'SMACK!', 'BONK!', 'KAPOW!', 'CRUNCH!'], SLASH_WORDS = ['SLASH!', 'SHINK!', 'SWISH!', 'STAB!'];
+function comicAdd(p, sx, sy, text, kind) {
+  const box = $('comics'); if (!box || !settings.comics) return;
+  if (COMIC.list.length >= (MOBILE ? 7 : 12)) { const o = COMIC.list.shift(); o.el.remove(); }
+  const d = document.createElement('div'); d.className = 'comic ' + (kind || 'hit'); const s = document.createElement('span'); s.textContent = text; d.appendChild(s);
+  d.style.setProperty('--rot', ((Math.random() - .5) * 20).toFixed(1) + 'deg'); box.appendChild(d);
+  COMIC.list.push({ el: d, p, sx, sy, t: 0, life: kind === 'pick' ? 1.2 : 1, dx: (Math.random() - .5) * 40 });
+}
+function comicPop(x, y, z, text, kind) { comicAdd(new THREE.Vector3(x, y, z), 0, 0, text, kind); }
+function comicScreen(text, kind) { comicAdd(null, (Math.random() - .5) * 60, .38 + Math.random() * .06, text, kind); }
+function updateComics(dt) {
+  for (let i = COMIC.list.length - 1; i >= 0; i--) {
+    const c = COMIC.list[i]; c.t += dt; if (c.t > c.life) { c.el.remove(); COMIC.list.splice(i, 1); continue; }
+    let sx, sy; if (c.p) { _cv.copy(c.p).project(camera); if (_cv.z > 1) { c.el.style.display = 'none'; continue; } sx = (_cv.x + 1) / 2 * innerWidth; sy = (1 - _cv.y) / 2 * innerHeight; } else { sx = innerWidth / 2 + c.sx; sy = innerHeight * c.sy; }
+    c.el.style.display = ''; c.el.style.transform = `translate(${(sx + c.dx * c.t).toFixed(1)}px,${(sy - c.t * 46).toFixed(1)}px)`; c.el.style.opacity = c.t > c.life - .25 ? ((c.life - c.t) / .25).toFixed(2) : 1;
+  }
+}
+function clearComics() { for (const c of COMIC.list) c.el.remove(); COMIC.list.length = 0; }
+function hitMarker(kill) { const h = $('hitmark'); if (!h || !settings.comics) return; h.classList.remove('on', 'kill'); void h.offsetWidth; h.classList.add('on'); if (kill) h.classList.add('kill'); }
