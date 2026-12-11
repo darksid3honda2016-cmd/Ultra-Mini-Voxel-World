@@ -4,8 +4,8 @@
 // albedo, normal, roughness, metallic, ao, height and emissive. A missing map falls back to a default, a missing material falls back to the
 // pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
-const TP = { on: true, phone: !PCQ, base: PCQ ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, busy: false, msg: '', cur: null, glow0: null, avg0: null };
-const TP_RES = PCQ ? [16, 32, 64, 128, 256] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
+const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, busy: false, msg: '', cur: null, glow0: null, avg0: null };
+const TP_RES = TPPC ? [16, 32, 64, 128, 256] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
 const TP_DEFMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-default', name: 'Ultra Mini Default', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 32, description: 'The game\'s own drawn pixel art.' };
@@ -253,22 +253,26 @@ async function tpPreview(key) {
   for (const id of ids) { const f = document.createElement('figure'); grid.appendChild(f); try { tpImgEl(await pk.read(pk.mats[id].albedo), f, 'tlP'); } catch (e) { } f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(id) + '</figcaption>'); }
 }
 // ---- phones: a frames-per-second meter and a 32/64 px switch (64 uses the HD pack's colour maps only) ----
-function tpPhone() {
-  const fpsOn = () => settings.fps !== false;
+const fpsOn = () => settings.fps !== false;
+function tpMeter() {
   document.body.insertAdjacentHTML('beforeend', '<div id="fpsM" style="position:fixed;left:calc(env(safe-area-inset-left) + 8px);top:calc(env(safe-area-inset-top) + 40px);z-index:60;pointer-events:none;font:600 13px system-ui;color:#fff;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:6px"></div>');
   let n = 0, t0 = performance.now(), lo = 999; const m = $('fpsM');
   const tick = now => { n++; if (now - t0 >= 500) { const f = n * 1000 / (now - t0); lo = Math.min(lo, f); m.textContent = Math.round(f) + ' fps · ' + TP.res + ' px'; m.style.color = f >= 50 ? '#9f9' : f >= 30 ? '#ffd27a' : '#ff8a7a'; n = 0; t0 = now; }
     m.style.display = fpsOn() ? '' : 'none'; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
+}
+function tpPhone() {
+  tpMeter();
   for (const [after, id] of [['tGrass', 'tTex'], ['sGrass', 'sTex']]) if ($(after)) {
     $(after).insertAdjacentHTML('afterend', `<label class="f" for="${id}">Block textures</label><select id="${id}"><option value="32">32 px (standard)</option><option value="64">64 px (HD test)</option></select>
-      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}F"> Show the speed meter</label>`);
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}F" style="width:auto;flex:none;margin:0"> Show the speed meter</label>`);
     $(id).value = TP.res; $(id + 'F').checked = fpsOn();
     $(id).onchange = async () => { TP.res = +$(id).value; for (const x of ['tTex', 'sTex']) if ($(x)) $(x).value = TP.res; if (!TP.packs.length) await tpDiscover();
       await tpApply(TP.res === 64 && TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default'); if (TP.msg && /wasn't/.test(TP.msg)) toastMsg(TP.msg); };
     $(id + 'F').onchange = () => { settings.fps = $(id + 'F').checked; saveSettings(); for (const x of ['tTexF', 'sTexF']) if ($(x)) $(x).checked = settings.fps; }; }
 }
 const toastMsg = s => { try { if (typeof toast === 'function') toast(s); else console.warn(s); } catch (e) { } };
+function tpSync() { for (const p of ['t', 's']) { if ($(p + 'TexRes')) $(p + 'TexRes').value = TP.res; if ($(p + 'Cap')) $(p + 'Cap').value = settings.fpsCap || 0; if ($(p + 'FpsM')) $(p + 'FpsM').checked = fpsOn(); } if ($('tlRes')) $('tlRes').value = TP.res; }
 function tpBoot() {
   if (!document.head || !document.body || !document.body.insertAdjacentHTML) return;
   try { const s = JSON.parse(LS.get('umv_texpack') || '{}'); if (TP_RES.includes(s.res)) TP.res = s.res; if (typeof s.pbr === 'boolean') TP.pbr = s.pbr; if (typeof s.key === 'string') TP.want = s.key; } catch (e) { }
@@ -288,14 +292,25 @@ function tpBoot() {
   <p class="note">Packs only change how blocks look. Your worlds and saves stay as they are. ${window.umvPacks ? 'Drop pack folders into the texturepacks folder next to the game, then reopen this menu.' : ''}</p><p class="note" id="tlStore"></p>
   <input type="file" id="tlFile" webkitdirectory multiple style="display:none"></div></div>`);
   $('tlBack').onclick = () => { $('texLib').classList.add('hide'); if (tpFrom) $(tpFrom).classList.remove('hide'); };
-  $('tlRes').onchange = () => { TP.res = +$('tlRes').value; tpApply(TP.active); };
+  $('tlRes').onchange = () => { TP.res = +$('tlRes').value; tpApply(TP.active); tpSync(); };
   $('tlPbr').onchange = () => { TP.pbr = $('tlPbr').checked; tpApply(TP.active); };
-  $('tlDefault').onclick = () => { TP.res = 32; tpApply('builtin:ultra-mini-default'); };
+  $('tlDefault').onclick = () => { TP.res = 32; tpApply('builtin:ultra-mini-default'); tpSync(); };
   $('tlImport').onclick = () => $('tlFile').click();
   $('tlFile').onchange = async () => { TP.busy = true; TP.msg = 'Checking the pack…'; tpUI(); try { await tpImport($('tlFile').files); } catch (e) { TP.msg = 'The pack could not be imported: ' + String(e && e.message || e).slice(0, 200); } TP.busy = false; tpUI(); $('tlFile').value = ''; };
   if ($('tlFolder')) $('tlFolder').onclick = () => window.umvPacks.openFolder();
-  for (const [after, id, from] of [['tGrass', 'bTexLib', 'settings'], ['sGrass', 'bTexLib2', 'pause']]) if ($(after)) {
-    $(after).insertAdjacentHTML('afterend', `<button class="btn" id="${id}" style="margin-top:8px">Texture Library</button>`);
-    $(id).onclick = async () => { tpOpen(from); await tpDiscover(); tpUI(); }; }
+  // PC graphics block at the top of Settings and in the pause menu: texture resolution, frame rate limit, speed meter, Texture Library
+  tpMeter(); const resOpts = TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : ''}</option>`).join('');
+  for (const [anchor, where, p, from] of [['tVol', 'beforebegin', 't', 'settings'], ['bPHelp', 'afterend', 's', 'pause']]) if ($(anchor)) {
+    const lb = $(anchor).previousElementSibling, at = where === 'beforebegin' && lb && lb.tagName === 'LABEL' ? lb : $(anchor);
+    at.insertAdjacentHTML(where, `<div class="f" style="font-weight:700;margin-top:6px">PC graphics</div>
+      <label class="f" for="${p}TexRes">Texture resolution</label><select id="${p}TexRes">${resOpts}</select>
+      <label class="f" for="${p}Cap">Frame rate limit</label><select id="${p}Cap"><option value="30">30 fps</option><option value="60">60 fps</option><option value="120">120 fps</option><option value="0">No limit</option></select>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${p}FpsM" style="width:auto;flex:none;margin:0"> Show the speed meter</label>
+      <button class="btn" id="${p}TexLib">Texture Library (packs and HD)</button>`);
+    $(p + 'TexRes').onchange = () => { TP.res = +$(p + 'TexRes').value; tpApply(TP.active); tpSync(); };
+    $(p + 'Cap').onchange = () => { settings.fpsCap = +$(p + 'Cap').value; saveSettings(); tpSync(); };
+    $(p + 'FpsM').onchange = () => { settings.fps = $(p + 'FpsM').checked; saveSettings(); tpSync(); };
+    $(p + 'TexLib').onclick = async () => { tpOpen(from); await tpDiscover(); tpUI(); }; }
+  tpSync(); for (const id of ['bSet', 'bPause']) if ($(id)) $(id).addEventListener('click', tpSync);
   tpDiscover().then(() => { if (TP.want && TP.packs.some(p => p.key === TP.want) && (TP.want !== TP.active || TP.res !== 32)) tpApply(TP.want); else if (TP.res !== 32) tpApply(TP.active); });
 }

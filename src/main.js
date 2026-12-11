@@ -435,7 +435,7 @@ function setupMenus() {
 }
 
 // ---------- HUD ----------
-let hudT = 0, fpsN = 0, fpsT = 0, fps = 0;
+let capT = 0, hudT = 0, fpsN = 0, fpsT = 0, fps = 0;
 const fF = c => Math.round(c * 9 / 5 + 32);
 let bodyFx = '';
 function bodyHUD() {
@@ -491,6 +491,7 @@ function autoRes(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (EDITION === 'pc' && settings.fpsCap > 0) { const iv = 1000 / settings.fpsCap; if (now - capT < iv - 1.5) return; capT = now - capT > 2 * iv ? now : capT + iv; }
   const dt = Math.min(.05, (now - last) / 1000); last = now; UNI.uTime.value = now / 1000;
   FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
