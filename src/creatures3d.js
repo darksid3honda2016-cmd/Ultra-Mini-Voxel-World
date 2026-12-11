@@ -33,7 +33,12 @@ function c3dInit() {
     for (const type in C3D.defs) {
       // a page may carry the models itself as base64 (window.C3D_DATA); otherwise they are fetched from models/
       const b64 = window.C3D_DATA && window.C3D_DATA[type];
-      if (b64) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); loader.parse(u8.buffer, '', gl => c3dPrepare(type, gl), () => {}); }
+      if (b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        // the game file carries them gzipped (window.C3D_GZ) to stay small; the browser unpacks them
+        const got = window.C3D_GZ ? (typeof DecompressionStream === 'function' ? new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : Promise.reject()) : Promise.resolve(u8.buffer);
+        got.then(buf => loader.parse(buf, '', gl => c3dPrepare(type, gl), () => {}), () => { /* too old to unpack: keep block model */ });
+      }
       else loader.load(C3D.base + type + '.glb', gl => c3dPrepare(type, gl), undefined, () => { /* keep block model */ });
     }
   }).catch(() => { /* offline: keep block models */ });

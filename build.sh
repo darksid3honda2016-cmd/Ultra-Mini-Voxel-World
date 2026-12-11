@@ -9,8 +9,8 @@ build() {
   echo "<script>var UMV_EDITION = '$1';</script>"
   # the 3D loader (three.js r128 examples, MIT) and every creature model ride inside the page, so it works however it is opened
   echo '<script>'; cat vendor/GLTFLoader.js vendor/SkeletonUtils.js; echo '</script>'
-  echo '<script>window.C3D_DATA={'
-  for f in "$2"/*.glb; do printf '"%s":"' "$(basename "$f" .glb)"; base64 -w0 "$f"; printf '",\n'; done
+  echo '<script>window.C3D_GZ=1;window.C3D_DATA={'
+  for f in "$2"/*.glb; do printf '"%s":"' "$(basename "$f" .glb)"; gzip -9nc "$f" | base64 -w0; printf '",\n'; done
   echo '};</script>'
   echo '<script>'
   echo '"use strict";'
