@@ -347,7 +347,7 @@ function useAction() {
   if (P.spectator) return;
   if (h) {
     const id = h.id;
-    if (id === B.chest) return openInv({ chest: pk(h.x, h.y, h.z) });
+    if (id === B.chest || id === B.barrel || id === B.crate) return openInv({ chest: pk(h.x, h.y, h.z), store: id });
     if (isDoor(id)) { const tog = { [B.door_cx]: B.door_ox, [B.door_cz]: B.door_oz, [B.door_ox]: B.door_cx, [B.door_oz]: B.door_cz }[id]; w.set(h.x, h.y, h.z, tog); for (const dy of [-1, 1]) if (isDoor(w.get(h.x, h.y + dy, h.z))) w.set(h.x, h.y + dy, h.z, tog); sfx('place'); return; }
     if (id === B.workbench) return openInv({ station: 'bench' });
     if (id === B.chemist_bench) return openInv({ station: 'chem' });
@@ -415,7 +415,7 @@ function interact(dt) {
   mouse.lPress = false;
   // hint
   let hint = '';
-  if (h && !ix.ent) { const id = h.id; if (id === B.chest) hint = 'Use: open chest'; else if (id === B.workbench) hint = 'Use: workbench'; else if (id === B.kiln) hint = 'Use: kiln'; else if (id === B.campfire) hint = 'Use: cook at campfire'; else if (isDoor(id)) hint = 'Use: door'; else if (id === B.berry_bush) hint = 'Use: pick berries'; else if (id === B.brazier) hint = 'Use with a torch: light brazier'; }
+  if (h && !ix.ent) { const id = h.id; if (id === B.chest || id === B.barrel || id === B.crate) hint = 'Use: open ' + BLOCKS[id].name.toLowerCase(); else if (id === B.workbench) hint = 'Use: workbench'; else if (id === B.kiln) hint = 'Use: kiln'; else if (id === B.campfire) hint = 'Use: cook at campfire'; else if (isDoor(id)) hint = 'Use: door'; else if (id === B.berry_bush) hint = 'Use: pick berries'; else if (id === B.brazier) hint = 'Use with a torch: light brazier'; }
   if (ix.ent) hint = MOBDEF[ix.ent.type].name;
   $('hint').textContent = hint;
 }

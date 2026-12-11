@@ -150,7 +150,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 2, gv: w.gv, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 2, gv: w.gv, wp: game.wp || [], ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
     pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
@@ -158,7 +158,7 @@ function saveGame(quiet) {
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
   const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
-  const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '' }); setIndex(idx);
+  const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '', seed: game.map ? '' : m.seedText }); setIndex(idx);
   if (!quiet) toast(ok ? 'World saved' : 'Could not save: this browser blocked storage or is full');
   return ok;
 }
@@ -309,7 +309,7 @@ async function loadWorld(id) {
 function renderWorldList() {
   const l = worldIndex(); $('wlNone').classList.toggle('hide', !!l.length);
   const lw = latestWorld(), c = $('bCont'); c.disabled = !lw; c.querySelector('.ml').innerHTML = 'Continue World' + (lw ? `<small>${esc(lw.name)} · ${MODES[lw.mode] ? MODES[lw.mode].name : ''} · Day ${lw.day || 1}</small>` : '<small>No saved world yet</small>');
-  $('wlist').innerHTML = l.map(x => `<div class="world"><div class="n"><b>${esc(x.name)}</b><small>${MODES[x.mode] ? MODES[x.mode].name : x.mode}${x.map ? ' · ' + esc(x.map) : ''} · Day ${x.day || 1}${x.dead ? ' · run ended' : ''} · ${new Date(x.played).toLocaleDateString()}</small></div><button class="btn sm pri" data-play="${x.id}">${x.dead ? 'Spectate' : 'Play'}</button><button class="btn sm" data-del="${x.id}">Delete</button></div>`).join('');
+  $('wlist').innerHTML = l.map(x => `<div class="world"><div class="n"><b>${esc(x.name)}</b><small>${MODES[x.mode] ? MODES[x.mode].name : x.mode}${x.map ? ' · ' + esc(x.map) : ''} · Day ${x.day || 1}${x.seed ? ' · Seed ' + esc(x.seed) : ''}${x.dead ? ' · run ended' : ''} · ${new Date(x.played).toLocaleDateString()}</small></div><button class="btn sm pri" data-play="${x.id}">${x.dead ? 'Spectate' : 'Play'}</button><button class="btn sm" data-del="${x.id}">Delete</button></div>`).join('');
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;

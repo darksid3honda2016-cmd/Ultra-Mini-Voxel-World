@@ -66,7 +66,7 @@ class World {
     if (old === B.micro && !opt.keepMicro) this.micro.delete(k);
     if (BLOCKS[old].light) this.lights.delete(k);
     if (BLOCKS[id].light) this.lights.set(k, { x: x + .5, y: y + .5, z: z + .5, s: BLOCKS[id].light });
-    if (old === B.chest && id !== B.chest) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
+    if ((old === B.chest || old === B.barrel || old === B.crate) && id !== old) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
     // heightmap
     const hi = lx + lz * CS; const blocks = id2 => isOpq(id2) || id2 === B.micro;
     if (blocks(id) && y > c.hm[hi]) c.hm[hi] = y;
@@ -244,6 +244,7 @@ class World {
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
       case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
+      case 'boxes': return b.boxes;
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
         if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
@@ -392,6 +393,7 @@ function meshChunk(w, c, lod = 0) {
       else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
+      else if (b.shape === 'boxes') { for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
       else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }
     }
   }

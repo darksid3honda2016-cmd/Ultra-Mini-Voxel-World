@@ -216,6 +216,8 @@ body.pad #touch{display:none}
   .mbtn{height:40px;--cut:12px}.mbtn .ml{font-size:19px}.mbtn .mi{width:28px;height:28px}
   .mver{display:none}
 }
+#wpHud{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;font-size:13px;padding:4px 10px;border-radius:12px;z-index:6;cursor:pointer;white-space:nowrap}.mapv{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.mapv h3{width:100%;margin:0}#wpMap{width:min(80vw,320px);height:min(80vw,320px);image-rendering:pixelated;border-radius:8px;border:2px solid rgba(255,255,255,.25)}.mapside{flex:1;min-width:180px;font-size:12px;color:#e8dcc4}.mapside button,.mapbtn{margin:6px 4px 0 0;padding:5px 9px;border-radius:7px;border:0;background:#3c5a78;color:#fff;font-size:12px}.wpl{list-style:none;padding:0;margin:8px 0}.wpl li{margin:4px 0}.wpl li.cur b{color:#ffd66b}.wpl i{color:#aaa}
+.seedrow{display:flex;gap:6px;align-items:center}.seedrow input{flex:1;min-width:0}#pauseSeed button{margin-left:8px}
 </style>
 </head>
 <body>
@@ -333,7 +335,7 @@ body.pad #touch{display:none}
     <div class="modes" id="modes"></div>
     <div class="grid2">
       <div><label class="f" for="wName">World name</label><input id="wName" maxlength="28"></div>
-      <div><label class="f" for="wSeed">Seed (blank for random)</label><input id="wSeed" maxlength="20"></div>
+      <div><label class="f" for="wSeed">World seed (a number or any words)</label><div class="seedrow"><input id="wSeed" maxlength="24"><button type="button" class="btn sm" id="wSeedNew">New</button><button type="button" class="btn sm" id="wSeedCopy">Copy</button></div><small class="note">Same seed, same world: land, biomes, ores, ruins and dungeons.</small></div>
       <div><label class="f" for="wDist">View distance</label><select id="wDist"><option value="2">Short</option><option value="3">Medium (phones)</option><option value="4">Far</option><option value="6">Very far (strong PC)</option></select></div>
       <div id="hcOpt"><label class="f" for="wHc">When a Hardcore character dies</label><select id="wHc"><option value="spectate">Keep the world to spectate</option><option value="delete">Delete the world</option></select></div>
     </div>
@@ -374,6 +376,8 @@ body.pad #touch{display:none}
       <kbd>Depth</kbd><span>The deeper you dig, the richer it gets: coal high up, copper and tin in the middle, iron lower, glowing crystal and voidsteel in the dark deepstone at the bottom. Ores glow softly in the dark. Monster dens, old mine tunnels and sealed treasure vaults sit at set depths, and creatures down there are tougher.</span>
       <kbd>Biomes</kbd><span>New worlds also have hot jungles with tall vine-hung trees, low swamps of mud and reeds, and volcanic peaks of basalt and ash with glowing magma rock on top. Magma burns if you stand on it.</span>
       <kbd>Weather</kbd><span>Now and then a blizzard blows in during winter (fog, deep cold, heavy snow), a heat wave bakes the land, or dry lightning sets grass and trees alight. Fires spread through dry plants, rain puts them out, and they never spread inside a foundation base.</span>
+      <kbd>Home</kbd><span>At the workbench: tables, chairs, bookshelves, rugs, barrels (hold 18 like a chest) and storage crates (hold 36). Defences: spike traps slow and hurt monsters that walk over them, palisade walls hurt those that push against them, dart turrets shoot monsters in sight within 10 blocks, and an alarm bell rings when one comes near.</span>
+      <kbd>M</kbd><span>Map and waypoints (touchpad click on a PlayStation controller, or the button in the journal). Mark a spot, then follow it: an arrow at the top points the way. Your last death is marked for you.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -410,7 +414,7 @@ body.pad #touch{display:none}
 <div id="pause" class="screen hide">
   <div class="tab" style="max-width:520px;text-align:center">
     <h2>Paused</h2>
-    <p class="note" id="pauseInfo"></p>
+    <p class="note" id="pauseInfo"></p><p class="note" id="pauseSeed"></p>
     <div id="rulesBox" class="note hide" style="text-align:left;margin-bottom:10px"></div>
     <div class="row" style="flex-direction:column;align-items:stretch">
       <button class="btn pri" id="bResume">Resume</button>

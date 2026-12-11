@@ -216,6 +216,8 @@ body.pad #touch{display:none}
   .mbtn{height:40px;--cut:12px}.mbtn .ml{font-size:19px}.mbtn .mi{width:28px;height:28px}
   .mver{display:none}
 }
+#wpHud{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;font-size:13px;padding:4px 10px;border-radius:12px;z-index:6;cursor:pointer;white-space:nowrap}.mapv{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.mapv h3{width:100%;margin:0}#wpMap{width:min(80vw,320px);height:min(80vw,320px);image-rendering:pixelated;border-radius:8px;border:2px solid rgba(255,255,255,.25)}.mapside{flex:1;min-width:180px;font-size:12px;color:#e8dcc4}.mapside button,.mapbtn{margin:6px 4px 0 0;padding:5px 9px;border-radius:7px;border:0;background:#3c5a78;color:#fff;font-size:12px}.wpl{list-style:none;padding:0;margin:8px 0}.wpl li{margin:4px 0}.wpl li.cur b{color:#ffd66b}.wpl i{color:#aaa}
+.seedrow{display:flex;gap:6px;align-items:center}.seedrow input{flex:1;min-width:0}#pauseSeed button{margin-left:8px}
 </style>
 </head>
 <body>
@@ -333,7 +335,7 @@ body.pad #touch{display:none}
     <div class="modes" id="modes"></div>
     <div class="grid2">
       <div><label class="f" for="wName">World name</label><input id="wName" maxlength="28"></div>
-      <div><label class="f" for="wSeed">Seed (blank for random)</label><input id="wSeed" maxlength="20"></div>
+      <div><label class="f" for="wSeed">World seed (a number or any words)</label><div class="seedrow"><input id="wSeed" maxlength="24"><button type="button" class="btn sm" id="wSeedNew">New</button><button type="button" class="btn sm" id="wSeedCopy">Copy</button></div><small class="note">Same seed, same world: land, biomes, ores, ruins and dungeons.</small></div>
       <div><label class="f" for="wDist">View distance</label><select id="wDist"><option value="2">Short</option><option value="3">Medium (phones)</option><option value="4">Far</option><option value="6">Very far (strong PC)</option></select></div>
       <div id="hcOpt"><label class="f" for="wHc">When a Hardcore character dies</label><select id="wHc"><option value="spectate">Keep the world to spectate</option><option value="delete">Delete the world</option></select></div>
     </div>
@@ -374,6 +376,8 @@ body.pad #touch{display:none}
       <kbd>Depth</kbd><span>The deeper you dig, the richer it gets: coal high up, copper and tin in the middle, iron lower, glowing crystal and voidsteel in the dark deepstone at the bottom. Ores glow softly in the dark. Monster dens, old mine tunnels and sealed treasure vaults sit at set depths, and creatures down there are tougher.</span>
       <kbd>Biomes</kbd><span>New worlds also have hot jungles with tall vine-hung trees, low swamps of mud and reeds, and volcanic peaks of basalt and ash with glowing magma rock on top. Magma burns if you stand on it.</span>
       <kbd>Weather</kbd><span>Now and then a blizzard blows in during winter (fog, deep cold, heavy snow), a heat wave bakes the land, or dry lightning sets grass and trees alight. Fires spread through dry plants, rain puts them out, and they never spread inside a foundation base.</span>
+      <kbd>Home</kbd><span>At the workbench: tables, chairs, bookshelves, rugs, barrels (hold 18 like a chest) and storage crates (hold 36). Defences: spike traps slow and hurt monsters that walk over them, palisade walls hurt those that push against them, dart turrets shoot monsters in sight within 10 blocks, and an alarm bell rings when one comes near.</span>
+      <kbd>M</kbd><span>Map and waypoints (touchpad click on a PlayStation controller, or the button in the journal). Mark a spot, then follow it: an arrow at the top points the way. Your last death is marked for you.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
       <kbd>[ and ]</kbd><span>Brush size for terrain tools.</span>
@@ -410,7 +414,7 @@ body.pad #touch{display:none}
 <div id="pause" class="screen hide">
   <div class="tab" style="max-width:520px;text-align:center">
     <h2>Paused</h2>
-    <p class="note" id="pauseInfo"></p>
+    <p class="note" id="pauseInfo"></p><p class="note" id="pauseSeed"></p>
     <div id="rulesBox" class="note hide" style="text-align:left;margin-bottom:10px"></div>
     <div class="row" style="flex-direction:column;align-items:stretch">
       <button class="btn pri" id="bResume">Resume</button>
@@ -4694,6 +4698,16 @@ defB('fern', 'Fern', Object.assign({}, plant, { drop: null }));
 defB('reeds', 'Reeds', Object.assign({}, plant, { drop: 'reeds' }));
 defB('vine', 'Vine', Object.assign({}, plant, { drop: null }));
 defB('wildfire', 'Fire', Object.assign({}, plant, { hard: 0, light: 11, drop: null }));
+defB('table', 'Table', { opaque: false, shape: 'boxes', hard: 1.5, tool: 'axe', tex: 'planks', boxes: [[0, .82, 0, 1, 1, 1], [.06, 0, .06, .2, .82, .2], [.8, 0, .06, .94, .82, .2], [.06, 0, .8, .2, .82, .94], [.8, 0, .8, .94, .82, .94]] });
+defB('chair', 'Chair', { opaque: false, shape: 'boxes', hard: 1.2, tool: 'axe', tex: 'planks', boxes: [[.15, .42, .15, .85, .52, .85], [.15, .52, .74, .85, 1, .85], [.17, 0, .17, .29, .42, .29], [.71, 0, .17, .83, .42, .29], [.17, 0, .71, .29, .42, .83], [.71, 0, .71, .83, .42, .83]] });
+defB('bookshelf', 'Bookshelf', { hard: 1.6, tool: 'axe', tex: ['planks', 'planks', 'bookshelf'] });
+defB('barrel', 'Barrel', { hard: 2, tool: 'axe', tex: ['barrel_top', 'barrel_top', 'barrel_side'] });
+defB('crate', 'Storage crate', { hard: 2, tool: 'axe', tex: ['crate', 'crate', 'crate'] });
+defB('rug', 'Rug', { solid: false, opaque: false, shape: 'mat', hard: .3, tex: 'rug' });
+defB('spikes', 'Spike trap', Object.assign({}, plant, { hard: 1.5, tool: 'pick', drop: 'spikes' }));
+defB('palisade', 'Palisade', { opaque: false, shape: 'boxes', hard: 2.4, tool: 'axe', tex: ['palisade_top', 'palisade_top', 'log_side'], boxes: [[.12, 0, .12, .88, 1, .88]] });
+defB('dart_turret', 'Dart turret', { hard: 3, tool: 'pick', tier: 1, tex: ['turret_top', 'cobble', 'turret_side'] });
+defB('alarm_bell', 'Alarm bell', { solid: false, opaque: false, shape: 'lantern', hard: .8, tex: 'bell' });
 defB('workbench', 'Workbench', { hard: 2, tool: 'axe', tex: ['bench_top', 'planks', 'bench_side'] });
 defB('kiln', 'Forge', { hard: 4, tool: 'pick', tier: 1, light: 6, tex: ['kiln_top', 'cobble', 'kiln_side', 'kiln_side', 'kiln_front', 'kiln_side'] });
 BLOCKS[B.kiln].faces = ['kiln_side', 'kiln_side', 'kiln_top', 'cobble', 'kiln_front', 'kiln_front'].map(tile);
@@ -4825,7 +4839,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4854,7 +4868,8 @@ const RECIPES = [
   ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
   ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
-  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
+  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['table', 1, [['planks', 4], ['stick', 2]], 'bench'], ['chair', 2, [['planks', 3], ['stick', 2]], 'bench'], ['bookshelf', 1, [['planks', 4], ['fiber', 3]], 'bench'], ['barrel', 1, [['planks', 5], ['copper_ingot', 1]], 'bench'], ['crate', 1, [['planks', 6], ['iron_ingot', 1]], 'bench'], ['rug', 2, [['hide', 2], ['flower_red', 1]], 'bench'],
+  ['spikes', 3, [['flint', 3], ['stick', 2]], 'bench'], ['palisade', 4, [['log', 2], ['flint', 1]], 'bench'], ['dart_turret', 1, [['cobble', 4], ['bronze_ingot', 1], ['flint', 2]], 'bench'], ['alarm_bell', 1, [['copper_ingot', 2], ['tin_ingot', 1], ['stick', 1]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
   ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
@@ -5004,6 +5019,16 @@ function buildArt() {
   drawTile('chest_side', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
   drawTile('chest_top', (x, y, r) => { const c = planks(x, y, r); return (x === 0 || x === 15 || y === 0 || y === 15) ? sh(c, .55) : c; });
   drawTile('chest_front', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || x === 15 || y === 0 || y === 15 || y === 6) return sh(c, .55); if (x >= 7 && x <= 8 && y >= 5 && y <= 8) return hexRGB('#d8c070'); return c; });
+  drawTile('bookshelf', (x, y, r) => { const c = planks(x, y, r); if (y === 0 || y === 7 || y === 8 || y === 15 || x === 0 || x === 15) return sh(c, .6); const b = (x >> 1) % 4; return jit(hexRGB(['#8a2e2a', '#2e4f8a', '#3f7a3a', '#c9a66b'][(b + (y > 7 ? 2 : 0)) % 4]), r, .15); });
+  drawTile('barrel_side', (x, y, r) => { let c = planks(y, x, r); if (y === 2 || y === 13) c = hexRGB('#4a4a50'); if (x % 4 === 0) c = sh(c, .7); return c; });
+  drawTile('barrel_top', (x, y, r) => { const d = Math.hypot(x - 7.5, y - 7.5); return d > 7 ? hexRGB('#4a4a50') : sh(planks(x, y, r), d > 6 ? .7 : 1); });
+  drawTile('crate', (x, y, r) => { const c = planks(x, y, r); if (x < 2 || x > 13 || y < 2 || y > 13 || Math.abs(x - y) < 1.5) return sh(c, .72); return c; });
+  drawTile('rug', (x, y, r) => { const e = Math.min(x, y, 15 - x, 15 - y); return jit(hexRGB(e < 1 ? '#e8c36a' : e < 3 ? '#7a1e24' : (x + y) % 6 < 2 ? '#e8c36a' : '#a8323a'), r, .08); });
+  drawTile('spikes', cross((x, y, r) => { const yy = 15 - y; for (const bx of [2, 7, 12]) { const w = Math.max(0, 2.2 - yy * .22); if (yy < 10 && Math.abs(x - bx - 1) < w) return jit(hexRGB(yy > 6 ? '#d8dde2' : '#7a7e84'), r, .1); } }));
+  drawTile('palisade_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 3 ? '#c9a66b' : '#7a5232'), r, .12));
+  drawTile('turret_side', (x, y, r) => { let c = jit(hexRGB('#77736d'), r, .1); if (x === 0 || x === 15 || y === 0 || y === 15) c = sh(c, .6); if (y >= 6 && y <= 9 && x >= 6 && x <= 9) c = hexRGB('#141414'); return c; });
+  drawTile('turret_top', (x, y, r) => { let c = jit(hexRGB('#77736d'), r, .1); if (Math.hypot(x - 7.5, y - 7.5) < 4) c = hexRGB('#3a3a40'); return c; });
+  drawTile('bell', (x, y, r) => jit(hexRGB(y < 3 ? '#6a4a2a' : '#d8a93a'), r, .12));
   drawTile('chem_top', (x, y, r) => { const c = planks(x, y, r); if (x === 0 || y === 0 || x === 15 || y === 15) return sh(c, .6); if (x > 2 && x < 6 && y > 2 && y < 7) return hexRGB(y < 4 ? '#e8e8f0' : '#c8233a'); if (x > 8 && x < 12 && y > 3 && y < 8) return hexRGB(y < 5 ? '#e8e8f0' : '#3a7ad0'); if (x > 5 && x < 10 && y > 9 && y < 13) return jit(hexRGB('#8a8780'), r, .1); return c; });
   drawTile('chem_side', (x, y, r) => { const c = planks(x, y, r); if (y < 3) return sh(c, .75); if (x > 2 && x < 5 && y > 5 && y < 12) return hexRGB(y < 8 ? '#d8e8f0' : '#7ee05a'); if (x > 9 && x < 13 && y > 6 && y < 12) return hexRGB(y < 8 ? '#d8e8f0' : '#e0c040'); return c; });
   drawTile('rack_side', (x, y, r) => { if (x < 2 || x > 13 || y < 2) return jit(hexRGB('#7a5232'), r, .12); if (y === 4) return hexRGB('#c9b27a'); if (y > 4 && y < 12 && (x === 4 || x === 5 || x === 8 || x === 9 || x === 11)) return jit(hexRGB(y > 9 ? '#8a3a2a' : '#b04a3a'), r, .15); return [0, 0, 0, 0]; });
@@ -5288,7 +5313,7 @@ class World {
     if (old === B.micro && !opt.keepMicro) this.micro.delete(k);
     if (BLOCKS[old].light) this.lights.delete(k);
     if (BLOCKS[id].light) this.lights.set(k, { x: x + .5, y: y + .5, z: z + .5, s: BLOCKS[id].light });
-    if (old === B.chest && id !== B.chest) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
+    if ((old === B.chest || old === B.barrel || old === B.crate) && id !== old) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
     // heightmap
     const hi = lx + lz * CS; const blocks = id2 => isOpq(id2) || id2 === B.micro;
     if (blocks(id) && y > c.hm[hi]) c.hm[hi] = y;
@@ -5466,6 +5491,7 @@ class World {
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
       case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
+      case 'boxes': return b.boxes;
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
         if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
@@ -5614,6 +5640,7 @@ function meshChunk(w, c, lod = 0) {
       else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
+      else if (b.shape === 'boxes') { for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
       else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }
     }
   }
@@ -6505,7 +6532,7 @@ function useAction() {
   if (P.spectator) return;
   if (h) {
     const id = h.id;
-    if (id === B.chest) return openInv({ chest: pk(h.x, h.y, h.z) });
+    if (id === B.chest || id === B.barrel || id === B.crate) return openInv({ chest: pk(h.x, h.y, h.z), store: id });
     if (isDoor(id)) { const tog = { [B.door_cx]: B.door_ox, [B.door_cz]: B.door_oz, [B.door_ox]: B.door_cx, [B.door_oz]: B.door_cz }[id]; w.set(h.x, h.y, h.z, tog); for (const dy of [-1, 1]) if (isDoor(w.get(h.x, h.y + dy, h.z))) w.set(h.x, h.y + dy, h.z, tog); sfx('place'); return; }
     if (id === B.workbench) return openInv({ station: 'bench' });
     if (id === B.chemist_bench) return openInv({ station: 'chem' });
@@ -6573,7 +6600,7 @@ function interact(dt) {
   mouse.lPress = false;
   // hint
   let hint = '';
-  if (h && !ix.ent) { const id = h.id; if (id === B.chest) hint = 'Use: open chest'; else if (id === B.workbench) hint = 'Use: workbench'; else if (id === B.kiln) hint = 'Use: kiln'; else if (id === B.campfire) hint = 'Use: cook at campfire'; else if (isDoor(id)) hint = 'Use: door'; else if (id === B.berry_bush) hint = 'Use: pick berries'; else if (id === B.brazier) hint = 'Use with a torch: light brazier'; }
+  if (h && !ix.ent) { const id = h.id; if (id === B.chest || id === B.barrel || id === B.crate) hint = 'Use: open ' + BLOCKS[id].name.toLowerCase(); else if (id === B.workbench) hint = 'Use: workbench'; else if (id === B.kiln) hint = 'Use: kiln'; else if (id === B.campfire) hint = 'Use: cook at campfire'; else if (isDoor(id)) hint = 'Use: door'; else if (id === B.berry_bush) hint = 'Use: pick berries'; else if (id === B.brazier) hint = 'Use with a torch: light brazier'; }
   if (ix.ent) hint = MOBDEF[ix.ent.type].name;
   $('hint').textContent = hint;
 }
@@ -9328,6 +9355,159 @@ const _skyUp = updateSky;
 updateSky = function (t, rainAmt, under, inWater, R) { const s = _skyUp(t, rainAmt, under, inWater, R); if (WEV.kind === 'blizzard' && !under) { UNI.uFogNear.value *= .25; UNI.uFogFar.value *= .45; } else if (WEV.kind === 'heat' && !under) UNI.uFog.value.lerp(tmpC.set(1, .82, .6), .25); return s; };
 const _evStart = startWorld;
 startWorld = function (cfg, save) { WEV.kind = null; WEV.next = 300 + Math.random() * 400; FIRES.clear(); WEV.magmaTold = false; return _evStart(cfg, save); };
+// ===== Homestead: furniture and storage, traps and defences, map and waypoints =====
+// ---------- storage: barrels hold 18 like a chest, crates hold 36 ----------
+const _hsOpen = openInv;
+openInv = function (ctx) {
+  if (ctx && ctx.chest && ctx.store === B.crate && !game.w.chests.has(ctx.chest)) game.w.chests.set(ctx.chest, Array(36).fill(null));
+  return _hsOpen(ctx);
+};
+
+// ---------- traps and defences ----------
+const DEF = { t: 0, turrets: new Map(), bells: new Map(), bellT: 0 };
+const DEF_IDS = new Set([B.dart_turret, B.alarm_bell]);
+function defTrack(x, y, z, id) { const k = pk(x, y, z); DEF.turrets.delete(k); DEF.bells.delete(k); if (id === B.dart_turret) DEF.turrets.set(k, { x, y, z, cd: 0 }); else if (id === B.alarm_bell) DEF.bells.set(k, { x, y, z }); }
+const _hsSet = World.prototype.set;
+World.prototype.set = function (x, y, z, id, opt) { const old = this.get(x, y, z), r = _hsSet.call(this, x, y, z, id, opt); if (this === game.w && (DEF_IDS.has(id) || DEF_IDS.has(old))) defTrack(x, y, z, this.get(x, y, z)); return r; };
+function defScan(w) { // after a load, find the turrets and bells already built
+  DEF.turrets.clear(); DEF.bells.clear();
+  for (const [ckey, e] of w.edits) { const [cx, cz] = ckey.split(',').map(Number); for (const [i, id] of e) if (DEF_IDS.has(id)) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; defTrack(cx * CS + lx, y, cz * CS + lz, id); } }
+}
+const hsHostile = e => !e.dead && MOBDEF[e.type] && MOBDEF[e.type].kind === 'hostile' && !e.tame;
+function clearShot(w, a, b) { // no solid block between the turret's face and the target's chest
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dy, dz) * 2);
+  for (let i = 2; i < n; i++) { const t = i / n, id = w.get(Math.floor(a.x + dx * t), Math.floor(a.y + dy * t), Math.floor(a.z + dz * t)); if (id && BLOCKS[id].solid && BLOCKS[id].opaque) return false; }
+  return true;
+}
+const _from = new THREE.Vector3();
+function defTick(dt) {
+  if (game.state !== 'play') return;
+  DEF.t -= dt; if (DEF.t > 0) return; DEF.t = .25;
+  const w = game.w;
+  for (const e of mobs) { if (!hsHostile(e)) continue;
+    const x = Math.floor(e.pos.x), y = Math.floor(e.pos.y), z = Math.floor(e.pos.z);
+    if (w.get(x, y, z) === B.spikes || w.get(x, y - 1, z) === B.spikes) { e.vel.x *= .3; e.vel.z *= .3; e._spk = (e._spk || 0) - .25; if (e._spk <= 0) { e._spk = 1; hurtMob(e, 3); } continue; }
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const px = Math.floor(e.pos.x + ax * (MOBDEF[e.type].hw + .15)), pz = Math.floor(e.pos.z + az * (MOBDEF[e.type].hw + .15)); if (w.get(px, y, pz) === B.palisade) { e._pal = (e._pal || 0) - .25; if (e._pal <= 0) { e._pal = 1; _from.set(px + .5, e.pos.y, pz + .5); hurtMob(e, 1, _from); } break; } }
+  }
+  for (const t of DEF.turrets.values()) { t.cd -= .25; if (t.cd > 0) continue;
+    let best = null, bd = 11; const a = { x: t.x + .5, y: t.y + .6, z: t.z + .5 };
+    for (const e of mobs) { if (!hsHostile(e)) continue; const d = Math.hypot(e.pos.x - a.x, e.pos.y + e.h * .5 - a.y, e.pos.z - a.z); if (d < bd && clearShot(w, a, { x: e.pos.x, y: e.pos.y + e.h * .5, z: e.pos.z })) { bd = d; best = e; } }
+    if (!best) continue; t.cd = 1.4;
+    const ex = best.pos.x, ey = best.pos.y + best.h * .5, ez = best.pos.z;
+    for (let i = 1; i <= 5; i++) { const f = i / 6; burst(a.x + (ex - a.x) * f, a.y + (ey - a.y) * f, a.z + (ez - a.z) * f, [200, 190, 160], 1, .2, .05, .25); }
+    tone(1400, .05, 'square', .04, 700); _from.set(a.x, a.y, a.z); hurtMob(best, 4, _from);
+  }
+  DEF.bellT -= .25;
+  if (DEF.bellT <= 0 && DEF.bells.size) for (const b of DEF.bells.values()) {
+    if (Math.hypot(b.x - P.pos.x, b.z - P.pos.z) > 80) continue;
+    if (mobs.some(e => hsHostile(e) && Math.hypot(e.pos.x - b.x, e.pos.z - b.z) < 14)) { DEF.bellT = 20; tone(1320, 1.4, 'sine', .14, 1290); tone(1980, 1, 'sine', .06, 1960, .02); tone(1320, 1.4, 'sine', .1, 1290, .5); toast('The alarm bell is ringing: danger near your base'); break; }
+  }
+}
+
+// ---------- map and waypoints ----------
+const MAPV = { cache: new Map(), R: 112, sel: -1 };
+const _hsDirty = World.prototype.markDirty;
+World.prototype.markDirty = function (cx, cz, lx, lz, wide) { if (this === game.w) MAPV.cache.delete(cx + ',' + cz); return _hsDirty.call(this, cx, cz, lx, lz, wide); };
+function mapChunk(w, cx, cz) { // 16x16 colours of the ground from above, kept until the chunk changes
+  const k = cx + ',' + cz; let c = MAPV.cache.get(k); if (c) return c;
+  if (!w.chunks.has(k)) return null;
+  c = new Uint8ClampedArray(CS * CS * 4);
+  for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) { const wx = cx * CS + x, wz = cz * CS + z, h = w.topAt(wx, wz); let id = h >= 0 ? w.get(wx, h, wz) : 0;
+    let rgb = id ? tileAvg[BLOCKS[id].faces[2]] || [120, 120, 120] : [20, 20, 30]; if (isLiquid(id)) rgb = h < SEA - 4 ? [30, 70, 140] : [50, 110, 180];
+    const sh = .72 + clamp((h - SEA) / 40, -.2, .45), o = (x + z * CS) * 4; c[o] = rgb[0] * sh; c[o + 1] = rgb[1] * sh; c[o + 2] = rgb[2] * sh; c[o + 3] = 255; }
+  MAPV.cache.set(k, c); return c;
+}
+function mapDraw() {
+  const cv = $('wpMap'); if (!cv) return; const w = game.w, R = MAPV.R, S = R * 2, ctx = cv.getContext('2d');
+  const img = ctx.createImageData(S, S), x0 = Math.floor(P.pos.x) - R, z0 = Math.floor(P.pos.z) - R;
+  for (let cz = Math.floor(z0 / CS); cz <= Math.floor((z0 + S - 1) / CS); cz++) for (let cx = Math.floor(x0 / CS); cx <= Math.floor((x0 + S - 1) / CS); cx++) {
+    const c = mapChunk(w, cx, cz); if (!c) continue;
+    for (let z = 0; z < CS; z++) { const py = cz * CS + z - z0; if (py < 0 || py >= S) continue; for (let x = 0; x < CS; x++) { const px = cx * CS + x - x0; if (px < 0 || px >= S) continue; const o = (x + z * CS) * 4, q = (px + py * S) * 4; img.data[q] = c[o]; img.data[q + 1] = c[o + 1]; img.data[q + 2] = c[o + 2]; img.data[q + 3] = 255; } }
+  }
+  ctx.putImageData(img, 0, 0);
+  const dot = (x, z, col, r) => { const px = x - x0, py = z - z0; if (px < 0 || py < 0 || px >= S || py >= S) return; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px, py, r + 1.5, 0, 6.3); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.3); ctx.fill(); };
+  if (P.spawn) dot(P.spawn[0], P.spawn[2], '#ffd66b', 3);
+  (game.wp || []).forEach((p, i) => dot(p.x, p.z, i === MAPV.sel ? '#ffffff' : p.col || '#7cc8ff', 3.5));
+  ctx.save(); ctx.translate(R, R); ctx.rotate(-P.yaw); ctx.fillStyle = '#ff5a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(0, 2); ctx.lineTo(-5, 5); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+}
+const hsEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function mapHTML() {
+  const wp = game.wp || [], here = `${Math.floor(P.pos.x)}, ${Math.floor(P.pos.y)}, ${Math.floor(P.pos.z)}`;
+  const rows = wp.map((p, i) => `<li class="${i === MAPV.sel ? 'cur' : ''}"><span style="color:${p.col || '#7cc8ff'}">&#9670;</span> <b>${hsEsc(p.n)}</b> <i>${Math.round(Math.hypot(p.x - P.pos.x, p.z - P.pos.z))} m</i> <button data-wps="${i}">${i === MAPV.sel ? 'Following' : 'Follow'}</button><button data-wpd="${i}">Remove</button></li>`).join('');
+  return `<div class="mapv"><h3>Map</h3><canvas id="wpMap" width="${MAPV.R * 2}" height="${MAPV.R * 2}"></canvas><div class="mapside"><div>You are at ${here}. North is up; gold is your bed or campfire.</div><button data-wpadd>Mark a waypoint here</button><ul class="wpl">${rows || '<li><i>No waypoints yet.</i></li>'}</ul><button data-wpx>Close</button></div></div>`;
+}
+function openMap() { if (game.state === 'play') openInv({ mapv: true }); }
+const WPCOL = ['#7cc8ff', '#ff8a5a', '#8aff7a', '#e57cff', '#ffe07a'];
+function wpAdd(n, x, y, z, col) { game.wp = game.wp || []; if (game.wp.length >= 24) { toast('You can keep up to 24 waypoints'); return; } game.wp.push({ n, x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), col: col || WPCOL[game.wp.length % WPCOL.length] }); MAPV.sel = game.wp.length - 1; }
+function mapClick(ev) {
+  if (!invCtx || !invCtx.mapv) { if (ev.target.closest('[data-mapopen]')) { closeInv(); openMap(); } return; }
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.wpadd !== undefined) wpAdd('Waypoint ' + ((game.wp || []).length + 1), P.pos.x, P.pos.y, P.pos.z);
+  else if (t.dataset.wps !== undefined) { const i = +t.dataset.wps; MAPV.sel = MAPV.sel === i ? -1 : i; }
+  else if (t.dataset.wpd !== undefined) { const i = +t.dataset.wpd; game.wp.splice(i, 1); if (MAPV.sel === i) MAPV.sel = -1; else if (MAPV.sel > i) MAPV.sel--; }
+  else if (t.dataset.wpx !== undefined) { closeInv(); return; }
+  else return;
+  renderTop();
+}
+let mapBound = false;
+const _hsTop = renderTop;
+renderTop = function () {
+  if (!mapBound && $('topBox')) { mapBound = true; $('topBox').addEventListener('click', mapClick); }
+  if (invCtx && invCtx.mapv) { $('topBox').innerHTML = mapHTML(); mapDraw(); return; }
+  _hsTop();
+};
+const _hsJH = journalHTML;
+journalHTML = function () { return _hsJH() + '<button class="mapbtn" data-mapopen>Map and waypoints</button>'; };
+function wpHud() { // the followed waypoint: an arrow and distance at the top of the screen
+  let el = $('wpHud'); const p = game.wp && game.wp[MAPV.sel];
+  if (!p || game.state !== 'play') { if (el) el.classList.add('hide'); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'wpHud'; el.addEventListener('click', openMap); document.body.appendChild(el); }
+  const ang = Math.atan2(p.x - P.pos.x, -(p.z - P.pos.z)) + P.yaw, d = Math.round(Math.hypot(p.x - P.pos.x, p.z - P.pos.z));
+  el.classList.remove('hide'); el.innerHTML = `<span style="display:inline-block;transform:rotate(${ang}rad);color:${p.col || '#7cc8ff'}">&#9650;</span> ${hsEsc(p.n)} ${d} m`;
+  if (d < 3 && p.n === 'Last death') { game.wp.splice(MAPV.sel, 1); MAPV.sel = -1; }
+}
+const _hsDeath = onDeath;
+onDeath = function (src) { game.wp = (game.wp || []).filter(p => p.n !== 'Last death'); wpAdd('Last death', P.pos.x, P.pos.y, P.pos.z, '#ff5a4a'); return _hsDeath(src); };
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyM' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (game.state === 'play') openMap(); else if (game.state === 'ui' && invCtx && invCtx.mapv) closeInv();
+});
+const _hsPad = pollPad;
+pollPad = function (dt) {
+  let g = null; try { g = PAD.idx >= 0 && navigator.getGamepads ? navigator.getGamepads()[PAD.idx] : null; } catch (e) { }
+  const now = !!(g && g.buttons[17] && g.buttons[17].pressed); _hsPad(dt);
+  if (now && !DEF.padWas) { if (game.state === 'play') openMap(); else if (game.state === 'ui' && invCtx && invCtx.mapv) closeInv(); }
+  DEF.padWas = now;
+};
+let hsHudT = 0;
+const _hsUp = updatePlayer;
+updatePlayer = function (dt) { const r = _hsUp.apply(this, arguments); defTick(dt); hsHudT -= dt; if (hsHudT <= 0) { hsHudT = .1; wpHud(); } return r; };
+const _hsStart = startWorld;
+startWorld = function (cfg, save) { MAPV.cache.clear(); MAPV.sel = -1; game.wp = []; const r = _hsStart(cfg, save); if (save && save.wp) game.wp = save.wp; defScan(game.w); return r; };
+// ===== World seeds: every new world gets a seed number you can see, copy and share =====
+function newSeedText() { return String(1 + Math.floor(Math.random() * 2147483000)); }
+function seedOf(text) { return /^-?\d+$/.test(text) ? (+text | 0) : strSeed(text); }
+function copySeed(text) {
+  const done = () => toast('Seed ' + text + ' copied');
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, () => toast('Seed: ' + text)); return; } } catch (e) { }
+  toast('Seed: ' + text);
+}
+const _sdMenus = setupMenus;
+setupMenus = function () {
+  const r = _sdMenus.apply(this, arguments);
+  const fill = () => { if ($('wSeed') && !$('wSeed').disabled && !$('wSeed').value.trim()) $('wSeed').value = newSeedText(); };
+  const o = $('bNew').onclick; $('bNew').onclick = function () { const x = o && o.apply(this, arguments); fill(); return x; };
+  $('wSeedNew').onclick = () => { if (!$('wSeed').disabled) $('wSeed').value = newSeedText(); };
+  $('wSeedCopy').onclick = () => { const t = $('wSeed').value.trim(); if (t) copySeed(t); };
+  return r;
+};
+const _sdPause = pauseGame;
+pauseGame = function () {
+  const r = _sdPause.apply(this, arguments); const el = $('pauseSeed'); if (!el || !game.meta) return r;
+  const t = game.map ? '' : String(game.meta.seedText ?? game.w.seed);
+  el.innerHTML = t ? 'World seed: <b></b><button class="btn sm" id="bCopySeed">Copy</button>' : ''; if (t) { el.querySelector('b').textContent = t; $('bCopySeed').onclick = () => copySeed(t); }
+  return r;
+};
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
@@ -9480,7 +9660,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 2, gv: w.gv, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 2, gv: w.gv, wp: game.wp || [], ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
     pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
@@ -9488,7 +9668,7 @@ function saveGame(quiet) {
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
   const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
-  const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '' }); setIndex(idx);
+  const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '', seed: game.map ? '' : m.seedText }); setIndex(idx);
   if (!quiet) toast(ok ? 'World saved' : 'Could not save: this browser blocked storage or is full');
   return ok;
 }
@@ -9639,7 +9819,7 @@ async function loadWorld(id) {
 function renderWorldList() {
   const l = worldIndex(); $('wlNone').classList.toggle('hide', !!l.length);
   const lw = latestWorld(), c = $('bCont'); c.disabled = !lw; c.querySelector('.ml').innerHTML = 'Continue World' + (lw ? `<small>${esc(lw.name)} · ${MODES[lw.mode] ? MODES[lw.mode].name : ''} · Day ${lw.day || 1}</small>` : '<small>No saved world yet</small>');
-  $('wlist').innerHTML = l.map(x => `<div class="world"><div class="n"><b>${esc(x.name)}</b><small>${MODES[x.mode] ? MODES[x.mode].name : x.mode}${x.map ? ' · ' + esc(x.map) : ''} · Day ${x.day || 1}${x.dead ? ' · run ended' : ''} · ${new Date(x.played).toLocaleDateString()}</small></div><button class="btn sm pri" data-play="${x.id}">${x.dead ? 'Spectate' : 'Play'}</button><button class="btn sm" data-del="${x.id}">Delete</button></div>`).join('');
+  $('wlist').innerHTML = l.map(x => `<div class="world"><div class="n"><b>${esc(x.name)}</b><small>${MODES[x.mode] ? MODES[x.mode].name : x.mode}${x.map ? ' · ' + esc(x.map) : ''} · Day ${x.day || 1}${x.seed ? ' · Seed ' + esc(x.seed) : ''}${x.dead ? ' · run ended' : ''} · ${new Date(x.played).toLocaleDateString()}</small></div><button class="btn sm pri" data-play="${x.id}">${x.dead ? 'Spectate' : 'Play'}</button><button class="btn sm" data-del="${x.id}">Delete</button></div>`).join('');
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
