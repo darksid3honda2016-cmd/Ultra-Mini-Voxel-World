@@ -238,7 +238,9 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <label class="f" for="tVol">Sound volume</label><input id="tVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
       <label class="f" for="tSens">Look sensitivity</label><input id="tSens" type="range" min="0.3" max="2.5" step="0.05" value="1" style="padding:0">
       <label class="f" for="tDist">View distance</label><select id="tDist"><option value="2">Short</option><option value="3">Medium (phones)</option><option value="4">Far</option><option value="6">Very far (strong PC)</option></select>
-      <p class="note">View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
+      <label class="f" for="tDay">One full day and night lasts</label><select id="tDay"></select>
+      <label class="f" for="tSeason">Each season lasts</label><select id="tSeason"></select>
+      <p class="note">Spring, summer, fall and winter follow each other. Time keeps going while you're away, up to 8 in-game days. View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
       <button class="btn" id="bSetBack">Back</button>
     </div>
   </div>
@@ -336,6 +338,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <button class="btn" id="bSave">Save now</button>
       <button class="btn" id="bPHelp">Controls</button>
       <label class="f" for="sVol">Sound volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
+      <label class="f" for="sDay">One full day and night lasts</label><select id="sDay"></select>
+      <label class="f" for="sSeason">Each season lasts</label><select id="sSeason"></select>
       <label class="f" for="sDist">View distance</label><select id="sDist"><option value="2">Short</option><option value="3">Medium</option><option value="4">Far</option><option value="6">Very far</option></select>
       <button class="btn" id="bQuit">Save and quit to title</button>
     </div>
@@ -544,7 +548,7 @@ const STATIONS = { hand: 'Hands', bench: 'Workbench', kiln: 'Kiln', fire: 'Campf
 const TS = 32, ATW = 16; // tile px, atlas tiles per row
 const atlas = document.createElement('canvas'); atlas.width = atlas.height = TS * ATW;
 const actx = atlas.getContext('2d');
-const tileAvg = [], tileCov = [];
+const tileAvg = [], tileCov = [], tileGrid = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
@@ -556,6 +560,11 @@ function drawTile(name, fn, hi) {
   }
   actx.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS);
   tileAvg[i] = an ? [ar / an, ag / an, ab / an] : [128, 128, 128]; tileCov[i] = an / (TS * TS);
+  // 4x4 colour grid of the tile, used when a broken block dissolves into mini voxels
+  const g = []; for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) { let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
+    for (let y = gy * 8; y < gy * 8 + 8; y++) for (let x = gx * 8; x < gx * 8 + 8; x++) { const o = (y * TS + x) * 4; if (img.data[o + 3] > 100) { r0 += img.data[o]; g0 += img.data[o + 1]; b0 += img.data[o + 2]; n0++; } }
+    g.push(n0 ? [r0 / n0, g0 / n0, b0 / n0, n0 / 64] : [0, 0, 0, 0]); }
+  tileGrid[i] = g;
 }
 const vn = (() => { const nz = makeNoise(4242); return (x, y, s) => nz.n2(x / s, y / s); })();
 const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -1196,7 +1205,7 @@ const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = E
 const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
 const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
-  uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSwayOn: { value: 1 },
+  uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') } };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
@@ -1208,15 +1217,15 @@ float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float w=uWind*(.6+.4*g);float s
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;o.y=-length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
-const VS = `attribute vec3 aL;attribute float aT;uniform float uWet;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec2 vWt;
+const VS = `attribute vec3 aL;attribute float aT;uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
 float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
 float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);float ao=aL.z;
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
-vWt=vec2(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y);
+vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
 vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=vec3(1.0,.74,.42)*bl*1.12*ao;
 vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
@@ -1224,8 +1233,8 @@ vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
-uniform float uRainNow;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec2 vWt;
+uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -1238,7 +1247,9 @@ float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 vec2 fu=clamp(fract(vUv),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
-if(c.a<.5)discard;}
+if(c.a<.5)discard;
+if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
+if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
 vec3 L=max(vAmb+vSun*sh,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;float a=1.0;
 if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vWp.x*1.7+uTime*1.3)*.05+sin(vWp.z*2.3-uTime*.9)*.04,1.0,cos(vWp.z*1.9+uTime*1.1)*.05+cos(vWp.x*2.6+uTime*.7)*.04));
@@ -1347,7 +1358,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   if (under > 0) { fog.lerp(tmpC.setRGB(.03, .03, .035), under); UNI.uFogNear.value = lerp(UNI.uFogNear.value, 8, under); UNI.uFogFar.value = lerp(UNI.uFogFar.value, far * .7, under); }
   if (inWater) { fog.setRGB(.08, .22, .38); UNI.uFogNear.value = 1; UNI.uFogFar.value = 22; }
   renderer.setClearColor(fog);
-  const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, .35).normalize();
+  const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, SZN.tilt).normalize();
   // light from the sun by day and the moon by night, fading through the horizon
   const moon = sunY < 0, ld = UNI.uSunDir.value.copy(sd); if (moon) ld.negate();
   const el = ld.y, up = sstep(.02, .2, el), sc = UNI.uSunCol.value;
@@ -1366,18 +1377,19 @@ function updateSky(t, rainAmt, under, inWater, R) {
   return { day, dusk, sunY };
 }
 function updateRain(dt, amt, pos) {
-  rain.visible = amt > .05; if (!rain.visible) return; rain.material.opacity = .5 * amt;
+  rain.visible = amt > .05; if (!rain.visible) return; const snow = SZN.cold > .5, fall = snow ? 3.2 : 26, len = snow ? .09 : .7;
+  rain.material.opacity = (snow ? .9 : .5) * amt; rain.material.color.setHex(snow ? 0xffffff : 0xa8c4e0);
   const a = rain.geometry.attributes.position.array, ps = rain.userData.p; let n = Math.floor(ps.length * amt);
-  for (let i = 0; i < ps.length; i++) { const p = ps[i]; p[1] -= dt * 26; if (p[1] < -8 || i >= n) { p[0] = Math.random() * 40 - 20; p[1] = 18 + Math.random() * 10; p[2] = Math.random() * 40 - 20; }
+  for (let i = 0; i < ps.length; i++) { const p = ps[i]; p[1] -= dt * fall; if (snow) { p[0] += Math.sin(p[1] * .7 + i) * dt * .6; p[2] += Math.cos(p[1] * .5 + i) * dt * .5; } if (p[1] < -8 || i >= n) { p[0] = Math.random() * 40 - 20; p[1] = 18 + Math.random() * 10; p[2] = Math.random() * 40 - 20; }
     const x = pos.x + p[0], y = pos.y + p[1], z = pos.z + p[2]; const hide = i >= n || y < game.w.topAt(Math.floor(x), Math.floor(z)); const o = i * 6;
-    a[o] = x; a[o + 1] = hide ? -999 : y; a[o + 2] = z; a[o + 3] = x + .05; a[o + 4] = hide ? -999 : y + .7; a[o + 5] = z; }
+    a[o] = x; a[o + 1] = hide ? -999 : y; a[o + 2] = z; a[o + 3] = x + (snow ? .07 : .05); a[o + 4] = hide ? -999 : y + len; a[o + 5] = z; }
   rain.geometry.attributes.position.needsUpdate = true;
 }
 
 // ----- particles (grouped debris) -----
 let PT;
 function initParticles() {
-  const N = 500, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+  const N = MOBILE ? 520 : 1100, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m);
   const col = new THREE.Color(1, 1, 1), z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) { m.setColorAt(i, col); m.setMatrixAt(i, z0); }
   PT = { m, N, p: Array.from({ length: N }, () => ({ life: 0 })), i: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), v: new THREE.Vector3() };
@@ -1386,8 +1398,27 @@ function burst(x, y, z, rgb, n = 12, speed = 3, size = .12, life = 1.1) {
   const c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
   for (let k = 0; k < n; k++) {
     const i = PT.i = (PT.i + 1) % PT.N, p = PT.p[i];
-    Object.assign(p, { x: x + (Math.random() - .5) * .6, y: y + (Math.random() - .5) * .6, z: z + (Math.random() - .5) * .6, vx: (Math.random() - .5) * speed, vy: Math.random() * speed * .9 + 1, vz: (Math.random() - .5) * speed, life: life * (.6 + Math.random() * .6), max: life, sz: size * (.7 + Math.random() * .6), rx: Math.random() * 6 });
+    Object.assign(p, { x: x + (Math.random() - .5) * .6, y: y + (Math.random() - .5) * .6, z: z + (Math.random() - .5) * .6, vx: (Math.random() - .5) * speed, vy: Math.random() * speed * .9 + 1, vz: (Math.random() - .5) * speed, life: life * (.6 + Math.random() * .6), max: life, sz: size * (.7 + Math.random() * .6), rx: Math.random() * 6, d: 0, spin: 4 });
     const cc = c.clone().multiplyScalar(.75 + Math.random() * .4); PT.m.setColorAt(i, cc);
+  }
+  PT.m.instanceColor.needsUpdate = true;
+}
+// a broken block falls apart into a grid of mini voxels in its own texture colours, which tumble and shrink away
+function dissolve(x, y, z, b, power = 1) {
+  const n = MOBILE ? 3 : 4, cross = b.shape === 'cross', sz = 1 / n, c = new THREE.Color();
+  const side = tileGrid[b.faces[0]], top = tileGrid[b.faces[2]] || side, avg = tileAvg[b.faces[2]] || [120, 120, 120];
+  const pick = (g, u, v) => { if (!g) return [avg[0], avg[1], avg[2], 1]; return g[Math.min(3, (v * 4) | 0) * 4 + Math.min(3, (u * 4) | 0)]; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let k = 0; k < (cross ? 1 : n); k++) {
+    const u = (i + .5) / n, v = (j + .5) / n, w = (k + .5) / n;
+    const px = cross ? (u - .5) * .7 + .5 : u, pz = cross ? .5 + (Math.random() - .5) * .3 : w, py = 1 - v;
+    const edge = !cross && (i === 0 || k === 0 || i === n - 1 || k === n - 1 || j === 0); if (!cross && !edge && n > 3) continue;
+    const col = cross ? pick(side, u, v) : j === 0 ? pick(top, u, w) : pick(side, (i === 0 || i === n - 1) ? w : u, v);
+    if (col[3] < (cross ? .1 : .35)) continue;
+    const idx = PT.i = (PT.i + 1) % PT.N, p = PT.p[idx];
+    const dx = px - .5, dy = py - .5, dz = pz - .5, out = 1.4 * power;
+    Object.assign(p, { x: x + px, y: y + py, z: z + pz, vx: dx * out * 3 + (Math.random() - .5) * .8, vy: dy * out * 2 + 1.2 + Math.random() * 1.4 * power, vz: dz * out * 3 + (Math.random() - .5) * .8,
+      d: (1 - py) * .05 + Math.random() * .07, life: .75 + Math.random() * .55, max: 1.1, sz: sz * (cross ? .8 : .92), rx: Math.random() * 6, spin: (Math.random() - .5) * 7 });
+    c.setRGB(col[0] / 255, col[1] / 255, col[2] / 255).multiplyScalar(.85 + Math.random() * .25); PT.m.setColorAt(idx, c);
   }
   PT.m.instanceColor.needsUpdate = true;
 }
@@ -1396,11 +1427,13 @@ function updateParticles(dt) {
   for (let i = 0; i < PT.N; i++) {
     const a = p[i];
     if (a.life <= 0) { if (a.was) { mat.makeScale(0, 0, 0); m.setMatrixAt(i, mat); a.was = false; any = true; } continue; }
-    a.was = true; any = true; a.life -= dt; a.vy -= 18 * dt;
+    a.was = true; any = true;
+    if (a.d > 0) { a.d -= dt; s.setScalar(a.sz); mat.compose(v.set(a.x, a.y, a.z), q.identity(), s); m.setMatrixAt(i, mat); continue; }
+    a.life -= dt; a.vy -= 18 * dt;
     const nx = a.x + a.vx * dt, ny = a.y + a.vy * dt, nz = a.z + a.vz * dt;
     if (w && isOpq(w.get(Math.floor(nx), Math.floor(ny), Math.floor(nz)))) { if (a.vy < 0 && isOpq(w.get(Math.floor(a.x), Math.floor(ny), Math.floor(a.z)))) { a.vy *= -.3; a.vx *= .6; a.vz *= .6; } else { a.vx *= -.4; a.vz *= -.4; } }
     else { a.x = nx; a.y = ny; a.z = nz; }
-    a.rx += dt * 4; const k = Math.min(1, a.life / (a.max * .4)); s.setScalar(a.sz * k); q.setFromAxisAngle(v.set(.3, 1, .2).normalize(), a.rx);
+    a.rx += dt * (a.spin || 4); const k = Math.min(1, a.life / (a.max * .4)); s.setScalar(a.sz * k); q.setFromAxisAngle(v.set(.3, 1, .2).normalize(), a.rx);
     mat.compose(v.set(a.x, a.y, a.z), q, s); m.setMatrixAt(i, mat);
   }
   if (any) m.instanceMatrix.needsUpdate = true;
@@ -1572,10 +1605,10 @@ function updateWeather(dt, w, cp, under) {
   WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.32 + rain * .78) - WX.wind) * Math.min(1, dt * .2);
   UNI.uWind.value = WX.wind * (.85 + .15 * Math.sin(performance.now() / 3100)); UNI.uWindDir.value.set(Math.cos(WX.ang), Math.sin(WX.ang));
   // ground soaks up rain over a minute or so and dries more slowly once it stops
-  WX.wet = rain > .25 ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);
+  const snow = SZN.cold > .5; WX.wet = rain > .25 && !snow ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);
   UNI.uWet.value = WX.wet; UNI.uRainNow.value = under > .5 ? 0 : rain;
-  if (rain > .25 && under < .5) splashes(dt, w, cp, rain);
-  if (rain > .7 && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
+  if (rain > .25 && under < .5 && !snow) splashes(dt, w, cp, rain);
+  if (rain > .7 && !snow && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
   if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
   WX.flash = Math.max(0, WX.flash - dt * 3.2);
 }
@@ -1602,6 +1635,36 @@ function splashes(dt, w, cp, rain) {
     }
     PT.m.instanceColor.needsUpdate = true;
   }
+}
+
+// ===== Day, night and seasons =====
+// One full day and night lasts settings.dayLen real seconds (24 min, 2 h or 12 h). A season lasts settings.seasonLen
+// in-game days, and spring, summer, fall and winter make a year. Time away is caught up, at most 8 in-game days.
+const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
+const DAY_OPTS = [[1440, '24 minutes'], [7200, '2 hours'], [43200, '12 hours']], SEASON_OPTS = [2, 4, 6, 12], CATCHUP_DAYS = 8;
+const SZN = { len: 6, phase: 0, idx: 0, cold: 0, cover: 0, daylight: .5, tilt: .35, snap: true };
+// key points at the middle of each season: plant tint colour and strength, share of the day that is daylight, sun tilt
+const SZK = [{ c: [1.02, 1.22, .72], a: .3, dl: .5, tl: .35 }, { c: [1, 1, 1], a: 0, dl: .58, tl: .15 }, { c: [1.95, .98, .34], a: .85, dl: .5, tl: .35 }, { c: [1, .93, .8], a: .6, dl: .42, tl: .62 }];
+function seasonPhase() { return (((game.day - 1 + game.time) / SZN.len) % 4 + 4) % 4; }
+function updateSeason(dt) {
+  const ph = SZN.phase = seasonPhase(); SZN.idx = Math.floor(ph) % 4;
+  const f = ph - .5, fl = Math.floor(f), A = SZK[(fl % 4 + 4) % 4], Bk = SZK[((fl + 1) % 4 + 4) % 4], t = f - fl, k = t * t * (3 - 2 * t);
+  UNI.uSeaCol.value.setRGB(lerp(A.c[0], Bk.c[0], k), lerp(A.c[1], Bk.c[1], k), lerp(A.c[2], Bk.c[2], k)); UNI.uSeaAmt.value = lerp(A.a, Bk.a, k);
+  SZN.daylight = lerp(A.dl, Bk.dl, k); SZN.tilt = lerp(A.tl, Bk.tl, k);
+  // cold from late fall to early spring; snow builds while it is cold and melts as spring comes
+  SZN.cold = ph >= 3 ? 1 : ph >= 2.75 ? (ph - 2.75) * 4 : ph < .15 && game.day > SZN.len ? 1 - ph / .15 : 0;
+  const target = SZN.cold * (.72 + (game.rain > .3 ? .28 : 0));
+  SZN.cover = SZN.snap ? target : SZN.cover + (target - SZN.cover) * Math.min(1, dt * .03); SZN.snap = false; UNI.uSnow.value = SZN.cover;
+}
+// Maps the clock (0 = 06:00 sunrise) to the sun's place, so summer days run long and winter days short.
+function skyTime(t) { const D = SZN.daylight; return t < D ? .5 * t / D : .5 + .5 * (t - D) / (1 - D); }
+function seasonsOff() { UNI.uSeaAmt.value = 0; UNI.uSnow.value = 0; SZN.cold = 0; SZN.daylight = .5; SZN.tilt = .35; SZN.snap = true; }
+// Moves the world clock on by time spent away, capped at 8 in-game days.
+function catchUp(sec) {
+  if (!(sec > 0)) return; const days = Math.min(sec / game.dayLen, CATCHUP_DAYS); if (days < 1e-4) return;
+  const t = game.time + days, whole = Math.floor(t); game.time = t - whole; game.day += whole; SZN.snap = true;
+  for (const [k2, v] of game.w.regrow) game.w.regrow.set(k2, v - days * game.dayLen);
+  if (days * 24 >= 1) { const h = Math.round(days * 24); toast('While you were away, ' + (h >= 48 ? Math.round(days * 10) / 10 + ' days' : h + ' hours') + ' passed in your world'); }
 }
 // ===== Player, physics, input, interaction, inventory, crafting =====
 const game = { w: null, state: 'title', mode: 'survival', rules: {}, R: MOBILE ? 2 : 3, time: .03, day: 1, rain: 0, rainT: 120, rainOn: false, dayLen: 600, meta: null, map: null, objIdx: 0, objState: {}, stats: { kills: 0 } };
@@ -1794,13 +1857,13 @@ function breakBlock(h, ok) {
   if (isDoor(id)) { for (const dy of [-1, 1]) if (isDoor(w.get(x, y + dy, z))) w.set(x, y + dy, z, B.air); }
   w.set(x, y, z, B.air, { onSpill: it => spill.push(...it) });
   if (id === B.campfire && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your campfire is gone, so your return point is the world spawn');
-  const tv = tileAvg[b.faces[2]] || [120, 120, 120]; burst(x + .5, y + .5, z + .5, tv, 14, 3.2, .11);
+  dissolve(x, y, z, b);
   sfx('break', b.tool);
   if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) give(I[k], n); }
   for (const s of spill) if (s) give(s.id, s.n);
   if (b.tool && heldItem() && heldItem().tool && heldItem().tool.type === b.tool) wearTool();
   // leaves decay a little: break floating plants above
-  const above = w.get(x, y + 1, z); if (BLOCKS[above].shape === 'cross' && above !== B.torch) { w.set(x, y + 1, z, B.air); }
+  const above = w.get(x, y + 1, z); if (BLOCKS[above].shape === 'cross' && above !== B.torch) { w.set(x, y + 1, z, B.air); dissolve(x, y + 1, z, BLOCKS[above], .6); }
   objEvent('break', id);
 }
 function placeCells(h) {
@@ -2413,7 +2476,7 @@ function chargesTick(dt) {
   }
 }
 function explode(cx, cy, cz, r) {
-  const w = game.w; sfx('boom'); const drops = {};
+  const w = game.w; sfx('boom'); const drops = {}; let shown = 0;
   for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) {
     const dd = Math.hypot(x, y, z) + hash3(x, y, z, 9) * .8; if (dd > r) continue;
     const X = Math.floor(cx + x), Y = Math.floor(cy + y), Z = Math.floor(cz + z), id = w.get(X, Y, Z); const b = BLOCKS[id];
@@ -2421,6 +2484,7 @@ function explode(cx, cy, cz, r) {
     if (!canEdit(X, Y, Z)) continue;
     if (id === B.charge && !(X === Math.floor(cx) && Y === Math.floor(cy) && Z === Math.floor(cz))) { w.charges.set(pk(X, Y, Z), .25); continue; }
     w.set(X, Y, Z, B.air, { onSpill: it => it.forEach(s => s && give(s.id, s.n, true)) });
+    if (shown < (MOBILE ? 5 : 10) && dd > r - 1.6) { shown++; dissolve(X, Y, Z, b, 2.2); }
     if (!R().unlimited && Math.random() < .3) for (const [k, n] of blockDrops(id)) drops[k] = (drops[k] || 0) + n;
   }
   // cracked rim
@@ -2441,7 +2505,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -2567,7 +2631,8 @@ function stream(px, pz, budget) {
   let gen = genCollect(w, pcx, pcz, R), msh = 0;
   for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { if (Math.max(Math.abs(a), Math.abs(b)) <= 1 || !genRequest(w, cx, cz)) { w.generate(cx, cz); gen++; } } }
   for (const [a, b, d2] of RING) {
-    if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
+    const ring = Math.max(Math.abs(a), Math.abs(b)); if (ring > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
+    if (ring > 1 && FT.heavy && FT.alt && game.state === 'play') break; // far chunks wait a frame while the game is running slow
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
     const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
     if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
@@ -2584,7 +2649,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
     edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
@@ -2617,7 +2682,7 @@ function startWorld(cfg, save) {
     spawn = map.spawn;
   } else { spawn = findLand(w, 0, 0, c => c.bio === 'forest' && c.h < SEA + 14); const c0 = w.column(spawn[0], spawn[1]); if (c0.bio !== 'forest') spawn = findLand(w, 0, 0, c => c.bio === 'plains'); }
   game.spawnXZ = spawn;
-  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0;
+  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0; game.dayLen = settings.dayLen; SZN.len = settings.seasonLen; SZN.snap = true;
   if (save) {
     game.time = save.time; game.day = save.day; game.rain = save.rain; WX.wet = save.rain || 0; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
     for (const k in save.edits) { const a = save.edits[k], e = new Map(); for (let i = 0; i < a.length; i += 2) e.set(a[i], a[i + 1]); w.edits.set(k, e); }
@@ -2626,6 +2691,7 @@ function startWorld(cfg, save) {
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
+    if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
   } else {
     P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
     if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
@@ -2700,7 +2766,7 @@ function hideEnd() { $('dead').classList.add('hide'); game.state = 'play'; }
 function pauseGame() {
   if (game.state !== 'play') return; game.state = 'pause'; if (document.pointerLockElement) document.exitPointerLock();
   mouse.l = mouse.r = false; for (const k in keys) keys[k] = false;
-  $('pauseInfo').textContent = game.meta.name + ' · ' + MODES[game.mode].name + ' · Day ' + game.day;
+  $('pauseInfo').textContent = game.meta.name + ' · ' + MODES[game.mode].name + ' · ' + SEASONS[SZN.idx] + ', day ' + game.day;
   const rb = $('rulesBox'); if (game.map) { const r = game.rules; rb.classList.remove('hide'); rb.innerHTML = `<b>Map rules</b><br>Building: ${r.canBuild === false ? 'off' : 'on'}. Breaking: ${{ all: 'anything', natural: 'only natural blocks like trees, stone and dirt', none: 'off' }[r.canBreak || 'all']}. Items kept on death: ${r.keepInventory ? 'yes' : 'no'}. Night creatures: ${r.hostiles === false ? 'off' : 'on'}.`; } else rb.classList.add('hide');
   $('sDist').value = game.R; $('pause').classList.remove('hide');
 }
@@ -2725,7 +2791,7 @@ function renderWorldList() {
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
-  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; game.rain = 0; game.titleT = 0;
+  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; seasonsOff(); game.rain = 0; game.titleT = 0;
   const [x, z] = findLand(game.w, 0, 0); game.titleC = [x, z]; P.pos.set(x, 40, z);
   showMenu('title'); renderWorldList();
 }
@@ -2740,7 +2806,7 @@ function setupMenus() {
   $('bCont').onclick = () => { audioInit(); const lw = latestWorld(); if (lw) loadWorld(lw.id); };
   $('bWorlds').onclick = () => { renderWorldList(); showMenu('worlds'); };
   $('bWorldsBack').onclick = () => showMenu('title');
-  $('bSet').onclick = () => { $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
+  $('bSet').onclick = () => { $('tDay').value = settings.dayLen; $('tSeason').value = settings.seasonLen; $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
   $('bSetBack').onclick = () => showMenu('title');
   $('tVol').oninput = () => { settings.vol = +$('tVol').value; AU.vol = settings.vol; $('sVol').value = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   $('tSens').oninput = () => { settings.sens = +$('tSens').value; saveSettings(); };
@@ -2773,7 +2839,14 @@ function setupMenus() {
   $('sVol').value = settings.vol; AU.vol = settings.vol;
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   $('sDist').onchange = () => { game.R = +$('sDist').value; settings.dist = game.R; saveSettings(); buildRing(game.R); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && (game.state === 'play' || game.state === 'ui' || game.state === 'pause')) { saveGame(true); if (game.state === 'play') pauseGame(); } });
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => { const inWorld = game.state === 'play' || game.state === 'ui' || game.state === 'pause';
+    if (document.hidden && inWorld) { hiddenAt = Date.now(); saveGame(true); if (game.state === 'play') pauseGame(); }
+    else if (!document.hidden && hiddenAt && inWorld) { catchUp((Date.now() - hiddenAt) / 1000); hiddenAt = 0; } });
+  const fillTime = (d, sl) => { $(d).innerHTML = DAY_OPTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); $(sl).innerHTML = SEASON_OPTS.map(v => `<option value="${v}">${v} days</option>`).join(''); $(d).value = settings.dayLen; $(sl).value = settings.seasonLen;
+    $(d).onchange = () => { settings.dayLen = +$(d).value; game.dayLen = settings.dayLen; saveSettings(); };
+    $(sl).onchange = () => { settings.seasonLen = +$(sl).value; SZN.len = settings.seasonLen; SZN.snap = true; saveSettings(); }; };
+  fillTime('tDay', 'tSeason'); fillTime('sDay', 'sSeason');
 }
 
 // ---------- HUD ----------
@@ -2785,7 +2858,7 @@ function updateHUD(dt) {
   $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%';
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
-  const pills = [`Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
+  const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
   if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
@@ -2805,17 +2878,25 @@ let last = performance.now(), fluidT = 0, regrowT = 0, saveT = 0;
 const camPos = new THREE.Vector3();
 const tCtl = document.getElementById('touch');
 // Auto resolution: lowers the render scale when frames drop and raises it again when there is headroom.
-const RES = { max: Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), min: MOBILE ? .6 : .75, cur: 0, t: 0, n: 0, acc: 0 };
+const RES = { max: Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), min: MOBILE ? .6 : .75, cur: 0, t: 0, n: 0, acc: 0, slow: 0, best: 0, hz: 60, up: 0, cool: 0 };
+// frame time, smoothed: heavy frames make the chunk builder and shadows back off so a spike doesn't stack on a spike
+const FT = { ema: 16, alt: 0, heavy: false };
 function autoRes(dt) {
   if (!RES.cur) RES.cur = RES.max; if (game.state !== 'play' || settings.autoRes === false) { RES.t = 0; RES.acc = 0; RES.n = 0; return; }
-  RES.t += dt; RES.acc += dt; RES.n++; if (RES.t < 1.5) return;
-  const f = RES.n / RES.acc; RES.t = 0; RES.acc = 0; RES.n = 0; let nx = RES.cur;
-  if (f < 42 && RES.cur > RES.min) nx = Math.max(RES.min, RES.cur - .15); else if (f > 57 && RES.cur < RES.max) nx = Math.min(RES.max, RES.cur + .1);
+  RES.t += dt; RES.acc += dt; RES.n++; if (dt > 1.6 / RES.hz) RES.slow++; if (RES.t < 1.2) return;
+  // the screen's own refresh cap (30, 60, 90 or 120) sets the goal, so a phone in low power mode isn't pushed to a blurry picture for nothing
+  const f = RES.n / RES.acc, hitch = RES.slow / RES.n; RES.t = 0; RES.acc = 0; RES.n = 0; RES.slow = 0; let nx = RES.cur;
+  RES.best = Math.max(RES.best * .99, f); RES.hz = RES.best > 100 ? 120 : RES.best > 72 ? 90 : RES.best > 34 ? 60 : 30;
+  const goal = Math.min(RES.hz, 60) * .93; RES.cool--;
+  if ((f < goal * .8 || hitch > .12) && RES.cur > RES.min) { nx = Math.max(RES.min, RES.cur - (f < goal * .6 ? .2 : .1)); RES.cool = 3; RES.up = 0; }
+  else if (f > goal * .98 && hitch < .03 && RES.cur < RES.max && RES.cool <= 0) { if (++RES.up >= 2) { nx = Math.min(RES.max, RES.cur + .08); RES.up = 0; } }
+  else RES.up = 0;
   if (nx !== RES.cur) { RES.cur = nx; renderer.setPixelRatio(nx); onResize(); }
 }
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; UNI.uTime.value = now / 1000;
+  FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   autoRes(dt);
   const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
@@ -2834,8 +2915,8 @@ function frame(now) {
   let moving = false;
   if (st !== 'pause') {
     // time + weather
-    game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; if (R().hunger) toast('Day ' + game.day); }
-    game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 360; }
+    game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; const ns = (game.day - 1) % SZN.len === 0; if (ns) toast(SEASONS[Math.floor((game.day - 1) / SZN.len) % 4] + ' begins'); else if (R().hunger) toast('Day ' + game.day); }
+    game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : (240 + Math.random() * 360) * [.7, 1.3, .9, .8][SZN.idx]; }
     game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
@@ -2858,7 +2939,7 @@ function frame(now) {
   const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
   const inWater = isLiquid(w.get(cx, cy, cz));
-  const s = updateSky(game.time, game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
+  updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;

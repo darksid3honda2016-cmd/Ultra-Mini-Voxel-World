@@ -131,7 +131,7 @@ function chargesTick(dt) {
   }
 }
 function explode(cx, cy, cz, r) {
-  const w = game.w; sfx('boom'); const drops = {};
+  const w = game.w; sfx('boom'); const drops = {}; let shown = 0;
   for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) {
     const dd = Math.hypot(x, y, z) + hash3(x, y, z, 9) * .8; if (dd > r) continue;
     const X = Math.floor(cx + x), Y = Math.floor(cy + y), Z = Math.floor(cz + z), id = w.get(X, Y, Z); const b = BLOCKS[id];
@@ -139,6 +139,7 @@ function explode(cx, cy, cz, r) {
     if (!canEdit(X, Y, Z)) continue;
     if (id === B.charge && !(X === Math.floor(cx) && Y === Math.floor(cy) && Z === Math.floor(cz))) { w.charges.set(pk(X, Y, Z), .25); continue; }
     w.set(X, Y, Z, B.air, { onSpill: it => it.forEach(s => s && give(s.id, s.n, true)) });
+    if (shown < (MOBILE ? 5 : 10) && dd > r - 1.6) { shown++; dissolve(X, Y, Z, b, 2.2); }
     if (!R().unlimited && Math.random() < .3) for (const [k, n] of blockDrops(id)) drops[k] = (drops[k] || 0) + n;
   }
   // cracked rim

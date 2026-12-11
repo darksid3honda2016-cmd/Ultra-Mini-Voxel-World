@@ -186,7 +186,7 @@ const STATIONS = { hand: 'Hands', bench: 'Workbench', kiln: 'Kiln', fire: 'Campf
 const TS = 32, ATW = 16; // tile px, atlas tiles per row
 const atlas = document.createElement('canvas'); atlas.width = atlas.height = TS * ATW;
 const actx = atlas.getContext('2d');
-const tileAvg = [], tileCov = [];
+const tileAvg = [], tileCov = [], tileGrid = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
@@ -198,6 +198,11 @@ function drawTile(name, fn, hi) {
   }
   actx.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS);
   tileAvg[i] = an ? [ar / an, ag / an, ab / an] : [128, 128, 128]; tileCov[i] = an / (TS * TS);
+  // 4x4 colour grid of the tile, used when a broken block dissolves into mini voxels
+  const g = []; for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) { let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
+    for (let y = gy * 8; y < gy * 8 + 8; y++) for (let x = gx * 8; x < gx * 8 + 8; x++) { const o = (y * TS + x) * 4; if (img.data[o + 3] > 100) { r0 += img.data[o]; g0 += img.data[o + 1]; b0 += img.data[o + 2]; n0++; } }
+    g.push(n0 ? [r0 / n0, g0 / n0, b0 / n0, n0 / 64] : [0, 0, 0, 0]); }
+  tileGrid[i] = g;
 }
 const vn = (() => { const nz = makeNoise(4242); return (x, y, s) => nz.n2(x / s, y / s); })();
 const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];

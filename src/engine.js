@@ -7,7 +7,7 @@ const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = E
 const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
 const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
-  uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSwayOn: { value: 1 },
+  uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') } };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
@@ -19,15 +19,15 @@ float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float w=uWind*(.6+.4*g);float s
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;o.y=-length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
-const VS = `attribute vec3 aL;attribute float aT;uniform float uWet;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec2 vWt;
+const VS = `attribute vec3 aL;attribute float aT;uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
 float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
 float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);float ao=aL.z;
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
-vWt=vec2(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y);
+vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
 vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=vec3(1.0,.74,.42)*bl*1.12*ao;
 vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
@@ -35,8 +35,8 @@ vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
-uniform float uRainNow;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec2 vWt;
+uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -49,7 +49,9 @@ float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 vec2 fu=clamp(fract(vUv),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
-if(c.a<.5)discard;}
+if(c.a<.5)discard;
+if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
+if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
 vec3 L=max(vAmb+vSun*sh,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;float a=1.0;
 if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vWp.x*1.7+uTime*1.3)*.05+sin(vWp.z*2.3-uTime*.9)*.04,1.0,cos(vWp.z*1.9+uTime*1.1)*.05+cos(vWp.x*2.6+uTime*.7)*.04));
@@ -158,7 +160,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   if (under > 0) { fog.lerp(tmpC.setRGB(.03, .03, .035), under); UNI.uFogNear.value = lerp(UNI.uFogNear.value, 8, under); UNI.uFogFar.value = lerp(UNI.uFogFar.value, far * .7, under); }
   if (inWater) { fog.setRGB(.08, .22, .38); UNI.uFogNear.value = 1; UNI.uFogFar.value = 22; }
   renderer.setClearColor(fog);
-  const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, .35).normalize();
+  const cp = camera.position, sd = new THREE.Vector3(Math.cos(ang) * .9, sunY, SZN.tilt).normalize();
   // light from the sun by day and the moon by night, fading through the horizon
   const moon = sunY < 0, ld = UNI.uSunDir.value.copy(sd); if (moon) ld.negate();
   const el = ld.y, up = sstep(.02, .2, el), sc = UNI.uSunCol.value;
@@ -177,18 +179,19 @@ function updateSky(t, rainAmt, under, inWater, R) {
   return { day, dusk, sunY };
 }
 function updateRain(dt, amt, pos) {
-  rain.visible = amt > .05; if (!rain.visible) return; rain.material.opacity = .5 * amt;
+  rain.visible = amt > .05; if (!rain.visible) return; const snow = SZN.cold > .5, fall = snow ? 3.2 : 26, len = snow ? .09 : .7;
+  rain.material.opacity = (snow ? .9 : .5) * amt; rain.material.color.setHex(snow ? 0xffffff : 0xa8c4e0);
   const a = rain.geometry.attributes.position.array, ps = rain.userData.p; let n = Math.floor(ps.length * amt);
-  for (let i = 0; i < ps.length; i++) { const p = ps[i]; p[1] -= dt * 26; if (p[1] < -8 || i >= n) { p[0] = Math.random() * 40 - 20; p[1] = 18 + Math.random() * 10; p[2] = Math.random() * 40 - 20; }
+  for (let i = 0; i < ps.length; i++) { const p = ps[i]; p[1] -= dt * fall; if (snow) { p[0] += Math.sin(p[1] * .7 + i) * dt * .6; p[2] += Math.cos(p[1] * .5 + i) * dt * .5; } if (p[1] < -8 || i >= n) { p[0] = Math.random() * 40 - 20; p[1] = 18 + Math.random() * 10; p[2] = Math.random() * 40 - 20; }
     const x = pos.x + p[0], y = pos.y + p[1], z = pos.z + p[2]; const hide = i >= n || y < game.w.topAt(Math.floor(x), Math.floor(z)); const o = i * 6;
-    a[o] = x; a[o + 1] = hide ? -999 : y; a[o + 2] = z; a[o + 3] = x + .05; a[o + 4] = hide ? -999 : y + .7; a[o + 5] = z; }
+    a[o] = x; a[o + 1] = hide ? -999 : y; a[o + 2] = z; a[o + 3] = x + (snow ? .07 : .05); a[o + 4] = hide ? -999 : y + len; a[o + 5] = z; }
   rain.geometry.attributes.position.needsUpdate = true;
 }
 
 // ----- particles (grouped debris) -----
 let PT;
 function initParticles() {
-  const N = 500, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+  const N = MOBILE ? 520 : 1100, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m);
   const col = new THREE.Color(1, 1, 1), z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) { m.setColorAt(i, col); m.setMatrixAt(i, z0); }
   PT = { m, N, p: Array.from({ length: N }, () => ({ life: 0 })), i: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), v: new THREE.Vector3() };
@@ -197,8 +200,27 @@ function burst(x, y, z, rgb, n = 12, speed = 3, size = .12, life = 1.1) {
   const c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
   for (let k = 0; k < n; k++) {
     const i = PT.i = (PT.i + 1) % PT.N, p = PT.p[i];
-    Object.assign(p, { x: x + (Math.random() - .5) * .6, y: y + (Math.random() - .5) * .6, z: z + (Math.random() - .5) * .6, vx: (Math.random() - .5) * speed, vy: Math.random() * speed * .9 + 1, vz: (Math.random() - .5) * speed, life: life * (.6 + Math.random() * .6), max: life, sz: size * (.7 + Math.random() * .6), rx: Math.random() * 6 });
+    Object.assign(p, { x: x + (Math.random() - .5) * .6, y: y + (Math.random() - .5) * .6, z: z + (Math.random() - .5) * .6, vx: (Math.random() - .5) * speed, vy: Math.random() * speed * .9 + 1, vz: (Math.random() - .5) * speed, life: life * (.6 + Math.random() * .6), max: life, sz: size * (.7 + Math.random() * .6), rx: Math.random() * 6, d: 0, spin: 4 });
     const cc = c.clone().multiplyScalar(.75 + Math.random() * .4); PT.m.setColorAt(i, cc);
+  }
+  PT.m.instanceColor.needsUpdate = true;
+}
+// a broken block falls apart into a grid of mini voxels in its own texture colours, which tumble and shrink away
+function dissolve(x, y, z, b, power = 1) {
+  const n = MOBILE ? 3 : 4, cross = b.shape === 'cross', sz = 1 / n, c = new THREE.Color();
+  const side = tileGrid[b.faces[0]], top = tileGrid[b.faces[2]] || side, avg = tileAvg[b.faces[2]] || [120, 120, 120];
+  const pick = (g, u, v) => { if (!g) return [avg[0], avg[1], avg[2], 1]; return g[Math.min(3, (v * 4) | 0) * 4 + Math.min(3, (u * 4) | 0)]; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let k = 0; k < (cross ? 1 : n); k++) {
+    const u = (i + .5) / n, v = (j + .5) / n, w = (k + .5) / n;
+    const px = cross ? (u - .5) * .7 + .5 : u, pz = cross ? .5 + (Math.random() - .5) * .3 : w, py = 1 - v;
+    const edge = !cross && (i === 0 || k === 0 || i === n - 1 || k === n - 1 || j === 0); if (!cross && !edge && n > 3) continue;
+    const col = cross ? pick(side, u, v) : j === 0 ? pick(top, u, w) : pick(side, (i === 0 || i === n - 1) ? w : u, v);
+    if (col[3] < (cross ? .1 : .35)) continue;
+    const idx = PT.i = (PT.i + 1) % PT.N, p = PT.p[idx];
+    const dx = px - .5, dy = py - .5, dz = pz - .5, out = 1.4 * power;
+    Object.assign(p, { x: x + px, y: y + py, z: z + pz, vx: dx * out * 3 + (Math.random() - .5) * .8, vy: dy * out * 2 + 1.2 + Math.random() * 1.4 * power, vz: dz * out * 3 + (Math.random() - .5) * .8,
+      d: (1 - py) * .05 + Math.random() * .07, life: .75 + Math.random() * .55, max: 1.1, sz: sz * (cross ? .8 : .92), rx: Math.random() * 6, spin: (Math.random() - .5) * 7 });
+    c.setRGB(col[0] / 255, col[1] / 255, col[2] / 255).multiplyScalar(.85 + Math.random() * .25); PT.m.setColorAt(idx, c);
   }
   PT.m.instanceColor.needsUpdate = true;
 }
@@ -207,11 +229,13 @@ function updateParticles(dt) {
   for (let i = 0; i < PT.N; i++) {
     const a = p[i];
     if (a.life <= 0) { if (a.was) { mat.makeScale(0, 0, 0); m.setMatrixAt(i, mat); a.was = false; any = true; } continue; }
-    a.was = true; any = true; a.life -= dt; a.vy -= 18 * dt;
+    a.was = true; any = true;
+    if (a.d > 0) { a.d -= dt; s.setScalar(a.sz); mat.compose(v.set(a.x, a.y, a.z), q.identity(), s); m.setMatrixAt(i, mat); continue; }
+    a.life -= dt; a.vy -= 18 * dt;
     const nx = a.x + a.vx * dt, ny = a.y + a.vy * dt, nz = a.z + a.vz * dt;
     if (w && isOpq(w.get(Math.floor(nx), Math.floor(ny), Math.floor(nz)))) { if (a.vy < 0 && isOpq(w.get(Math.floor(a.x), Math.floor(ny), Math.floor(a.z)))) { a.vy *= -.3; a.vx *= .6; a.vz *= .6; } else { a.vx *= -.4; a.vz *= -.4; } }
     else { a.x = nx; a.y = ny; a.z = nz; }
-    a.rx += dt * 4; const k = Math.min(1, a.life / (a.max * .4)); s.setScalar(a.sz * k); q.setFromAxisAngle(v.set(.3, 1, .2).normalize(), a.rx);
+    a.rx += dt * (a.spin || 4); const k = Math.min(1, a.life / (a.max * .4)); s.setScalar(a.sz * k); q.setFromAxisAngle(v.set(.3, 1, .2).normalize(), a.rx);
     mat.compose(v.set(a.x, a.y, a.z), q, s); m.setMatrixAt(i, mat);
   }
   if (any) m.instanceMatrix.needsUpdate = true;

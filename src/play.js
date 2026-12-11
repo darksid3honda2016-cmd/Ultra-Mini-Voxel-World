@@ -189,13 +189,13 @@ function breakBlock(h, ok) {
   if (isDoor(id)) { for (const dy of [-1, 1]) if (isDoor(w.get(x, y + dy, z))) w.set(x, y + dy, z, B.air); }
   w.set(x, y, z, B.air, { onSpill: it => spill.push(...it) });
   if (id === B.campfire && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your campfire is gone, so your return point is the world spawn');
-  const tv = tileAvg[b.faces[2]] || [120, 120, 120]; burst(x + .5, y + .5, z + .5, tv, 14, 3.2, .11);
+  dissolve(x, y, z, b);
   sfx('break', b.tool);
   if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) give(I[k], n); }
   for (const s of spill) if (s) give(s.id, s.n);
   if (b.tool && heldItem() && heldItem().tool && heldItem().tool.type === b.tool) wearTool();
   // leaves decay a little: break floating plants above
-  const above = w.get(x, y + 1, z); if (BLOCKS[above].shape === 'cross' && above !== B.torch) { w.set(x, y + 1, z, B.air); }
+  const above = w.get(x, y + 1, z); if (BLOCKS[above].shape === 'cross' && above !== B.torch) { w.set(x, y + 1, z, B.air); dissolve(x, y + 1, z, BLOCKS[above], .6); }
   objEvent('break', id);
 }
 function placeCells(h) {

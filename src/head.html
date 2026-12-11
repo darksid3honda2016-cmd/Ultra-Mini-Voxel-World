@@ -238,7 +238,9 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <label class="f" for="tVol">Sound volume</label><input id="tVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
       <label class="f" for="tSens">Look sensitivity</label><input id="tSens" type="range" min="0.3" max="2.5" step="0.05" value="1" style="padding:0">
       <label class="f" for="tDist">View distance</label><select id="tDist"><option value="2">Short</option><option value="3">Medium (phones)</option><option value="4">Far</option><option value="6">Very far (strong PC)</option></select>
-      <p class="note">View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
+      <label class="f" for="tDay">One full day and night lasts</label><select id="tDay"></select>
+      <label class="f" for="tSeason">Each season lasts</label><select id="tSeason"></select>
+      <p class="note">Spring, summer, fall and winter follow each other. Time keeps going while you're away, up to 8 in-game days. View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
       <button class="btn" id="bSetBack">Back</button>
     </div>
   </div>
@@ -336,6 +338,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <button class="btn" id="bSave">Save now</button>
       <button class="btn" id="bPHelp">Controls</button>
       <label class="f" for="sVol">Sound volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
+      <label class="f" for="sDay">One full day and night lasts</label><select id="sDay"></select>
+      <label class="f" for="sSeason">Each season lasts</label><select id="sSeason"></select>
       <label class="f" for="sDist">View distance</label><select id="sDist"><option value="2">Short</option><option value="3">Medium</option><option value="4">Far</option><option value="6">Very far</option></select>
       <button class="btn" id="bQuit">Save and quit to title</button>
     </div>

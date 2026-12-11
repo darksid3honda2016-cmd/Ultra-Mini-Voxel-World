@@ -36,10 +36,10 @@ function updateWeather(dt, w, cp, under) {
   WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.32 + rain * .78) - WX.wind) * Math.min(1, dt * .2);
   UNI.uWind.value = WX.wind * (.85 + .15 * Math.sin(performance.now() / 3100)); UNI.uWindDir.value.set(Math.cos(WX.ang), Math.sin(WX.ang));
   // ground soaks up rain over a minute or so and dries more slowly once it stops
-  WX.wet = rain > .25 ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);
+  const snow = SZN.cold > .5; WX.wet = rain > .25 && !snow ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);
   UNI.uWet.value = WX.wet; UNI.uRainNow.value = under > .5 ? 0 : rain;
-  if (rain > .25 && under < .5) splashes(dt, w, cp, rain);
-  if (rain > .7 && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
+  if (rain > .25 && under < .5 && !snow) splashes(dt, w, cp, rain);
+  if (rain > .7 && !snow && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
   if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
   WX.flash = Math.max(0, WX.flash - dt * 3.2);
 }
@@ -66,4 +66,34 @@ function splashes(dt, w, cp, rain) {
     }
     PT.m.instanceColor.needsUpdate = true;
   }
+}
+
+// ===== Day, night and seasons =====
+// One full day and night lasts settings.dayLen real seconds (24 min, 2 h or 12 h). A season lasts settings.seasonLen
+// in-game days, and spring, summer, fall and winter make a year. Time away is caught up, at most 8 in-game days.
+const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
+const DAY_OPTS = [[1440, '24 minutes'], [7200, '2 hours'], [43200, '12 hours']], SEASON_OPTS = [2, 4, 6, 12], CATCHUP_DAYS = 8;
+const SZN = { len: 6, phase: 0, idx: 0, cold: 0, cover: 0, daylight: .5, tilt: .35, snap: true };
+// key points at the middle of each season: plant tint colour and strength, share of the day that is daylight, sun tilt
+const SZK = [{ c: [1.02, 1.22, .72], a: .3, dl: .5, tl: .35 }, { c: [1, 1, 1], a: 0, dl: .58, tl: .15 }, { c: [1.95, .98, .34], a: .85, dl: .5, tl: .35 }, { c: [1, .93, .8], a: .6, dl: .42, tl: .62 }];
+function seasonPhase() { return (((game.day - 1 + game.time) / SZN.len) % 4 + 4) % 4; }
+function updateSeason(dt) {
+  const ph = SZN.phase = seasonPhase(); SZN.idx = Math.floor(ph) % 4;
+  const f = ph - .5, fl = Math.floor(f), A = SZK[(fl % 4 + 4) % 4], Bk = SZK[((fl + 1) % 4 + 4) % 4], t = f - fl, k = t * t * (3 - 2 * t);
+  UNI.uSeaCol.value.setRGB(lerp(A.c[0], Bk.c[0], k), lerp(A.c[1], Bk.c[1], k), lerp(A.c[2], Bk.c[2], k)); UNI.uSeaAmt.value = lerp(A.a, Bk.a, k);
+  SZN.daylight = lerp(A.dl, Bk.dl, k); SZN.tilt = lerp(A.tl, Bk.tl, k);
+  // cold from late fall to early spring; snow builds while it is cold and melts as spring comes
+  SZN.cold = ph >= 3 ? 1 : ph >= 2.75 ? (ph - 2.75) * 4 : ph < .15 && game.day > SZN.len ? 1 - ph / .15 : 0;
+  const target = SZN.cold * (.72 + (game.rain > .3 ? .28 : 0));
+  SZN.cover = SZN.snap ? target : SZN.cover + (target - SZN.cover) * Math.min(1, dt * .03); SZN.snap = false; UNI.uSnow.value = SZN.cover;
+}
+// Maps the clock (0 = 06:00 sunrise) to the sun's place, so summer days run long and winter days short.
+function skyTime(t) { const D = SZN.daylight; return t < D ? .5 * t / D : .5 + .5 * (t - D) / (1 - D); }
+function seasonsOff() { UNI.uSeaAmt.value = 0; UNI.uSnow.value = 0; SZN.cold = 0; SZN.daylight = .5; SZN.tilt = .35; SZN.snap = true; }
+// Moves the world clock on by time spent away, capped at 8 in-game days.
+function catchUp(sec) {
+  if (!(sec > 0)) return; const days = Math.min(sec / game.dayLen, CATCHUP_DAYS); if (days < 1e-4) return;
+  const t = game.time + days, whole = Math.floor(t); game.time = t - whole; game.day += whole; SZN.snap = true;
+  for (const [k2, v] of game.w.regrow) game.w.regrow.set(k2, v - days * game.dayLen);
+  if (days * 24 >= 1) { const h = Math.round(days * 24); toast('While you were away, ' + (h >= 48 ? Math.round(days * 10) / 10 + ' days' : h + ' hours') + ' passed in your world'); }
 }

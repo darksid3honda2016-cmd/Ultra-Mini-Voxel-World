@@ -6,7 +6,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -132,7 +132,8 @@ function stream(px, pz, budget) {
   let gen = genCollect(w, pcx, pcz, R), msh = 0;
   for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { if (Math.max(Math.abs(a), Math.abs(b)) <= 1 || !genRequest(w, cx, cz)) { w.generate(cx, cz); gen++; } } }
   for (const [a, b, d2] of RING) {
-    if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
+    const ring = Math.max(Math.abs(a), Math.abs(b)); if (ring > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
+    if (ring > 1 && FT.heavy && FT.alt && game.state === 'play') break; // far chunks wait a frame while the game is running slow
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
     const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
     if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
@@ -149,7 +150,7 @@ const unb64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i
 function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
-  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
+  const data = { v: 1, id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
     edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
@@ -182,7 +183,7 @@ function startWorld(cfg, save) {
     spawn = map.spawn;
   } else { spawn = findLand(w, 0, 0, c => c.bio === 'forest' && c.h < SEA + 14); const c0 = w.column(spawn[0], spawn[1]); if (c0.bio !== 'forest') spawn = findLand(w, 0, 0, c => c.bio === 'plains'); }
   game.spawnXZ = spawn;
-  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0;
+  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0; game.dayLen = settings.dayLen; SZN.len = settings.seasonLen; SZN.snap = true;
   if (save) {
     game.time = save.time; game.day = save.day; game.rain = save.rain; WX.wet = save.rain || 0; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
     for (const k in save.edits) { const a = save.edits[k], e = new Map(); for (let i = 0; i < a.length; i += 2) e.set(a[i], a[i + 1]); w.edits.set(k, e); }
@@ -191,6 +192,7 @@ function startWorld(cfg, save) {
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
+    if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
   } else {
     P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
     if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
@@ -265,7 +267,7 @@ function hideEnd() { $('dead').classList.add('hide'); game.state = 'play'; }
 function pauseGame() {
   if (game.state !== 'play') return; game.state = 'pause'; if (document.pointerLockElement) document.exitPointerLock();
   mouse.l = mouse.r = false; for (const k in keys) keys[k] = false;
-  $('pauseInfo').textContent = game.meta.name + ' · ' + MODES[game.mode].name + ' · Day ' + game.day;
+  $('pauseInfo').textContent = game.meta.name + ' · ' + MODES[game.mode].name + ' · ' + SEASONS[SZN.idx] + ', day ' + game.day;
   const rb = $('rulesBox'); if (game.map) { const r = game.rules; rb.classList.remove('hide'); rb.innerHTML = `<b>Map rules</b><br>Building: ${r.canBuild === false ? 'off' : 'on'}. Breaking: ${{ all: 'anything', natural: 'only natural blocks like trees, stone and dirt', none: 'off' }[r.canBreak || 'all']}. Items kept on death: ${r.keepInventory ? 'yes' : 'no'}. Night creatures: ${r.hostiles === false ? 'off' : 'on'}.`; } else rb.classList.add('hide');
   $('sDist').value = game.R; $('pause').classList.remove('hide');
 }
@@ -290,7 +292,7 @@ function renderWorldList() {
 }
 function startTitle() {
   game.state = 'title'; game.mode = 'creative'; game.rules = Object.assign({}, MODES.creative.rules, { hostiles: false }); game.map = null;
-  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; game.rain = 0; game.titleT = 0;
+  game.R = MOBILE ? 2 : 3; buildRing(game.R); game.w = new World(strSeed('umv-title-ridge')); game.time = .14; seasonsOff(); game.rain = 0; game.titleT = 0;
   const [x, z] = findLand(game.w, 0, 0); game.titleC = [x, z]; P.pos.set(x, 40, z);
   showMenu('title'); renderWorldList();
 }
@@ -305,7 +307,7 @@ function setupMenus() {
   $('bCont').onclick = () => { audioInit(); const lw = latestWorld(); if (lw) loadWorld(lw.id); };
   $('bWorlds').onclick = () => { renderWorldList(); showMenu('worlds'); };
   $('bWorldsBack').onclick = () => showMenu('title');
-  $('bSet').onclick = () => { $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
+  $('bSet').onclick = () => { $('tDay').value = settings.dayLen; $('tSeason').value = settings.seasonLen; $('tVol').value = settings.vol; $('tSens').value = settings.sens; $('tDist').value = settings.dist; showMenu('settings'); };
   $('bSetBack').onclick = () => showMenu('title');
   $('tVol').oninput = () => { settings.vol = +$('tVol').value; AU.vol = settings.vol; $('sVol').value = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   $('tSens').oninput = () => { settings.sens = +$('tSens').value; saveSettings(); };
@@ -338,7 +340,14 @@ function setupMenus() {
   $('sVol').value = settings.vol; AU.vol = settings.vol;
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   $('sDist').onchange = () => { game.R = +$('sDist').value; settings.dist = game.R; saveSettings(); buildRing(game.R); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && (game.state === 'play' || game.state === 'ui' || game.state === 'pause')) { saveGame(true); if (game.state === 'play') pauseGame(); } });
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => { const inWorld = game.state === 'play' || game.state === 'ui' || game.state === 'pause';
+    if (document.hidden && inWorld) { hiddenAt = Date.now(); saveGame(true); if (game.state === 'play') pauseGame(); }
+    else if (!document.hidden && hiddenAt && inWorld) { catchUp((Date.now() - hiddenAt) / 1000); hiddenAt = 0; } });
+  const fillTime = (d, sl) => { $(d).innerHTML = DAY_OPTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); $(sl).innerHTML = SEASON_OPTS.map(v => `<option value="${v}">${v} days</option>`).join(''); $(d).value = settings.dayLen; $(sl).value = settings.seasonLen;
+    $(d).onchange = () => { settings.dayLen = +$(d).value; game.dayLen = settings.dayLen; saveSettings(); };
+    $(sl).onchange = () => { settings.seasonLen = +$(sl).value; SZN.len = settings.seasonLen; SZN.snap = true; saveSettings(); }; };
+  fillTime('tDay', 'tSeason'); fillTime('sDay', 'sSeason');
 }
 
 // ---------- HUD ----------
@@ -350,7 +359,7 @@ function updateHUD(dt) {
   $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%';
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
-  const pills = [`Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
+  const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
   if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
@@ -370,17 +379,25 @@ let last = performance.now(), fluidT = 0, regrowT = 0, saveT = 0;
 const camPos = new THREE.Vector3();
 const tCtl = document.getElementById('touch');
 // Auto resolution: lowers the render scale when frames drop and raises it again when there is headroom.
-const RES = { max: Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), min: MOBILE ? .6 : .75, cur: 0, t: 0, n: 0, acc: 0 };
+const RES = { max: Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), min: MOBILE ? .6 : .75, cur: 0, t: 0, n: 0, acc: 0, slow: 0, best: 0, hz: 60, up: 0, cool: 0 };
+// frame time, smoothed: heavy frames make the chunk builder and shadows back off so a spike doesn't stack on a spike
+const FT = { ema: 16, alt: 0, heavy: false };
 function autoRes(dt) {
   if (!RES.cur) RES.cur = RES.max; if (game.state !== 'play' || settings.autoRes === false) { RES.t = 0; RES.acc = 0; RES.n = 0; return; }
-  RES.t += dt; RES.acc += dt; RES.n++; if (RES.t < 1.5) return;
-  const f = RES.n / RES.acc; RES.t = 0; RES.acc = 0; RES.n = 0; let nx = RES.cur;
-  if (f < 42 && RES.cur > RES.min) nx = Math.max(RES.min, RES.cur - .15); else if (f > 57 && RES.cur < RES.max) nx = Math.min(RES.max, RES.cur + .1);
+  RES.t += dt; RES.acc += dt; RES.n++; if (dt > 1.6 / RES.hz) RES.slow++; if (RES.t < 1.2) return;
+  // the screen's own refresh cap (30, 60, 90 or 120) sets the goal, so a phone in low power mode isn't pushed to a blurry picture for nothing
+  const f = RES.n / RES.acc, hitch = RES.slow / RES.n; RES.t = 0; RES.acc = 0; RES.n = 0; RES.slow = 0; let nx = RES.cur;
+  RES.best = Math.max(RES.best * .99, f); RES.hz = RES.best > 100 ? 120 : RES.best > 72 ? 90 : RES.best > 34 ? 60 : 30;
+  const goal = Math.min(RES.hz, 60) * .93; RES.cool--;
+  if ((f < goal * .8 || hitch > .12) && RES.cur > RES.min) { nx = Math.max(RES.min, RES.cur - (f < goal * .6 ? .2 : .1)); RES.cool = 3; RES.up = 0; }
+  else if (f > goal * .98 && hitch < .03 && RES.cur < RES.max && RES.cool <= 0) { if (++RES.up >= 2) { nx = Math.min(RES.max, RES.cur + .08); RES.up = 0; } }
+  else RES.up = 0;
   if (nx !== RES.cur) { RES.cur = nx; renderer.setPixelRatio(nx); onResize(); }
 }
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; UNI.uTime.value = now / 1000;
+  FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   autoRes(dt);
   const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
@@ -399,8 +416,8 @@ function frame(now) {
   let moving = false;
   if (st !== 'pause') {
     // time + weather
-    game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; if (R().hunger) toast('Day ' + game.day); }
-    game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 360; }
+    game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; const ns = (game.day - 1) % SZN.len === 0; if (ns) toast(SEASONS[Math.floor((game.day - 1) / SZN.len) % 4] + ' begins'); else if (R().hunger) toast('Day ' + game.day); }
+    game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : (240 + Math.random() * 360) * [.7, 1.3, .9, .8][SZN.idx]; }
     game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
@@ -423,7 +440,7 @@ function frame(now) {
   const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
   const inWater = isLiquid(w.get(cx, cy, cz));
-  const s = updateSky(game.time, game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
+  updateSeason(dt); const s = updateSky(skyTime(game.time), game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
