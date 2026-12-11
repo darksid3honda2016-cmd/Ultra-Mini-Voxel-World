@@ -184,7 +184,7 @@ function remapSave(save) {
 function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
-  game.R = cfg.R || settings.dist; buildRing(game.R);
+  game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
   const w = game.w = new World(cfg.seed);
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
@@ -356,6 +356,7 @@ function setupMenus() {
   $('bResume').onclick = resume; $('bSave').onclick = () => saveGame(false); $('bQuit').onclick = () => toTitle(true);
   $('sVol').value = settings.vol; AU.vol = settings.vol;
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
+  if (PCQ && $('sDist').insertAdjacentHTML) $('sDist').insertAdjacentHTML('beforeend', '<option value="8">Extreme</option><option value="10">Maximum</option>');
   $('sDist').onchange = () => { game.R = +$('sDist').value; settings.dist = game.R; saveSettings(); buildRing(game.R); };
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => { const inWorld = game.state === 'play' || game.state === 'ui' || game.state === 'pause';
@@ -374,7 +375,7 @@ let bodyFx = '';
 function bodyHUD() {
   const on = R().hunger && !P.spectator, tp = $('tp'); tp.classList.toggle('hide', !on); if (!on) return;
   const t = P.temp, cls = t < 35 ? 'cold' : t < 36.3 ? 'cool' : t > 38.5 ? 'hot' : t > 37.6 ? 'warm' : '';
-  tp.className = 'tp ' + cls; tp.innerHTML = `<b>${(t * 9 / 5 + 32).toFixed(1)}°F</b> body · air ${fF(BODY.air)}°F${cls === 'cold' ? ' · Hypothermia' : cls === 'hot' ? ' · Heat exhaustion' : cls === 'cool' ? ' · Chilly' : cls === 'warm' ? ' · Overheating' : ''}`;
+  tp.className = 'tp ' + cls; tp.innerHTML = `<b>${(t * 9 / 5 + 32).toFixed(1)}°F</b> body · air ${fF(BODY.air)}°F${BODY.roof && BODY.walls > .75 ? ' · indoors' : BODY.roof ? ' · under a roof' : ''}${cls === 'cold' ? ' · Hypothermia' : cls === 'hot' ? ' · Heat exhaustion' : cls === 'cool' ? ' · Chilly' : cls === 'warm' ? ' · Overheating' : ''}`;
   const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
   if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
 }

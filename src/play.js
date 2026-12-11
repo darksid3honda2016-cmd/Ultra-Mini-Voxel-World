@@ -3,7 +3,7 @@ const game = { w: null, state: 'title', mode: 'survival', rules: {}, R: MOBILE ?
 const PW = .3, PH = 1.8, EYE = 1.62;
 const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: false, inWater: false, headWater: false, fly: false, hp: 20, hunger: 20, stamina: 100, water: 20, temp: 37, thirstT: 0, tempT: 0, inv: Array(36).fill(null), armor: null, sel: 0, cursor: null, known: new Set(), spawn: null, peakY: 0, rot: 0, shape: 0, brush: 2, brushMat: B.dirt, regenT: 0, starveT: 0, hurtT: 0, cold: 0, stepD: 0, dead: false, spectator: false };
 const SHAPES = ['Single', 'Floor 3x3', 'Wall 3x3', 'Pillar'];
-const keys = {}, mouse = { l: false, r: false, lPress: false, rPress: false };
+const keys = {}, mouse = { l: false, r: false, lPress: false, rPress: false, mPress: false };
 const touch = { mx: 0, mz: 0, mine: false, jump: false, down: false, sprint: false };
 const R = () => game.rules;
 const held = () => P.inv[P.sel];
@@ -96,7 +96,21 @@ function updatePlayer(dt) {
 }
 // ---------- body heat and water ----------
 const BIO_T = { plains: 13, forest: 11, taiga: 1, tundra: -9, mountain: 5, beach: 17, desert: 20 }, BIO_SWING = { desert: 11, beach: 5, tundra: 5 };
-const BODY = { air: 18, felt: 18, state: 0, fire: 0, fireT: 0 };
+const BODY = { air: 18, felt: 18, state: 0, fire: 0, fireT: 0, roof: false, walls: 0, shT: 0 };
+const BASE_BLOCKS = new Set(['foundation']);
+function nearBase(x, z, r = 12) { // a stone foundation within r blocks claims the ground: no hostile creatures spawn there
+  const w = game.w, cx = Math.floor(x / CS), cz = Math.floor(z / CS), fid = B.foundation;
+  for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) { const e = w.edits.get(ck(a, b)); if (!e) continue;
+    for (const [i, id] of e) if (id === fid) { const lx = i % CS, lz = ((i / CS) | 0) % CS; if (Math.abs(a * CS + lx - x) <= r && Math.abs(b * CS + lz - z) <= r) return true; } }
+  return false;
+}
+function shelterCheck(x, y, z) { // roof overhead and walls around: 8 directions at feet and head height
+  const w = game.w, solid = id => id && !isLiquid(id) && BLOCKS[id].solid && BLOCKS[id].shape !== 'cross';
+  let roof = false; for (let k = 2; k <= 12 && !roof; k++) if (solid(w.get(x, y + k, z))) roof = true;
+  let closed = 0;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const h of [0, 1]) for (let k = 1; k <= 8; k++) { const id = w.get(x + dx * k, y + h, z + dz * k); if (solid(id) || isDoor(id)) { closed++; break; } }
+  BODY.roof = roof; BODY.walls = closed / 16;
+}
 function airTemp(x, y, z) { // degrees C, like real places: deserts hot by day and cold at night, tundra below freezing, mountains colder with height
   const w = game.w; if (!w || !w.loaded(Math.floor(x), Math.floor(z))) return 18;
   const c = w.column(Math.floor(x), Math.floor(z)), ph = SZN.phase || 0;
@@ -104,9 +118,11 @@ function airTemp(x, y, z) { // degrees C, like real places: deserts hot by day a
 }
 function bodyTick(dt, bx, bz) {
   const w = game.w, air = BODY.air = airTemp(P.pos.x, P.pos.y, P.pos.z), sky = w.skyAt(bx, Math.floor(P.pos.y + 1), bz);
-  let felt = sky < .6 ? air + (18 - air) * .65 : air; // walls and roofs keep the weather out
+  BODY.shT -= 1; if (BODY.shT <= 0) { BODY.shT = 15; shelterCheck(bx, Math.floor(P.pos.y), bz); }
+  const shut = BODY.roof ? .3 + .62 * BODY.walls : sky < .6 ? .3 : 0; // a roof and closed walls keep the weather out
+  let felt = air + (20 - air) * shut;
   felt += w.blockLightAt(P.pos.x, P.pos.y + 1, P.pos.z) * 6; // torch light takes the edge off
-  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 6) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln) continue; if (d < 6) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / 4.5)); } }
+  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 10) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln) continue; const R2 = BODY.roof && BODY.walls > .7 ? 10 : 6; if (d < R2) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / (R2 - 1.5))); } } // a fire heats a closed room further
   if (BODY.fire > 0) felt = Math.max(felt, Math.min(26, felt + BODY.fire)); // a fire warms you to comfort but not past it
   const gs = gearStats();
   if (felt < 20) felt = Math.min(20, felt + gs.cold * 1.2); else if (felt > 27) felt = Math.max(27, felt - gs.heat * 1.2);
@@ -392,6 +408,7 @@ function interact(dt) {
   if (crackMesh.visible) { crackMesh.position.set(h.x + .5, h.y + .5, h.z + .5); crackMesh.material.map = crackTex[Math.min(3, Math.floor(showProg * 4))]; }
   $('prog').firstChild.style.width = (showProg * 100) + '%';
   if (mouse.rPress && game.state === 'play') { mouse.rPress = false; if (ix.useCd <= 0) { useAction(); ix.useCd = .18; } }
+  if (mouse.mPress) { mouse.mPress = false; if (h && !ix.ent && game.state === 'play' && !P.spectator) pickBlock(h.id); }
   mouse.lPress = false;
   // hint
   let hint = '';
@@ -412,6 +429,7 @@ function setupInput() {
       if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); openInv({}); }
       if (e.code === 'KeyF') { if (R().fly && !e.shiftKey) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } else swapHands(); }
       if (e.code === 'KeyG') swapHands();
+      if (e.code === 'KeyQ' && !P.spectator) dropHeld(e.ctrlKey || e.metaKey);
       if (e.code === 'KeyR') { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
       if (e.code === 'KeyB') { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
       if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && heldItem() && heldItem().precise) { cycleCarve(e.code === 'BracketLeft' ? -1 : 1); return; }
@@ -428,8 +446,9 @@ function setupInput() {
   cv.addEventListener('mousedown', e => {
     if (game.state !== 'play') return; audioInit();
     if (!locked && !MOBILE && !game.noLock) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { game.noLock = true; }); } catch (er) { game.noLock = true; } }
-    if (e.button === 0) { mouse.l = true; mouse.lPress = true; } if (e.button === 2) { mouse.r = true; mouse.rPress = true; }
+    if (e.button === 0) { mouse.l = true; mouse.lPress = true; } if (e.button === 2) { mouse.r = true; mouse.rPress = true; } if (e.button === 1) { e.preventDefault(); mouse.mPress = true; }
   });
+  cv.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
   addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === cv; if (was && !locked && game.state === 'play') pauseGame(); });
@@ -555,6 +574,21 @@ function openInv(ctx) {
   if (ctx.chest) { const w = game.w; if (!w.chests.has(ctx.chest)) { w.chests.set(ctx.chest, rollLoot(ctx.chest)); } }
   $('catBox').classList.toggle('hide', !showCat()); $('bookBox').classList.toggle('hide', !!ctx.chest);
   $('inv').classList.remove('hide'); renderInv();
+}
+// Q drops one of what you hold (Ctrl+Q the whole stack), thrown a little ahead so it isn't picked straight back up.
+function dropHeld(all) {
+  const s = held(); if (!s) return; const n = all ? s.n : 1, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  spawnDrop(P.pos.x + fx * .6, P.pos.y + 1.4, P.pos.z + fz * .6, s.id, n, s.dur, false);
+  const d = DROPS.list[DROPS.list.length - 1]; if (d && d.id === s.id && d.age === 0) { d.vx = fx * 4.5; d.vz = fz * 4.5; d.vy = 2.6; d.full = 1.2; }
+  s.n -= n; if (s.n <= 0) P.inv[P.sel] = null; invDirty(); sfx('pick');
+}
+// Middle click picks the block you look at: selects it on the hotbar, swaps it in from the bag, or in creative gives a stack.
+function pickBlock(bid) {
+  const id = I[BLOCKS[bid].key]; if (id === undefined) return;
+  for (let i = 0; i < 9; i++) if (P.inv[i] && P.inv[i].id === id) { P.sel = i; invDirty(); return; }
+  for (let i = 9; i < 36; i++) if (P.inv[i] && P.inv[i].id === id) { const t = P.inv[P.sel]; P.inv[P.sel] = P.inv[i]; P.inv[i] = t; invDirty(); return; }
+  if (R().unlimited) { P.inv[P.sel] = { id, n: maxStack(id) }; P.known.add(id); invDirty(); return; }
+  toast('No ' + ITEMS[id].name.toLowerCase() + ' in your bag');
 }
 function giveBack(s) { if (!s) return; const left = addItem(s.id, s.n, s.dur); if (left) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, s.id, left, s.dur, true); }
 function returnGrid() { const g = invCtx.grid; if (!g) return; for (let i = 0; i < g.length; i++) { giveBack(g[i]); g[i] = null; } }

@@ -120,6 +120,11 @@ defB('drying_rack', 'Meat drying rack', { opaque: false, cutout: true, hard: 1, 
 defB('bed', 'Bed', { opaque: false, shape: 'slab', hard: 1, tool: 'axe', tex: ['bed_top', 'planks', 'bed_side'] });
 defB('bedroll', 'Bedroll', { opaque: false, shape: 'mat', hard: .4, tex: 'bedroll' });
 for (const [k, n] of [['red', 'Red'], ['yellow', 'Yellow'], ['blue', 'Blue']]) defB('concrete_' + k, n + ' concrete', { hard: 6, tool: 'pick', tier: 1 });
+// base building: foundations claim the ground (no hostile spawns nearby), walls and roofs make a shelter that keeps out cold and rain
+defB('foundation', 'Stone foundation', { hard: 6, tool: 'pick', tier: 1, tex: ['fnd_top', 'fnd_top', 'fnd_side'] });
+defB('log_wall', 'Log wall', { hard: 3, tool: 'axe', tex: ['log_top', 'log_top', 'log_wall'] });
+defB('wood_roof', 'Shingle roof', { opaque: false, shape: 'slab', hard: 1.5, tool: 'axe', tex: ['shingles', 'planks', 'shingles'] });
+defB('thatch_roof', 'Thatch roof', { opaque: false, shape: 'slab', hard: .7, tex: 'thatch' });
 
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
@@ -186,7 +191,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set(['chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set(['foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -213,6 +218,7 @@ const RECIPES = [
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
   ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
   ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
+  ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
   ['vial', 3, [['glass', 1]], 'chem'], ['healing_salve', 1, [['vial', 1], ['flower_red', 1], ['kelp', 1], ['fiber', 1]], 'chem'], ['bandage', 3, [['fiber', 2], ['flower_yellow', 1]], 'chem'],
   ['stamina_tonic', 1, [['vial', 1], ['flower_yellow', 2], ['berries', 1]], 'chem'], ['warming_draught', 1, [['vial', 1], ['cactus', 1], ['flower_red', 1], ['coal', 1]], 'chem'],
@@ -310,6 +316,10 @@ function buildArt() {
   drawTile('glass', (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15) ? [210, 228, 235, 255] : (x - y === 3 || x - y === 5) && x > 3 && x < 12 ? [255, 255, 255, 200] : [200, 230, 240, 45]);
   drawTile('concrete', (x, y, r) => jit(hexRGB('#b8b6b0'), r, .04));
   drawTile('metal_block', (x, y, r) => { let c = jit(hexRGB('#b9c0c6'), r, .04); if (x === 0 || y === 0) c = sh(c, 1.15); if (x === 15 || y === 15) c = sh(c, .7); if ((x === 2 || x === 13) && (y === 2 || y === 13)) c = hexRGB('#6d757c'); return c; });
+  drawTile('fnd_side', (x, y, r) => { let c = jit(hexRGB('#8d8a84'), r, .1); if (y % 8 === 0 || (x + ((y >> 3) % 2) * 4) % 8 === 0) c = hexRGB('#5c5953'); if (y >= 14) c = sh(c, .8); return c; });
+  drawTile('fnd_top', (x, y, r) => { let c = jit(hexRGB('#9a968e'), r, .08); if (x === 0 || y === 0 || x === 15 || y === 15) c = hexRGB('#5c5953'); else if (x === 1 || y === 1) c = sh(c, 1.15); return c; });
+  drawTile('log_wall', (x, y, r) => { const k = x % 4; let c = jit(hexRGB('#8a5a32'), r, .12); if (k === 0) c = hexRGB('#4a2e18'); else if (k === 1) c = sh(c, 1.18); else if (k === 3) c = sh(c, .82); if (hash3(x >> 2, y >> 3, 0, 9) < .2 && y % 8 === 3 && k === 2) c = sh(c, .6); return c; });
+  drawTile('shingles', (x, y, r) => { const row = y >> 2, off = (row % 2) * 2; let c = jit(hexRGB(row % 3 ? '#7a4630' : '#6a3c28'), r, .1); if (y % 4 === 3) c = hexRGB('#3a2016'); else if ((x + off) % 4 === 0) c = sh(c, .72); return c; });
   drawTile('thatch', (x, y, r) => { let c = jit(hexRGB('#c9a54e'), r, .12); if ((x + y * 2) % 4 === 0) c = sh(c, .78); if (y % 6 === 5) c = sh(c, .7); return c; });
   const cross = fn => (x, y, r) => { const c = fn(x, y, r); return c || [0, 0, 0, 0]; };
   drawTile('tallgrass', cross((x, y, r) => { for (const bx of [3, 6, 8, 11, 13]) { const lean = Math.round((15 - y) * ((bx % 3) - 1) * .15); if (x === bx + lean && y > 3 + (bx * 7) % 5) return jit(hexRGB(bx % 2 ? '#5f9a3a' : '#79b04a'), r, .2); } }));

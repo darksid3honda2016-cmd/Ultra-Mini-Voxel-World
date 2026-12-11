@@ -155,7 +155,7 @@ function updateSky(t, rainAmt, under, inWater, R) {
   sky.material.uniforms.top.value.copy(top); sky.material.uniforms.hor.value.copy(hor);
   const sl = UNI.uSky.value; sl.setRGB(.11, .13, .26).lerp(tmpC.setRGB(.4, .47, .62), day); sl.lerp(tmpC.setRGB(.62, .48, .46), dusk * .4 * day); sl.lerp(tmpC.setRGB(.66, .68, .72), rainAmt * day * .8);
   const fog = UNI.uFog.value; fog.copy(hor);
-  const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uFogNear.value = far * .45; UNI.uFogFar.value = far;
+  const far = (R + .35) * CS * (game.state === 'title' ? 1.8 : 1); UNI.uFogNear.value = far * (PCQ ? .6 : .45); UNI.uFogFar.value = far;
   if (rainAmt > 0) { UNI.uFogNear.value *= 1 - rainAmt * .5; UNI.uFogFar.value *= 1 - rainAmt * .25; }
   if (under > 0) { fog.lerp(tmpC.setRGB(.03, .03, .035), under); UNI.uFogNear.value = lerp(UNI.uFogNear.value, 8, under); UNI.uFogFar.value = lerp(UNI.uFogFar.value, far * .7, under); }
   if (inWater) { fog.setRGB(.08, .22, .38); UNI.uFogNear.value = 1; UNI.uFogFar.value = 22; }

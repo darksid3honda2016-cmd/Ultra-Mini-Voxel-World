@@ -77,7 +77,7 @@ function spawnTick(dt) {
   if (Math.random() < .5) { // surface
     const y = w.topAt(x, z) + 1; if (y < 2 || !canStand(x, y, z)) return; const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), lit = w.blockLightAt(x + .5, y + .5, z + .5) > .3;
     const count = t => mobs.filter(e => e.type === t).length;
-    if (night && hostOK && !lit) { if ((bio === 'forest' || bio === 'taiga' || bio === 'tundra') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
+    if (night && hostOK && !lit && !nearBase(x, z)) { if ((bio === 'forest' || bio === 'taiga' || bio === 'tundra') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
     else if (!night && (ground === B.grass || ground === B.snow) && Math.random() < .55) { const t = bio === 'forest' && Math.random() < .5 ? 'boar' : bio === 'taiga' && Math.random() < .4 && hostOK ? 'wolf' : 'deer'; if (count(t) < 4) { spawnMob(t, x + .5, y, z + .5); if (t === 'deer' && Math.random() < .5 && canStand(x + 1, y, z)) spawnMob('deer', x + 1.5, y, z + .5); } }
   } else if (hostOK) { // caves
     const yy = Math.floor(P.pos.y) + Math.floor(Math.random() * 16) - 8;
