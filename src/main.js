@@ -151,7 +151,7 @@ function saveGame(quiet) {
   if (!game.meta || game.state === 'title') return false;
   const w = game.w, m = game.meta;
   const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
-    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
+    player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
     pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
@@ -166,7 +166,7 @@ function deleteWorld(id) { LS.del('umv_w_' + id); setIndex(worldIndex().filter(x
 
 // ---------- starting a world ----------
 function resetPlayer() {
-  P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; P.fx = {}; P.sel = 0; P.cursor = null; P.known = new Set(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
+  P.inv = Array(36).fill(null); P.armor = Array(5).fill(null); P.off = null; P.fx = {}; P.sel = 0; P.cursor = null; P.known = new Set(); P.skills = newSkills(); game.jr = newJournal(); P.hp = 20; P.hunger = 20; P.stamina = 100; P.vel.set(0, 0, 0);
   P.fly = false; P.dead = false; P.spectator = false; P.spawn = null; P.cold = 0; P.water = 20; P.temp = 37; P.thirstT = P.tempT = 0; P.yaw = 0; P.pitch = 0; P.rot = 0; P.shape = 0;
 }
 function remapSave(save) {
@@ -206,7 +206,7 @@ function startWorld(cfg, save) {
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
     w.crops = new Map(); for (const c of save.crops || []) w.crops.set(pk(c.x, c.y, c.z), c);
-    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
+    const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator; P.skills = Object.assign(newSkills(), p.skills || {}); game.jr = Object.assign(newJournal(), save.jr || {});
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
     game.pendingDrops = save.drops;
