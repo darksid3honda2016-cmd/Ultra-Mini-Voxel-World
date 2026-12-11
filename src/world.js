@@ -10,16 +10,19 @@ const FACES = [
 const AOV = [.42, .62, .8, 1];
 const TW = 1 / ATW, EPS = 1 / 4096;
 // lava registers a light only on its top layer and only on a 4x4 grid, so lava lakes stay cheap to light
+// a light entry: position, radius s and colour slot h
+const mkLight = (x, y, z, id) => { const b = BLOCKS[id], o = b.oreLight; return { x: x + .5, y: y + .5, z: z + .5, s: o ? o.s : b.light, h: o ? o.h : (b.lightHue || 0) }; };
 const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (z & 3) === 0 && !(up !== undefined && BLOCKS[up].lava));
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
 const pk = (x, y, z) => x + ',' + y + ',' + z;
 const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
+class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return super.set(k, v); } delete(k) { this.ver = (this.ver || 0) + 1; return super.delete(k); } clear() { this.ver = (this.ver || 0) + 1; super.clear(); } }
 class World {
   constructor(seed) {
     this.seed = seed; this.gv = 3; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
-    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
+    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new LightMap();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
   }
@@ -58,7 +61,8 @@ class World {
   loaded(x, z) { return this.chunks.has(ck(Math.floor(x / CS), Math.floor(z / CS))); }
   topAt(x, z) { const c = this.chunkAt(x, z); if (!c) return -1; return c.hm[(x - c.cx * CS) + (z - c.cz * CS) * CS]; }
   skyAt(x, y, z) { const t = this.topAt(x, z); if (y > t) return 1; return Math.max(0, 1 - (t - y + 1) * .17); }
-  blockLightAt(x, y, z) { let m = 0; for (const e of this.lights.values()) { if (Math.abs(e.x - x) > e.s || Math.abs(e.z - z) > e.s || Math.abs(e.y - y) > e.s) continue; const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } return m; }
+  lightGrid() { const L = this.lights; if (this._lgv === L.ver && this._lg) return this._lg; const g = new Map(); for (const e of L.values()) { const k = (Math.floor(e.x / 16) & 0xffff) * 65536 + (Math.floor(e.z / 16) & 0xffff); let a = g.get(k); if (!a) g.set(k, a = []); a.push(e); } this._lgv = L.ver; return this._lg = g; }
+  blockLightAt(x, y, z) { let m = 0; const g = this.lightGrid(), bx = Math.floor(x / 16), bz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = g.get(((bx + i) & 0xffff) * 65536 + ((bz + j) & 0xffff)); if (a) for (const e of a) { if (Math.abs(e.x - x) > e.s || Math.abs(e.z - z) > e.s || Math.abs(e.y - y) > e.s) continue; const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } } return m; }
   set(x, y, z, id, opt = {}) {
     if (y < 0 || y >= WH) return false;
     const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.chunks.get(ck(cx, cz)); if (!c) return false;
@@ -68,14 +72,16 @@ class World {
     const key = ck(cx, cz); let e = this.edits.get(key); if (!e) this.edits.set(key, e = new Map()); e.set(i, id);
     const k = pk(x, y, z);
     if (old === B.micro && !opt.keepMicro) this.micro.delete(k);
-    if (BLOCKS[old].light) this.lights.delete(k);
-    if (BLOCKS[id].light && litCell(id, x, z, this.get(x, y + 1, z))) this.lights.set(k, { x: x + .5, y: y + .5, z: z + .5, s: BLOCKS[id].light });
+    if (BLOCKS[old].light || BLOCKS[old].oreLight) this.lights.delete(k);
+    if (BLOCKS[id].light && litCell(id, x, z, this.get(x, y + 1, z))) this.lights.set(k, mkLight(x, y, z, id));
+    // opening a wall next to ore lets that ore glow into the space
+    let oreLit = false; if (!isOpq(id)) for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = this.get(x + dx, y + dy, z + dz), q = pk(x + dx, y + dy, z + dz); if (BLOCKS[n].oreLight && !this.lights.has(q)) { this.lights.set(q, mkLight(x + dx, y + dy, z + dz, n)); oreLit = true; } }
     if ((old === B.chest || old === B.barrel || old === B.crate) && id !== old) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
     // heightmap
     const hi = lx + lz * CS; const blocks = id2 => isOpq(id2) || id2 === B.micro;
     if (blocks(id) && y > c.hm[hi]) c.hm[hi] = y;
     else if (!blocks(id) && y === c.hm[hi]) { let t = y - 1; while (t >= 0 && !blocks(c.d[cidx(lx, t, lz)])) t--; c.hm[hi] = t; }
-    this.markDirty(cx, cz, lx, lz, BLOCKS[old].light || BLOCKS[id].light);
+    this.markDirty(cx, cz, lx, lz, BLOCKS[old].light || BLOCKS[id].light || BLOCKS[old].oreLight || oreLit);
     for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = this.get(x + dx, y + dy, z + dz); if (isLiquid(n)) this.fluidQ.add(pk(x + dx, y + dy, z + dz)); }
     return true;
   }
@@ -222,7 +228,11 @@ class World {
     const e = this.edits.get(ck(cx, cz)); if (e) for (const [i, id] of e) d[i] = id;
     // heightmap + register emitters
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { let y = WH - 1; while (y >= 0 && !(isOpq(d[cidx(lx, y, lz)]) || d[cidx(lx, y, lz)] === B.micro)) y--; hm[lx + lz * CS] = y; }
-    for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), { x: ox + lx + .5, y: y + .5, z: oz + lz + .5, s: L }); } }
+    for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); } }
+    // ores open to a cave or the surface glow (a capped number per chunk keeps meshing quick)
+    { let n = 0; for (let i = 0; i < d.length && n < 28; i++) { if (!BLOCKS[d[i]].oreLight) continue; const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0;
+      let open = false; for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = lx + dx, Y = y + dy, Z = lz + dz; if (X < 0 || Z < 0 || X >= CS || Z >= CS || Y < 0 || Y >= WH) continue; if (!isOpq(d[cidx(X, Y, Z)])) { open = true; break; } }
+      if (open && hash3(ox + lx, y, oz + lz, 61) < .75) { this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); n++; } } }
     this.chunks.set(ck(cx, cz), c);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;
@@ -313,8 +323,9 @@ function meshChunk(w, c, lod = 0) {
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
-    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0;
-    for (const e of ems) { const dd = Math.hypot(e.x - wx - .5, e.y - y - .5, e.z - wz - .5); if (dd < e.s) bl = Math.max(bl, 1 - dd / e.s); }
+    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0, hu = 0;
+    for (const e of ems) { const ax = e.x - wx - .5, ay = e.y - y - .5, az = e.z - wz - .5; if (ax > e.s || ax < -e.s || az > e.s || az < -e.s || ay > e.s || ay < -e.s) continue; const dd = Math.hypot(ax, ay, az); if (dd < e.s && 1 - dd / e.s > bl) { bl = 1 - dd / e.s; hu = e.h || 0; } }
+    bl = Math.min(bl, .99) + hu;
     if (i >= 0 && i < lc.length) { lc[i] = sk; lc[i + 1] = bl; }
     return [sk, bl];
   };
@@ -376,9 +387,9 @@ function meshChunk(w, c, lod = 0) {
           const s = [0, 0, 0]; s[ax[0]] = cc[ax[0]] ? 1 : -1; const s2 = [0, 0, 0]; s2[ax[1]] = cc[ax[1]] ? 1 : -1;
           const o1 = isOpq(g(nx + s[0], ny + s[1], nz + s[2])), o2 = isOpq(g(nx + s2[0], ny + s2[1], nz + s2[2])), o3 = isOpq(g(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2]));
           const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
-          let sk = 0, bl = 0, cnt = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz); sk += l[0]; bl += l[1]; cnt++; };
+          let sk = 0, bl = 0, cnt = 0, bm = -1, hu = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz), h0 = Math.floor(l[1]), b0 = l[1] - h0; sk += l[0]; bl += b0; if (b0 > bm) { bm = b0; hu = h0; } cnt++; };
           add(nx, ny, nz, false); add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); if (!(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
-          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = gq(bl / cnt); GF_L[lo + ci * 3 + 2] = AOV[a];
+          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = Math.min(gq(bl / cnt), .9375) + hu; GF_L[lo + ci * 3 + 2] = AOV[a];
         }
         GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;
       }

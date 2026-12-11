@@ -4740,7 +4740,7 @@ defB('wood_roof', 'Shingle roof', { opaque: false, shape: 'slab', hard: 1.5, too
 defB('thatch_roof', 'Thatch roof', { opaque: false, shape: 'slab', hard: .7, tex: 'thatch' });
 defB('tin_ore', 'Tin ore', { hard: 6, tool: 'pick', tier: 2 });
 // rare glowing crystal veins deep underground, and the lamps made from their shards
-defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, light: 6, drop: 'glow_shard' });
+defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, drop: 'glow_shard' });
 defB('glow_lamp', 'Glow lamp', { hard: 1.5, tool: 'pick', light: 15 });
 // the deep layer near the bottom of the world: dark, hard deepstone with the rarest ore
 defB('deepstone', 'Deepstone', { hard: 7, tool: 'pick', tier: 1 });
@@ -4752,6 +4752,9 @@ for (let i = 0; i < 4; i++) defB('wheat_' + i, i === 3 ? 'Ripe wheat' : 'Wheat s
 
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
+// ores glow where they are open to the air: radius and light colour slot (0 is torch warm, 7 is lava)
+for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
+for (const k of ['lava', 'lflow1', 'lflow2', 'lflow3']) BLOCKS[B[k]].lightHue = 7;
 const isDoor = id => id >= B.door_cx && id <= B.door_oz;
 
 // ===== Items =====
@@ -4906,6 +4909,11 @@ const atlas = document.createElement('canvas'); atlas.width = atlas.height = TS 
 const actx = atlas.getContext('2d');
 const tileAvg = [], tileCov = [], tileGrid = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+const glowCv = document.createElement('canvas'); glowCv.width = glowCv.height = TS * ATW; { const g = glowCv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, glowCv.width, glowCv.height); }
+// what a tile gives off in the dark: fn(x, y) on the 16 grid returns [r, g, b] or null
+function glowTile(name, fn) { const i = tile(name), g = glowCv.getContext('2d'), img = g.createImageData(TS, TS);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x >> 1, y >> 1), o = (y * TS + x) * 4; if (c) { img.data[o] = Math.min(255, c[0]); img.data[o + 1] = Math.min(255, c[1]); img.data[o + 2] = Math.min(255, c[2]); } img.data[o + 3] = 255; }
+  g.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS); }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
   let ar = 0, ag = 0, ab = 0, an = 0;
@@ -4964,15 +4972,27 @@ function buildArt() {
   drawTile('leaves', leafHi('#4a8a2e', 71, false), true); drawTile('pine_leaves', leafHi('#2f6440', 72, true), true);
   const planks = (x, y, r) => { let c = jit(WOOD, r, .07); if (y % 4 === 3) c = sh(c, .62); if (x === ((y >> 2) * 5 + 3) % 16) c = sh(c, .7); if ((x + y * 7) % 13 === 0) c = sh(c, .9); return c; };
   drawTile('planks', planks);
-  const ore = (spec) => (x, y, r) => { const c = stone(x, y, r); const v = voronoi(spec.s, 5, x, y); return v.d > 2.2 && hash3(v.id, 0, 0, spec.s) < .8 ? jit(hexRGB(spec.c[(x + y) % spec.c.length]), r, .15) : c; };
-  drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
-  drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
-  drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  // ores: chunky pixel flecks on stone, each with a bright highlight and a deeper edge; the glow map carries
+  // the light they give off in the dark, plus a faint halo on the stone right around each fleck
+  const SHAPES = [[[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [2, 0], [1, -1]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[0, 0], [1, 0], [2, 0], [2, -1], [3, -1]], [[0, 0], [1, 0], [2, 0], [3, 0], [1, 1], [2, 1]], [[0, 0], [0, 1]]];
+  const oreLayout = (seed, n) => { const g = new Int8Array(256), r = mulberry32(seed * 7919 + 3); let placed = 0;
+    for (let t = 0; t < 400 && placed < n; t++) { const sh0 = SHAPES[(r() * SHAPES.length) | 0], fx = r() < .5, bx = 1 + ((r() * 12) | 0), by = 2 + ((r() * 11) | 0);
+      const cells = sh0.map(([a, b]) => [bx + (fx ? 3 - a : a), by + b]); if (cells.some(([x, y]) => x < 1 || y < 1 || x > 14 || y > 14)) continue;
+      if (cells.some(([x, y]) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = g[(y + dy) * 16 + x + dx]; if (q > 0 && q < 4) return true; } return false; })) continue;
+      cells.forEach(([x, y], k) => g[y * 16 + x] = k === 0 ? 2 : k === cells.length - 1 && cells.length > 2 ? 3 : 1); placed++; }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (g[y * 16 + x]) continue; let d = 9; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X > 15 || Y > 15) continue; const q = g[Y * 16 + X]; if (q > 0 && q < 4) d = Math.min(d, Math.max(Math.abs(dx), Math.abs(dy))); } if (d === 1) g[y * 16 + x] = 4; else if (d === 2) g[y * 16 + x] = 5; }
+    return g; };
+  const oreTile = (name, seed, n, c, hi, lo, glow, gs = 1) => { const L = oreLayout(seed, n), C = hexRGB(c), H = hexRGB(hi), D = hexRGB(lo), G = hexRGB(glow);
+    drawTile(name, (x, y, r) => { const q = L[y * 16 + x]; return q === 1 ? jit(C, r, .05) : q === 2 ? jit(H, r, .03) : q === 3 ? jit(D, r, .05) : q === 4 ? sh(stone(x, y, r), .8) : stone(x, y, r); });
+    glowTile(name, (x, y) => { const q = L[y * 16 + x], k = q === 1 ? 1 : q === 2 ? 1.15 : q === 3 ? .7 : q === 4 ? .16 : q === 5 ? .06 : 0; if (!k) return null; const w = q === 2 ? .45 : 0; return G.map(v => (v + (255 - v) * w) * k * gs); }); };
+  oreTile('coal_ore', 3, 8, '#2b2623', '#4d433c', '#141110', '#ff8f3a', .4);
+  oreTile('copper_ore', 4, 7, '#e07a32', '#ffbe82', '#97461a', '#ff8a3a');
+  oreTile('iron_ore', 6, 6, '#d9a782', '#f8dcc2', '#a06d4d', '#ffb98a');
+  oreTile('voidsteel_ore', 17, 5, '#9a64ff', '#e6d2ff', '#55289e', '#b46cff');
+  oreTile('glow_ore', 13, 7, '#3ff0dc', '#e0fffa', '#14988a', '#4ffff0');
+  oreTile('tin_ore', 9, 6, '#cfd8e0', '#ffffff', '#8b97a3', '#bfe8ff');
   drawTile('deepstone', (x, y, r) => { let c = jit(hexRGB('#4b4a52'), r, .1); if ((y + (x >> 2)) % 5 === 0) c = sh(c, .82); return c; });
-  drawTile('voidsteel_ore', ore({ s: 17, c: ['#8a5cf0', '#b48cff', '#4a2a9a'] }));
-  drawTile('glow_ore', ore({ s: 13, c: ['#7ff7e6', '#3fe0d0', '#d8fff8'] }));
   drawTile('glow_lamp', (x, y, r) => (x < 1 || x > 14 || y < 1 || y > 14) ? hexRGB('#4a5a60') : jit(hexRGB((x * 3 + y) % 7 ? '#9ffcf0' : '#e8fffb'), r, .08));
-  drawTile('tin_ore', ore({ s: 9, c: ['#dfe3e6', '#b9c0c6', '#f4f6f7'] }));
   const furrow = (base, wet) => (x, y, r) => { let c = jit(hexRGB(base), r, .14); if (y % 4 === 0) c = sh(c, .62); else if (y % 4 === 1) c = sh(c, .82); if (wet && r() < .04) c = sh(c, 1.3); return c; };
   drawTile('farmland', furrow('#7a5a3c'));
   drawTile('farmland_wet', furrow('#4e3824', true));
@@ -5001,6 +5021,7 @@ function buildArt() {
     return jit(hexRGB(v > .58 ? '#3e1610' : v > .42 ? '#9a2a0e' : Math.abs(v + .2) < .1 ? '#ffe07a' : v < -.55 ? '#ffa733' : '#f25a16'), r, .06); }); }
   drawTile('obsidian', (x, y, r) => { const s = crackAt(43, x, y, 5); return jit(hexRGB(s ? '#5b3f7a' : r() < .06 ? '#3a2c4a' : '#17121e'), r, .08); });
   drawTile('magma', (x, y, r) => { const crack = crackAt(41, x, y, 6) || crackAt(42, x, y, 4); return crack ? jit(hexRGB(r() < .4 ? '#ffd35a' : '#ff7a1e'), r, .12) : jit(hexRGB('#2c2424'), r, .14); });
+  glowTile('magma', (x, y) => crackAt(41, x, y, 6) || crackAt(42, x, y, 4) ? [255, 110, 30] : null);
   drawTile('jungle_leaves', leafHi('#2f8a28', 73, false), true);
   drawTile('fern', cross((x, y, r) => { const yy = 15 - y; for (const [bx, lean] of [[4, -1], [8, 0], [12, 1]]) { const cx = bx + Math.round(yy * lean * .25); if (yy > 1 && yy < 14 && Math.abs(x - cx) <= (yy % 3 === 0 ? 2 : 0)) return jit(hexRGB(yy % 3 ? '#3f8f34' : '#5aae46'), r, .15); } }));
   drawTile('reeds', cross((x, y, r) => { for (const bx of [3, 7, 10, 13]) if (x === bx) { if (y < 5 && bx % 2) return jit(hexRGB('#6b4a2a'), r, .15); if (y > 2) return jit(hexRGB('#7a9a46'), r, .18); } }));
@@ -5263,16 +5284,19 @@ const FACES = [
 const AOV = [.42, .62, .8, 1];
 const TW = 1 / ATW, EPS = 1 / 4096;
 // lava registers a light only on its top layer and only on a 4x4 grid, so lava lakes stay cheap to light
+// a light entry: position, radius s and colour slot h
+const mkLight = (x, y, z, id) => { const b = BLOCKS[id], o = b.oreLight; return { x: x + .5, y: y + .5, z: z + .5, s: o ? o.s : b.light, h: o ? o.h : (b.lightHue || 0) }; };
 const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (z & 3) === 0 && !(up !== undefined && BLOCKS[up].lava));
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
 const pk = (x, y, z) => x + ',' + y + ',' + z;
 const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
+class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return super.set(k, v); } delete(k) { this.ver = (this.ver || 0) + 1; return super.delete(k); } clear() { this.ver = (this.ver || 0) + 1; super.clear(); } }
 class World {
   constructor(seed) {
     this.seed = seed; this.gv = 3; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
-    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new Map();
+    this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new LightMap();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null;
   }
@@ -5311,7 +5335,8 @@ class World {
   loaded(x, z) { return this.chunks.has(ck(Math.floor(x / CS), Math.floor(z / CS))); }
   topAt(x, z) { const c = this.chunkAt(x, z); if (!c) return -1; return c.hm[(x - c.cx * CS) + (z - c.cz * CS) * CS]; }
   skyAt(x, y, z) { const t = this.topAt(x, z); if (y > t) return 1; return Math.max(0, 1 - (t - y + 1) * .17); }
-  blockLightAt(x, y, z) { let m = 0; for (const e of this.lights.values()) { if (Math.abs(e.x - x) > e.s || Math.abs(e.z - z) > e.s || Math.abs(e.y - y) > e.s) continue; const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } return m; }
+  lightGrid() { const L = this.lights; if (this._lgv === L.ver && this._lg) return this._lg; const g = new Map(); for (const e of L.values()) { const k = (Math.floor(e.x / 16) & 0xffff) * 65536 + (Math.floor(e.z / 16) & 0xffff); let a = g.get(k); if (!a) g.set(k, a = []); a.push(e); } this._lgv = L.ver; return this._lg = g; }
+  blockLightAt(x, y, z) { let m = 0; const g = this.lightGrid(), bx = Math.floor(x / 16), bz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = g.get(((bx + i) & 0xffff) * 65536 + ((bz + j) & 0xffff)); if (a) for (const e of a) { if (Math.abs(e.x - x) > e.s || Math.abs(e.z - z) > e.s || Math.abs(e.y - y) > e.s) continue; const d = Math.hypot(e.x - x, e.y - y, e.z - z); if (d < e.s) m = Math.max(m, 1 - d / e.s); } } return m; }
   set(x, y, z, id, opt = {}) {
     if (y < 0 || y >= WH) return false;
     const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.chunks.get(ck(cx, cz)); if (!c) return false;
@@ -5321,14 +5346,16 @@ class World {
     const key = ck(cx, cz); let e = this.edits.get(key); if (!e) this.edits.set(key, e = new Map()); e.set(i, id);
     const k = pk(x, y, z);
     if (old === B.micro && !opt.keepMicro) this.micro.delete(k);
-    if (BLOCKS[old].light) this.lights.delete(k);
-    if (BLOCKS[id].light && litCell(id, x, z, this.get(x, y + 1, z))) this.lights.set(k, { x: x + .5, y: y + .5, z: z + .5, s: BLOCKS[id].light });
+    if (BLOCKS[old].light || BLOCKS[old].oreLight) this.lights.delete(k);
+    if (BLOCKS[id].light && litCell(id, x, z, this.get(x, y + 1, z))) this.lights.set(k, mkLight(x, y, z, id));
+    // opening a wall next to ore lets that ore glow into the space
+    let oreLit = false; if (!isOpq(id)) for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = this.get(x + dx, y + dy, z + dz), q = pk(x + dx, y + dy, z + dz); if (BLOCKS[n].oreLight && !this.lights.has(q)) { this.lights.set(q, mkLight(x + dx, y + dy, z + dz, n)); oreLit = true; } }
     if ((old === B.chest || old === B.barrel || old === B.crate) && id !== old) { const it = this.chests.get(k); this.chests.delete(k); this.genChests.delete(k); if (opt.onSpill && it) opt.onSpill(it); }
     // heightmap
     const hi = lx + lz * CS; const blocks = id2 => isOpq(id2) || id2 === B.micro;
     if (blocks(id) && y > c.hm[hi]) c.hm[hi] = y;
     else if (!blocks(id) && y === c.hm[hi]) { let t = y - 1; while (t >= 0 && !blocks(c.d[cidx(lx, t, lz)])) t--; c.hm[hi] = t; }
-    this.markDirty(cx, cz, lx, lz, BLOCKS[old].light || BLOCKS[id].light);
+    this.markDirty(cx, cz, lx, lz, BLOCKS[old].light || BLOCKS[id].light || BLOCKS[old].oreLight || oreLit);
     for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = this.get(x + dx, y + dy, z + dz); if (isLiquid(n)) this.fluidQ.add(pk(x + dx, y + dy, z + dz)); }
     return true;
   }
@@ -5475,7 +5502,11 @@ class World {
     const e = this.edits.get(ck(cx, cz)); if (e) for (const [i, id] of e) d[i] = id;
     // heightmap + register emitters
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { let y = WH - 1; while (y >= 0 && !(isOpq(d[cidx(lx, y, lz)]) || d[cidx(lx, y, lz)] === B.micro)) y--; hm[lx + lz * CS] = y; }
-    for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), { x: ox + lx + .5, y: y + .5, z: oz + lz + .5, s: L }); } }
+    for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); } }
+    // ores open to a cave or the surface glow (a capped number per chunk keeps meshing quick)
+    { let n = 0; for (let i = 0; i < d.length && n < 28; i++) { if (!BLOCKS[d[i]].oreLight) continue; const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0;
+      let open = false; for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = lx + dx, Y = y + dy, Z = lz + dz; if (X < 0 || Z < 0 || X >= CS || Z >= CS || Y < 0 || Y >= WH) continue; if (!isOpq(d[cidx(X, Y, Z)])) { open = true; break; } }
+      if (open && hash3(ox + lx, y, oz + lz, 61) < .75) { this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); n++; } } }
     this.chunks.set(ck(cx, cz), c);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;
@@ -5566,8 +5597,9 @@ function meshChunk(w, c, lod = 0) {
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
-    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0;
-    for (const e of ems) { const dd = Math.hypot(e.x - wx - .5, e.y - y - .5, e.z - wz - .5); if (dd < e.s) bl = Math.max(bl, 1 - dd / e.s); }
+    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0, hu = 0;
+    for (const e of ems) { const ax = e.x - wx - .5, ay = e.y - y - .5, az = e.z - wz - .5; if (ax > e.s || ax < -e.s || az > e.s || az < -e.s || ay > e.s || ay < -e.s) continue; const dd = Math.hypot(ax, ay, az); if (dd < e.s && 1 - dd / e.s > bl) { bl = 1 - dd / e.s; hu = e.h || 0; } }
+    bl = Math.min(bl, .99) + hu;
     if (i >= 0 && i < lc.length) { lc[i] = sk; lc[i + 1] = bl; }
     return [sk, bl];
   };
@@ -5629,9 +5661,9 @@ function meshChunk(w, c, lod = 0) {
           const s = [0, 0, 0]; s[ax[0]] = cc[ax[0]] ? 1 : -1; const s2 = [0, 0, 0]; s2[ax[1]] = cc[ax[1]] ? 1 : -1;
           const o1 = isOpq(g(nx + s[0], ny + s[1], nz + s[2])), o2 = isOpq(g(nx + s2[0], ny + s2[1], nz + s2[2])), o3 = isOpq(g(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2]));
           const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
-          let sk = 0, bl = 0, cnt = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz); sk += l[0]; bl += l[1]; cnt++; };
+          let sk = 0, bl = 0, cnt = 0, bm = -1, hu = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz), h0 = Math.floor(l[1]), b0 = l[1] - h0; sk += l[0]; bl += b0; if (b0 > bm) { bm = b0; hu = h0; } cnt++; };
           add(nx, ny, nz, false); add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); if (!(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
-          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = gq(bl / cnt); GF_L[lo + ci * 3 + 2] = AOV[a];
+          GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = Math.min(gq(bl / cnt), .9375) + hu; GF_L[lo + ci * 3 + 2] = AOV[a];
         }
         GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;
       }
@@ -5708,7 +5740,7 @@ const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, 
 const UNI = { uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
   uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
-  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') } };
+  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
 const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;';
@@ -5719,23 +5751,23 @@ float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float w=uWind*(.6+.4*g);float s
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;o.y=-length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
-const VS = `attribute vec3 aL;attribute float aT;uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[8];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
 float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
-float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);float ao=aL.z;
+float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float lhu=floor(aL.y+.0005);float bl=max(aL.y-lhu,held);vec3 ltc=lhu<.5||held>aL.y-lhu?vec3(1.0,.74,.42):uLC[int(lhu)];float ao=aL.z;
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
 vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
-vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=vec3(1.0,.74,.42)*bl*1.12*ao;
+vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=ltc*bl*1.12*ao;
 vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
 vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)*smoothstep(-.05,.2,uSunDir.y);
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
-uniform float uOreT[7];uniform float uLavaT;uniform vec3 uOreR[7];uniform vec3 uOreC[7];
+uniform float uOreT[7];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[7];uniform vec3 uOreC[7];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec3 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
@@ -5744,12 +5776,12 @@ vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSi
 float s=mix(mix(sTap(c,p.z),sTap(c+vec2(px,0),p.z),f.x),mix(sTap(c+vec2(0,px),p.z),sTap(c+vec2(px,px),p.z),f.x),f.y);
 vec2 e=min(p.xy,1.0-p.xy);float edge=smoothstep(0.0,.06,min(e.x,e.y));return mix(1.0,s,edge*uShadowOn);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
-void main(){vec4 c;
+void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;
 if(uWater>.5){c=texture2D(map,vUv);}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);c=texture2D(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
-float k=smoothstep(1.3,3.4,fp);if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
+float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
 if(c.a<.5)discard;
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
 if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
@@ -5765,7 +5797,7 @@ vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);flo
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
 col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
-if(uWater<.5){float ot=floor(vT+.5);for(int i=0;i<7;i++){if(abs(ot-uOreT[i])<.5){float m=smoothstep(.34,.18,distance(c.rgb,uOreR[i]));if(m>0.0){float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);vec2 tx=floor(fract(vUv)*16.0);float pul=.62+.38*sin(uTime*2.3+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.7,0.0,1.0);float sp=step(.982,fract(sin(dot(tx+floor(uTime*3.0+h*9.0),vec2(12.9898,78.233)))*43758.5453));col+=(uOreC[i]*(.1+dk*.8)*pul+vec3(sp*dk*1.3))*m;}}}}
+if(uWater<.5){float ot=floor(vT+.5);float og=0.0;for(int i=0;i<7;i++){if(abs(ot-uOreT[i])<.5)og=1.0;}if(og>.5){vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;}}
 if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){float pl=1.0+.18*sin(uTime*1.4+vWp.x*.45+vWp.z*.37);col=mix(col,c.rgb*1.3*pl,.92);}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
@@ -5783,6 +5815,7 @@ function initRenderer() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2));
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(72, 1, .05, 900); scene.add(camera);
   atlasTex = new THREE.CanvasTexture(atlas); atlasTex.magFilter = atlasTex.minFilter = THREE.NearestFilter; atlasTex.generateMipmaps = false;
+  { const gt = new THREE.CanvasTexture(glowCv); gt.magFilter = gt.minFilter = THREE.NearestFilter; gt.generateMipmaps = false; UNI.uGlowMap.value = gt; }
   const wt = new THREE.CanvasTexture(makeWaterCanvas()); wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
   const av = new Uint8Array(ATW * ATW * 4); for (let i = 0; i < ATW * ATW; i++) { const c = tileAvg[i] || [128, 128, 128], row = Math.floor(i / ATW), col = i % ATW, o = ((ATW - 1 - row) * ATW + col) * 4; av[o] = c[0]; av[o + 1] = c[1]; av[o + 2] = c[2]; av[o + 3] = Math.round((tileCov[i] === undefined ? 1 : tileCov[i]) * 255); }
   const avgTex = new THREE.DataTexture(av, ATW, ATW, THREE.RGBAFormat); avgTex.magFilter = avgTex.minFilter = THREE.NearestFilter; avgTex.needsUpdate = true;

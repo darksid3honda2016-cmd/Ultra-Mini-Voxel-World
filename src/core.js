@@ -150,7 +150,7 @@ defB('wood_roof', 'Shingle roof', { opaque: false, shape: 'slab', hard: 1.5, too
 defB('thatch_roof', 'Thatch roof', { opaque: false, shape: 'slab', hard: .7, tex: 'thatch' });
 defB('tin_ore', 'Tin ore', { hard: 6, tool: 'pick', tier: 2 });
 // rare glowing crystal veins deep underground, and the lamps made from their shards
-defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, light: 6, drop: 'glow_shard' });
+defB('glow_ore', 'Glowing crystal ore', { hard: 8, tool: 'pick', tier: 4, drop: 'glow_shard' });
 defB('glow_lamp', 'Glow lamp', { hard: 1.5, tool: 'pick', light: 15 });
 // the deep layer near the bottom of the world: dark, hard deepstone with the rarest ore
 defB('deepstone', 'Deepstone', { hard: 7, tool: 'pick', tier: 1 });
@@ -162,6 +162,9 @@ for (let i = 0; i < 4; i++) defB('wheat_' + i, i === 3 ? 'Ripe wheat' : 'Wheat s
 
 const isOpq = id => { const d = BLOCKS[id]; return d.opaque && d.shape === 'cube'; };
 const isLiquid = id => BLOCKS[id].liquid;
+// ores glow where they are open to the air: radius and light colour slot (0 is torch warm, 7 is lava)
+for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
+for (const k of ['lava', 'lflow1', 'lflow2', 'lflow3']) BLOCKS[B[k]].lightHue = 7;
 const isDoor = id => id >= B.door_cx && id <= B.door_oz;
 
 // ===== Items =====
@@ -316,6 +319,11 @@ const atlas = document.createElement('canvas'); atlas.width = atlas.height = TS 
 const actx = atlas.getContext('2d');
 const tileAvg = [], tileCov = [], tileGrid = [];
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+const glowCv = document.createElement('canvas'); glowCv.width = glowCv.height = TS * ATW; { const g = glowCv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, glowCv.width, glowCv.height); }
+// what a tile gives off in the dark: fn(x, y) on the 16 grid returns [r, g, b] or null
+function glowTile(name, fn) { const i = tile(name), g = glowCv.getContext('2d'), img = g.createImageData(TS, TS);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x >> 1, y >> 1), o = (y * TS + x) * 4; if (c) { img.data[o] = Math.min(255, c[0]); img.data[o + 1] = Math.min(255, c[1]); img.data[o + 2] = Math.min(255, c[2]); } img.data[o + 3] = 255; }
+  g.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS); }
 function drawTile(name, fn, hi) {
   const i = tile(name), img = actx.createImageData(TS, TS), r = mulberry32(i * 977 + 13);
   let ar = 0, ag = 0, ab = 0, an = 0;
@@ -374,15 +382,27 @@ function buildArt() {
   drawTile('leaves', leafHi('#4a8a2e', 71, false), true); drawTile('pine_leaves', leafHi('#2f6440', 72, true), true);
   const planks = (x, y, r) => { let c = jit(WOOD, r, .07); if (y % 4 === 3) c = sh(c, .62); if (x === ((y >> 2) * 5 + 3) % 16) c = sh(c, .7); if ((x + y * 7) % 13 === 0) c = sh(c, .9); return c; };
   drawTile('planks', planks);
-  const ore = (spec) => (x, y, r) => { const c = stone(x, y, r); const v = voronoi(spec.s, 5, x, y); return v.d > 2.2 && hash3(v.id, 0, 0, spec.s) < .8 ? jit(hexRGB(spec.c[(x + y) % spec.c.length]), r, .15) : c; };
-  drawTile('coal_ore', ore({ s: 3, c: ['#1d1c1c', '#2e2c2b'] }));
-  drawTile('copper_ore', ore({ s: 4, c: ['#d0773a', '#e8964f', '#4fa38c'] }));
-  drawTile('iron_ore', ore({ s: 6, c: ['#d8b49a', '#c29680', '#efd3bd'] }));
+  // ores: chunky pixel flecks on stone, each with a bright highlight and a deeper edge; the glow map carries
+  // the light they give off in the dark, plus a faint halo on the stone right around each fleck
+  const SHAPES = [[[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [2, 0], [1, -1]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[0, 0], [1, 0], [2, 0], [2, -1], [3, -1]], [[0, 0], [1, 0], [2, 0], [3, 0], [1, 1], [2, 1]], [[0, 0], [0, 1]]];
+  const oreLayout = (seed, n) => { const g = new Int8Array(256), r = mulberry32(seed * 7919 + 3); let placed = 0;
+    for (let t = 0; t < 400 && placed < n; t++) { const sh0 = SHAPES[(r() * SHAPES.length) | 0], fx = r() < .5, bx = 1 + ((r() * 12) | 0), by = 2 + ((r() * 11) | 0);
+      const cells = sh0.map(([a, b]) => [bx + (fx ? 3 - a : a), by + b]); if (cells.some(([x, y]) => x < 1 || y < 1 || x > 14 || y > 14)) continue;
+      if (cells.some(([x, y]) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = g[(y + dy) * 16 + x + dx]; if (q > 0 && q < 4) return true; } return false; })) continue;
+      cells.forEach(([x, y], k) => g[y * 16 + x] = k === 0 ? 2 : k === cells.length - 1 && cells.length > 2 ? 3 : 1); placed++; }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (g[y * 16 + x]) continue; let d = 9; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X > 15 || Y > 15) continue; const q = g[Y * 16 + X]; if (q > 0 && q < 4) d = Math.min(d, Math.max(Math.abs(dx), Math.abs(dy))); } if (d === 1) g[y * 16 + x] = 4; else if (d === 2) g[y * 16 + x] = 5; }
+    return g; };
+  const oreTile = (name, seed, n, c, hi, lo, glow, gs = 1) => { const L = oreLayout(seed, n), C = hexRGB(c), H = hexRGB(hi), D = hexRGB(lo), G = hexRGB(glow);
+    drawTile(name, (x, y, r) => { const q = L[y * 16 + x]; return q === 1 ? jit(C, r, .05) : q === 2 ? jit(H, r, .03) : q === 3 ? jit(D, r, .05) : q === 4 ? sh(stone(x, y, r), .8) : stone(x, y, r); });
+    glowTile(name, (x, y) => { const q = L[y * 16 + x], k = q === 1 ? 1 : q === 2 ? 1.15 : q === 3 ? .7 : q === 4 ? .16 : q === 5 ? .06 : 0; if (!k) return null; const w = q === 2 ? .45 : 0; return G.map(v => (v + (255 - v) * w) * k * gs); }); };
+  oreTile('coal_ore', 3, 8, '#2b2623', '#4d433c', '#141110', '#ff8f3a', .4);
+  oreTile('copper_ore', 4, 7, '#e07a32', '#ffbe82', '#97461a', '#ff8a3a');
+  oreTile('iron_ore', 6, 6, '#d9a782', '#f8dcc2', '#a06d4d', '#ffb98a');
+  oreTile('voidsteel_ore', 17, 5, '#9a64ff', '#e6d2ff', '#55289e', '#b46cff');
+  oreTile('glow_ore', 13, 7, '#3ff0dc', '#e0fffa', '#14988a', '#4ffff0');
+  oreTile('tin_ore', 9, 6, '#cfd8e0', '#ffffff', '#8b97a3', '#bfe8ff');
   drawTile('deepstone', (x, y, r) => { let c = jit(hexRGB('#4b4a52'), r, .1); if ((y + (x >> 2)) % 5 === 0) c = sh(c, .82); return c; });
-  drawTile('voidsteel_ore', ore({ s: 17, c: ['#8a5cf0', '#b48cff', '#4a2a9a'] }));
-  drawTile('glow_ore', ore({ s: 13, c: ['#7ff7e6', '#3fe0d0', '#d8fff8'] }));
   drawTile('glow_lamp', (x, y, r) => (x < 1 || x > 14 || y < 1 || y > 14) ? hexRGB('#4a5a60') : jit(hexRGB((x * 3 + y) % 7 ? '#9ffcf0' : '#e8fffb'), r, .08));
-  drawTile('tin_ore', ore({ s: 9, c: ['#dfe3e6', '#b9c0c6', '#f4f6f7'] }));
   const furrow = (base, wet) => (x, y, r) => { let c = jit(hexRGB(base), r, .14); if (y % 4 === 0) c = sh(c, .62); else if (y % 4 === 1) c = sh(c, .82); if (wet && r() < .04) c = sh(c, 1.3); return c; };
   drawTile('farmland', furrow('#7a5a3c'));
   drawTile('farmland_wet', furrow('#4e3824', true));
@@ -411,6 +431,7 @@ function buildArt() {
     return jit(hexRGB(v > .58 ? '#3e1610' : v > .42 ? '#9a2a0e' : Math.abs(v + .2) < .1 ? '#ffe07a' : v < -.55 ? '#ffa733' : '#f25a16'), r, .06); }); }
   drawTile('obsidian', (x, y, r) => { const s = crackAt(43, x, y, 5); return jit(hexRGB(s ? '#5b3f7a' : r() < .06 ? '#3a2c4a' : '#17121e'), r, .08); });
   drawTile('magma', (x, y, r) => { const crack = crackAt(41, x, y, 6) || crackAt(42, x, y, 4); return crack ? jit(hexRGB(r() < .4 ? '#ffd35a' : '#ff7a1e'), r, .12) : jit(hexRGB('#2c2424'), r, .14); });
+  glowTile('magma', (x, y) => crackAt(41, x, y, 6) || crackAt(42, x, y, 4) ? [255, 110, 30] : null);
   drawTile('jungle_leaves', leafHi('#2f8a28', 73, false), true);
   drawTile('fern', cross((x, y, r) => { const yy = 15 - y; for (const [bx, lean] of [[4, -1], [8, 0], [12, 1]]) { const cx = bx + Math.round(yy * lean * .25); if (yy > 1 && yy < 14 && Math.abs(x - cx) <= (yy % 3 === 0 ? 2 : 0)) return jit(hexRGB(yy % 3 ? '#3f8f34' : '#5aae46'), r, .15); } }));
   drawTile('reeds', cross((x, y, r) => { for (const bx of [3, 7, 10, 13]) if (x === bx) { if (y < 5 && bx % 2) return jit(hexRGB('#6b4a2a'), r, .15); if (y > 2) return jit(hexRGB('#7a9a46'), r, .18); } }));
