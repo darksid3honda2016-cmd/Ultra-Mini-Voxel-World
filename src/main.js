@@ -445,9 +445,9 @@ function frame(now) {
     camera.position.set(x + Math.cos(a) * 26, top + 16, z + Math.sin(a) * 26); camera.lookAt(x, top + 2, z);
     game.time = .08 + Math.sin(game.titleT * .02) * .04;
     const s = updateSky(game.time, 0, 0, false, 2); updateWeather(dt, w, camera.position, 0); game.dayF = s.day; hemi.intensity = 1.1; dirL.intensity = .95;
-    UNI.uHeld.value = 0; updateParticles(dt); renderShadows(x, top, z); renderer.render(scene, camera); return;
+    UNI.uHeld.value = 0; updateParticles(dt); renderShadows(x, top, z); renderFrame(); return;
   }
-  if (st === 'loading') { renderer.render(scene, camera); return; }
+  if (st === 'loading') { renderFrame(); return; }
   const active = st === 'play' || st === 'ui' || (st === 'dead' && !P.dead);
   let moving = false;
   if (st !== 'pause') {
@@ -489,7 +489,8 @@ function frame(now) {
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day, bio: AMB.bio, fire: AMB.fire });
   if (st === 'play' || st === 'ui') updateHUD(dt);
   const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
-  renderer.render(scene, camera);
+  BLOOM.on = !(RES.cur && RES.cur <= RES.min + .05); // a device already at its lowest resolution skips bloom to stay smooth
+  renderFrame();
 }
 
 // ---------- boot ----------

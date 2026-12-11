@@ -569,6 +569,29 @@ function buildArt() {
     if (hash3(x >> 1, y >> 2, 3, 9) < .04) c = jit(hexRGB('#5c6b34'), r, .2); return c; }, true);
   drawTile('log_top', (x, y, r) => { const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy) + N2(x, y, 4) * .8; if (d > 14.5) return lit(jit(BARK, r, .12), -.15); if (d > 13.3) return jit(hexRGB('#8a6a43'), r, .08);
     let c = jit(hexRGB('#c49a62'), r, .05); const ring = Math.sin(d * 1.25); c = sh(c, .92 + ring * .1 - d * .006); if (ring > .8) c = sh(c, .74); if (Math.abs(Math.atan2(dy, dx) - .7) < .05 && d > 4) c = sh(c, .62); return c; }, true);
+  // Mini-voxel makeover: natural and building blocks are rebuilt on the engine's own 16x16 pixel grid, each pixel a tiny voxel. Clumps
+  // get a lit edge where they rise above their neighbours and a shaded edge where they drop away, so faces read as built from small cubes,
+  // crisp at any distance. Colours come from the drawn tile, so each block keeps its look, and the glow map follows the same cells.
+  { const VOX = ['stone', 'cobble', 'dirt', 'grass_top', 'grass_side', 'sand', 'gravel', 'sandstone', 'clay', 'snow', 'snow_side', 'log_side', 'log_side_r', 'log_top', 'planks', 'basalt', 'ash', 'magma', 'mud', 'deepstone',
+      'brick', 'stone_bricks', 'mossy_bricks', 'cracked_bricks', 'moss_stone', 'cracked_stone', 'lichen_stone', 'obsidian', 'kiln_side', 'bedrock', 'thatch', 'shingles', 'roots', 'farmland', 'farmland_wet', 'cactus_side', 'cactus_top', 'pine_side',
+      'coal_ore', 'copper_ore', 'tin_ore', 'iron_ore', 'glow_ore', 'voidsteel_ore'];
+    const C = 2, N = TS / C, gctx = glowCv.getContext('2d'), lum = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
+    for (const nm of VOX) { if (!(nm in TILES)) continue; const i = TILES[nm], tx = (i % ATW) * TS, ty = Math.floor(i / ATW) * TS;
+      const img = actx.getImageData(tx, ty, TS, TS), d = img.data, gi = gctx.getImageData(tx, ty, TS, TS), gd = gi.data; let mr = 0, mg = 0, mb = 0;
+      for (let o = 0; o < d.length; o += 4) { mr += d[o]; mg += d[o + 1]; mb += d[o + 2]; } const np = TS * TS; mr /= np; mg /= np; mb /= np;
+      const cell = [], glow = [];
+      for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { let r = 0, g = 0, b = 0, h = [0, 0, 0];
+        for (let y = cy * C; y < cy * C + C; y++) for (let x = cx * C; x < cx * C + C; x++) { const o = (y * TS + x) * 4; r += d[o]; g += d[o + 1]; b += d[o + 2]; for (let k = 0; k < 3; k++) h[k] = Math.max(h[k], gd[o + k]); }
+        const n = C * C; cell.push([mr + (r / n - mr) * 1.18, mg + (g / n - mg) * 1.18, mb + (b / n - mb) * 1.18]); glow.push(h); }
+      const L = cell.map(lum), at = (x, y) => L[((y + N) % N) * N + ((x + N) % N)];
+      for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { const j = cy * N + cx, l = L[j];
+        // a cell brighter than the one above-left catches light; one darker than the one below-right sits in its shadow
+        const up = l - (at(cx, cy - 1) + at(cx - 1, cy)) / 2, dn = l - (at(cx, cy + 1) + at(cx + 1, cy)) / 2, k = 1 + clamp(up / 255, -.12, .12) * .9 + clamp(dn / 255, -.12, .12) * .5;
+        const c = cell[j];
+        for (let y = cy * C; y < cy * C + C; y++) for (let x = cx * C; x < cx * C + C; x++) { const o = (y * TS + x) * 4, e = (y === cy * C && up > 6 ? 1.07 : 1) * (y === cy * C + C - 1 && dn > 6 ? .93 : 1);
+          d[o] = clamp(c[0] * k * e, 0, 255); d[o + 1] = clamp(c[1] * k * e, 0, 255); d[o + 2] = clamp(c[2] * k * e, 0, 255); d[o + 3] = 255; gd[o] = glow[j][0]; gd[o + 1] = glow[j][1]; gd[o + 2] = glow[j][2]; } }
+      actx.putImageData(img, tx, ty); gctx.putImageData(gi, tx, ty);
+      tileAvg[i] = [mr, mg, mb]; const gr = []; for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) { let r0 = 0, g0 = 0, b0 = 0; for (let y = gy * 8; y < gy * 8 + 8; y++) for (let x = gx * 8; x < gx * 8 + 8; x++) { const o = (y * TS + x) * 4; r0 += d[o]; g0 += d[o + 1]; b0 += d[o + 2]; } gr.push([r0 / 64, g0 / 64, b0 / 64, 1]); } tileGrid[i] = gr; } }
   for (let s = 0; s < 4; s++) drawTile('crack' + s, (x, y) => crackAt(200 + s, x, y, 2 + s * 3) ? [20, 15, 10, 220] : [0, 0, 0, 0]);
 }
 
