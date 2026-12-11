@@ -1,4 +1,4 @@
-// ===== Unified World Voxel Core: sparse chunks, macro 1 m blocks + 25 cm micro tier, generation, lighting, meshing, fluids =====
+// ===== Unified World Voxel Core: sparse chunks, macro 1 m blocks + octree micro tier (to about 1 mm), generation, lighting, meshing, fluids =====
 const FACES = [
   { d: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], s: .8, uv: p => [1 - p[2], p[1]] },
   { d: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], s: .8, uv: p => [p[2], p[1]] },
@@ -75,26 +75,25 @@ class World {
     if (lx === 0) m(cx - 1, cz); if (lx === CS - 1) m(cx + 1, cz); if (lz === 0) m(cx, cz - 1); if (lz === CS - 1) m(cx, cz + 1);
     if (lx === 0 && lz === 0) m(cx - 1, cz - 1); if (lx === CS - 1 && lz === CS - 1) m(cx + 1, cz + 1); if (lx === 0 && lz === CS - 1) m(cx - 1, cz + 1); if (lx === CS - 1 && lz === 0) m(cx + 1, cz - 1);
   }
-  // ---------- micro tier ----------
+  // ---------- micro tier (octree, down to about 1 mm) ----------
   getMicro(x, y, z) { return this.micro.get(pk(x, y, z)); }
-  subdivide(x, y, z, res = MN) {
-    const id = this.get(x, y, z);
-    if (id === B.micro) { const m = this.getMicro(x, y, z); if (m && mres(m) < res) { const f = new Uint8Array(MF * MF * MF), k = MF / MN; for (let i = 0; i < f.length; i++) { const fx = i % MF, fz = ((i / MF) | 0) % MF, fy = (i / (MF * MF)) | 0; f[i] = m[((fx / k) | 0) + ((fz / k) | 0) * MN + ((fy / k) | 0) * MN * MN]; } this.micro.set(pk(x, y, z), f); return f; } return m; }
-    const r = res > MN ? MF : MN, m = new Uint8Array(r * r * r); if (id !== B.air && !isLiquid(id)) m.fill(id);
-    this.micro.set(pk(x, y, z), m); this.set(x, y, z, B.micro, { keepMicro: true }); return m;
-  }
-  setSub(x, y, z, sx, sy, sz, id, res = MN) {
-    let m = this.subdivide(x, y, z, res); const r = mres(m);
-    if (r > res) { const k = r / res; for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) for (let c = 0; c < k; c++) m[(sx * k + a) + (sz * k + c) * r + (sy * k + b) * r * r] = id; }
-    else m[sx + sz * r + sy * r * r] = id;
-    let any = false, all = true; const f = m[0]; for (let i = 0; i < m.length; i++) { if (m[i]) any = true; if (m[i] !== f) all = false; }
-    if (!any) { this.set(x, y, z, B.air); return; }
-    if (all && f && isOpq(f)) { this.set(x, y, z, f); return; }
-    const c = this.chunkAt(x, z); if (c) { c.dirty = true; this.markDirty(c.cx, c.cz, x - c.cx * CS, z - c.cz * CS); }
+  // paint box b (block-local, aligned to the cell size) with id inside block (x, y, z); 0 carves it away
+  setMicroBox(x, y, z, b, id) {
+    const cur = this.get(x, y, z), k = pk(x, y, z);
+    const root = cur === B.micro ? (this.getMicro(x, y, z) || 0) : (cur === B.air || isLiquid(cur)) ? 0 : cur;
+    const n = octPaint(root, 0, 0, 0, 1, b, id, OCT_MAX);
+    if (n === root) return false;
+    if (typeof n === 'number') { this.micro.delete(k); this.set(x, y, z, n || B.air); return true; }
+    this.micro.set(k, n);
+    if (cur !== B.micro) this.set(x, y, z, B.micro, { keepMicro: true });
+    else { const c = this.chunkAt(x, z); if (c) { c.dirty = true; this.markDirty(c.cx, c.cz, x - c.cx * CS, z - c.cz * CS); } }
+    return true;
   }
   // ---------- generation ----------
-  generate(cx, cz) {
-    const d = new Uint8Array(CS * CS * WH), hm = new Int16Array(CS * CS), cols = [];
+  // Terrain, caves, plants, trees and hidden rooms for one chunk. Pure (seed in, blocks out), so it also runs inside
+  // the background world builder (a Web Worker); generate() then adds edits, structures, heights and lights.
+  genCore(cx, cz) {
+    const d = new Uint8Array(CS * CS * WH), cols = [], chests = [];
     const ox = cx * CS, oz = cz * CS, n = this.nc, o = this.no, S = this.seed;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const wx = ox + lx, wz = oz + lz, col = this.column(wx, wz); cols.push(col); const h = col.h;
@@ -125,7 +124,6 @@ class World {
         d[cidx(lx, y, lz)] = id;
       }
     }
-    const c = { cx, cz, d, hm, dirty: true, mesh: null, wmesh: null };
     const st = (lx, y, lz, id, onlyAir) => { if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || y < 1 || y >= WH) return; const i = cidx(lx, y, lz); if (onlyAir && d[i] !== B.air && !BLOCKS[d[i]].cutout) return; d[i] = id; };
     const at = (lx, y, lz) => d[cidx(lx, y, lz)];
     // surface top index per column before decoration
@@ -136,6 +134,7 @@ class World {
     // vegetation
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const wx = ox + lx, wz = oz + lz, col = cols[lx + lz * CS], y = top[lx + lz * CS], s = at(lx, y, lz), r = hash3(wx, 7, wz, S), r2 = hash3(wx, 3, wz, S + 1);
+      if (at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && (s === B.sand || s === B.gravel || s === B.clay || s === B.dirt)) { if (r < .14) { st(lx, y + 1, lz, B.seagrass); if (r < .04 && at(lx, y + 3, lz) === B.water) st(lx, y + 2, lz, B.seagrass); } continue; }
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
       if (s === B.grass || s === B.snow) {
@@ -163,9 +162,16 @@ class World {
         }
         for (let x = 5; x <= 10; x++) for (let z = 5; z <= 10; z++) st(x, cyb + 1, z, (x + z) % 2 ? B.planks : B.cobble);
         for (let y = cyb + 2; y <= cyb + 4; y++) { st(5, y, 5, B.log); st(10, y, 10, B.log); }
-        st(7, cyb + 2, 7, B.chest); this.genChests.add(pk(ox + 7, cyb + 2, oz + 7));
+        st(7, cyb + 2, 7, B.chest); chests.push(pk(ox + 7, cyb + 2, oz + 7));
       }
     }
+    return { d, chests };
+  }
+  generate(cx, cz, pre) {
+    const g = pre || this.genCore(cx, cz), d = g.d, ox = cx * CS, oz = cz * CS, hm = new Int16Array(CS * CS);
+    for (const k of g.chests) this.genChests.add(k);
+    const c = { cx, cz, d, hm, dirty: true, mesh: null, wmesh: null };
+    const st = (lx, y, lz, id, onlyAir) => { if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || y < 1 || y >= WH) return; const i = cidx(lx, y, lz); if (onlyAir && d[i] !== B.air && !BLOCKS[d[i]].cutout) return; d[i] = id; };
     // structures (adventure maps)
     const sl = this.struct.get(ck(cx, cz)); if (sl) for (const s of sl) st(s[0] - ox, s[1], s[2] - oz, s[3]);
     // persistent edits
@@ -198,7 +204,7 @@ class World {
       case 'cube': return (b.solid || sel) ? [[0, 0, 0, 1, 1, 1]] : null;
       case 'slab': return [[0, 0, 0, 1, .5, 1]];
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
-      case 'micro': { const m = this.getMicro(x, y, z); if (!m) return null; const r = mres(m), out = [], s = 1 / r; for (let sy = 0; sy < r; sy++) for (let sz = 0; sz < r; sz++) for (let sx = 0; sx < r;) { const i = sx + sz * r + sy * r * r; if (!m[i]) { sx++; continue; } let e = sx + 1; while (e < r && m[e + sz * r + sy * r * r]) e++; out.push([sx * s, sy * s, sz * s, e * s, (sy + 1) * s, (sz + 1) * s, i]); sx = e; } return out; }
+      case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
@@ -236,7 +242,6 @@ class World {
 const PLANT_BOX = [[.15, .15, .85, .85], [.85, .15, .15, .85]];
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
-const mres = m => m.length === 64 ? 4 : 16;
 const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
 const GF_T = new Int16Array(CS * CS * WH * 6), GF_L = new Float32Array(CS * CS * WH * 6 * 12), GF_F = new Uint8Array(CS * CS * WH * 6);
 const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [0, 1, 2].filter(i => i !== n); return { n, u: o[0], v: o[1] }; });
@@ -275,38 +280,27 @@ function meshChunk(w, c, lod = 0) {
       quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6);
     }
   };
-  // carved block: greedy per face slice
-  const microCell = (m, r, ix, iy, iz) => m[ix + iz * r + iy * r * r];
-  const microSolidAt = (x, y, z, fx, fy, fz) => { // fx.. fractional position inside neighbouring block (x,y,z local)
-    const nid = g(x, y, z); if (isOpq(nid)) return true; if (nid !== B.micro) return false;
-    const nm = w.getMicro(ox + x, y, oz + z); if (!nm) return false; const nr = mres(nm);
-    const n = microCell(nm, nr, Math.min(nr - 1, Math.floor(fx * nr)), Math.min(nr - 1, Math.floor(fy * nr)), Math.min(nr - 1, Math.floor(fz * nr))); return !!n && isOpq(n);
-  };
-  const microMesh = (x, y, z, m) => {
-    const r = mres(m), s = 1 / r, lt = light(x, y, z), mask = new Int16Array(r * r), q = [0, 0, 0];
-    for (let f = 0; f < 6; f++) {
-      const F = FACES[f], A = AXES[f], dn = F.d[A.n];
-      for (let a = 0; a < r; a++) {
-        mask.fill(0); let any = false;
-        for (let iv = 0; iv < r; iv++) for (let iu = 0; iu < r; iu++) {
-          q[A.n] = a; q[A.u] = iu; q[A.v] = iv; const id = microCell(m, r, q[0], q[1], q[2]); if (!id) continue;
-          const t = a + dn; let cov;
-          if (t >= 0 && t < r) { q[A.n] = t; const n = microCell(m, r, q[0], q[1], q[2]); cov = !!n && isOpq(n); }
-          else { const nb = [x, y, z]; nb[A.n] += dn; const fr = [(q[0] + .5) * s, (q[1] + .5) * s, (q[2] + .5) * s]; fr[A.n] = t < 0 ? 1 - s / 2 : s / 2; cov = microSolidAt(nb[0], nb[1], nb[2], fr[0], fr[1], fr[2]); }
-          if (!cov) { mask[iu + iv * r] = id; any = true; }
-        }
-        if (!any) continue;
-        for (let iv = 0; iv < r; iv++) for (let iu = 0; iu < r;) {
-          const id = mask[iu + iv * r]; if (!id) { iu++; continue; }
-          let wd = 1; while (iu + wd < r && mask[iu + wd + iv * r] === id) wd++;
-          let ht = 1; grow: while (iv + ht < r) { for (let k = 0; k < wd; k++) if (mask[iu + k + (iv + ht) * r] !== id) break grow; ht++; }
-          for (let j = 0; j < ht; j++) for (let k = 0; k < wd; k++) mask[iu + k + (iv + j) * r] = 0;
-          const b0 = [0, 0, 0], b1 = [0, 0, 0]; b0[A.n] = a * s; b1[A.n] = (a + 1) * s; b0[A.u] = iu * s; b1[A.u] = (iu + wd) * s; b0[A.v] = iv * s; b1[A.v] = (iv + ht) * s;
-          face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lt);
-          iu += wd;
-        }
+  // carved block: walk the octree leaves; a face is drawn where the matching cell next to it is not solid.
+  // When the neighbour is split finer, the face is split with it, so faces between mixed sizes stay exact.
+  const octMesh = (x, y, z, root) => {
+    const lt = light(x, y, z), b0 = [0, 0, 0], b1 = [0, 0, 0];
+    const nbNode = (D, cx, cy, cz, s) => { // node of size s next to cell (cx, cy, cz) in direction D
+      const nx = cx + D[0] * s, ny = cy + D[1] * s, nz = cz + D[2] * s;
+      if (nx >= 0 && nx < 1 && ny >= 0 && ny < 1 && nz >= 0 && nz < 1) return octRegion(root, nx, ny, nz, s);
+      const bx = x + D[0], by = y + D[1], bz = z + D[2], nid = g(bx, by, bz);
+      if (nid !== B.micro) return isOpq(nid) ? nid : 0;
+      const nm = w.getMicro(ox + bx, by, oz + bz); return nm ? octRegion(nm, nx - D[0], ny - D[1], nz - D[2], s) : 0;
+    };
+    const emit = (f, A, D, id, cx, cy, cz, s, nb) => {
+      if (typeof nb === 'number') { if (nb && isOpq(nb)) return; b0[0] = cx; b0[1] = cy; b0[2] = cz; b1[0] = cx + s; b1[1] = cy + s; b1[2] = cz + s; face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lt); return; }
+      const h = s / 2, near = D[A.n] > 0 ? 0 : 1; // neighbour children on our side
+      for (let i = 0; i < 8; i++) {
+        const bit = [i & 1, i >> 1 & 1, i >> 2 & 1]; if (bit[A.n] !== near) continue;
+        const mine = bit.slice(); mine[A.n] = 1 - near; // our half that touches the same quarter of the face
+        emit(f, A, D, id, cx + mine[0] * h, cy + mine[1] * h, cz + mine[2] * h, h, nb[i]);
       }
-    }
+    };
+    octEach(root, (id, cx, cy, cz, s) => { if (!id) return; for (let f = 0; f < 6; f++) { const D = FACES[f].d; emit(f, AXES[f], D, id, cx, cy, cz, s, nbNode(D, cx, cy, cz, s)); } });
   };
   // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
   GF_T.fill(-1);
@@ -343,7 +337,7 @@ function meshChunk(w, c, lod = 0) {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
       cross(x, y, z, b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
-      const m = w.getMicro(ox + x, y, oz + z); if (m) microMesh(x, y, z, m);
+      const m = w.getMicro(ox + x, y, oz + z); if (m) octMesh(x, y, z, m);
     } else {
       const lt = light(x, y, z), F6 = b.faces;
       const cullEdge = (f, b0, b1) => { const D = FACES[f].d; const onEdge = (D[0] === 1 && b1[0] === 1) || (D[0] === -1 && b0[0] === 0) || (D[1] === 1 && b1[1] === 1) || (D[1] === -1 && b0[1] === 0) || (D[2] === 1 && b1[2] === 1) || (D[2] === -1 && b0[2] === 0); return onEdge && isOpq(g(x + D[0], y + D[1], z + D[2])); };

@@ -128,8 +128,9 @@ function neighborsReady(cx, cz) { const w = game.w; for (let a = -1; a <= 1; a++
 function stream(px, pz, budget) {
   const w = game.w, R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), t0 = performance.now();
   for (const [key, c] of w.chunks) if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > R + 2) { w.unload(key); dropMesh(key); }
-  let gen = 0, msh = 0;
-  for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { w.generate(cx, cz); gen++; } }
+  // chunks next to the player are built at once; the rest come from the background builder
+  let gen = genCollect(w, pcx, pcz, R), msh = 0;
+  for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { if (Math.max(Math.abs(a), Math.abs(b)) <= 1 || !genRequest(w, cx, cz)) { w.generate(cx, cz); gen++; } } }
   for (const [a, b, d2] of RING) {
     if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
@@ -152,7 +153,7 @@ function saveGame(quiet) {
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
     edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
-  for (const [k, u] of w.micro) data.micro[k] = b64(u);
+  for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
   const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
   const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '' }); setIndex(idx);
@@ -181,11 +182,11 @@ function startWorld(cfg, save) {
     spawn = map.spawn;
   } else { spawn = findLand(w, 0, 0, c => c.bio === 'forest' && c.h < SEA + 14); const c0 = w.column(spawn[0], spawn[1]); if (c0.bio !== 'forest') spawn = findLand(w, 0, 0, c => c.bio === 'plains'); }
   game.spawnXZ = spawn;
-  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200;
+  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0;
   if (save) {
-    game.time = save.time; game.day = save.day; game.rain = save.rain; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
+    game.time = save.time; game.day = save.day; game.rain = save.rain; WX.wet = save.rain || 0; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
     for (const k in save.edits) { const a = save.edits[k], e = new Map(); for (let i = 0; i < a.length; i += 2) e.set(a[i], a[i + 1]); w.edits.set(k, e); }
-    for (const k in save.micro) w.micro.set(k, unb64(save.micro[k]));
+    for (const k in save.micro) w.micro.set(k, octDecode(unb64(save.micro[k])));
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
@@ -352,6 +353,7 @@ function updateHUD(dt) {
   const pills = [`Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
   if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
+  if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
   if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
   $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
   // compass
@@ -389,7 +391,7 @@ function frame(now) {
     const a = game.titleT * .05, top = Math.max(SEA, w.loaded(x, z) ? w.topAt(x, z) : SEA);
     camera.position.set(x + Math.cos(a) * 26, top + 16, z + Math.sin(a) * 26); camera.lookAt(x, top + 2, z);
     game.time = .08 + Math.sin(game.titleT * .02) * .04;
-    const s = updateSky(game.time, 0, 0, false, 2); game.dayF = s.day; hemi.intensity = 1.1; dirL.intensity = .95;
+    const s = updateSky(game.time, 0, 0, false, 2); updateWeather(dt, w, camera.position, 0); game.dayF = s.day; hemi.intensity = 1.1; dirL.intensity = .95;
     UNI.uHeld.value = 0; updateParticles(dt); renderShadows(x, top, z); renderer.render(scene, camera); return;
   }
   if (st === 'loading') { renderer.render(scene, camera); return; }
@@ -421,7 +423,7 @@ function frame(now) {
   const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
   const inWater = isLiquid(w.get(cx, cy, cz));
-  const s = updateSky(game.time, game.rain, under, inWater, game.R); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
+  const s = updateSky(game.time, game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
@@ -439,7 +441,7 @@ function frame(now) {
 // ---------- boot ----------
 function boot() {
   if (EDITION === 'pc') { document.title += ' · PC'; const v = document.querySelector('.mver'); if (v) v.textContent = 'PC build · progress saves in this browser'; }
-  try { buildArt(); initRenderer(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
+  try { buildArt(); initRenderer(); initWeather(); genInit(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);
   window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, craft, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };

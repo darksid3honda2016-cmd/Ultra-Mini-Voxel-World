@@ -451,6 +451,8 @@ defB('flower_red', 'Red poppy', plant); defB('flower_yellow', 'Sunbell', plant);
 defB('berry_bush', 'Berry bush', Object.assign({}, plant, { hard: .3 }));
 defB('bush_empty', 'Picked bush', Object.assign({}, plant, { hard: .3, drop: 'berry_bush' }));
 defB('deadbush', 'Dead bush', Object.assign({}, plant, { drop: 'stick' }));
+// sea grass grows on lake and sea floors; it counts as water (so the water around it stays whole) and sways in the current
+defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, hard: Infinity, drop: null }));
 defB('cactus', 'Cactus', { hard: .8, tex: ['cactus_top', 'cactus_top', 'cactus_side'] });
 defB('torch', 'Torch', Object.assign({}, plant, { light: 12 }));
 defB('campfire', 'Campfire', { solid: false, opaque: false, shape: 'campfire', hard: 1, tool: 'axe', light: 14, tex: 'log_side' });
@@ -482,7 +484,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -509,6 +511,7 @@ defI('iron_axe', 'Iron axe', tl('axe', 4, 7, 6, 520));
 defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
 defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
 defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
+defI('precision_chisel', 'Precision chisel', tl('chisel', 2, 1, 1, 900, { precise: true }));
 defI('hide_armor', 'Hide armor', { stack: 1, armor: .22 });
 defI('copper_armor', 'Copper armor', { stack: 1, armor: .38 });
 defI('iron_armor', 'Iron armor', { stack: 1, armor: .52 });
@@ -520,7 +523,7 @@ const RECIPES = [
   ['club', 1, [['log', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
   ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'hand'], ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'],
   ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'], ['campfire', 1, [['log', 2], ['stick', 2], ['flint', 1]], 'hand'],
-  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
+  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
   ['stone_pick', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'], ['stone_axe', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'],
   ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'], ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
   ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
@@ -611,6 +614,7 @@ function buildArt() {
   drawTile('flower_red', flower('#d9332b')); drawTile('flower_yellow', flower('#f0b72c')); drawTile('flower_blue', flower('#4a6fe0'));
   const bush = berry => cross((x, y, r) => { const d = Math.hypot(x - 8, (y - 9) * 1.2); if (d > 7) return; if (berry && hash3(x, y, 0, 11) < .12) return hexRGB('#c8233a'); return r() < .12 ? null : jit(hexRGB('#2f6a2a'), r, .3); });
   drawTile('berry_bush', bush(true)); drawTile('bush_empty', bush(false));
+  drawTile('seagrass', cross((x, y, r) => { for (const bx of [2, 5, 7, 10, 12, 14]) { const sw = Math.round(Math.sin(y * .5 + bx) * 1.2); if (x === bx + sw && y > 1 + (bx * 5) % 6) return jit(hexRGB(bx % 3 ? '#3f8a5a' : '#5aa86a'), r, .25); } }));
   drawTile('deadbush', cross((x, y, r) => { if (crackAt(17, x, 15 - y, 4) && y > 3) return jit(hexRGB('#8a6a3a'), r, .2); }));
   drawTile('cactus_side', (x, y, r) => { let c = jit(hexRGB('#3f8a3c'), r, .1); if (x % 4 === 1) c = sh(c, .78); if (x % 4 === 3 && y % 5 === 2) c = hexRGB('#e8e2b0'); return c; });
   drawTile('cactus_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 5 ? '#6ab04f' : '#3f8a3c'), r, .1));
@@ -741,7 +745,72 @@ function itemIcon(id) {
   return iconCache[id] = c.toDataURL();
 }
 for (const k of ['stone', 'dirt', 'grass', 'sand', 'gravel', 'clay', 'sandstone', 'snow', 'log', 'log_x', 'log_z', 'pine_log', 'leaves', 'pine_leaves', 'moss_stone', 'lichen_stone', 'cracked_stone', 'coal_ore', 'copper_ore', 'iron_ore', 'tallgrass', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'bush_empty', 'deadbush', 'cactus', 'roots']) BLOCKS[B[k]].natural = true;
-// ===== Unified World Voxel Core: sparse chunks, macro 1 m blocks + 25 cm micro tier, generation, lighting, meshing, fluids =====
+// ===== Octree storage for carved blocks =====
+// A carved block is an octree over its 1 m cube. A leaf is a block id (0 = air); a branch is an array of 8 children,
+// child index = x | y << 1 | z << 2. Only carved parts are split, so a block with one 1 mm notch costs about 80 nodes,
+// where a dense grid at that size would need a billion cells. Depth 10 cells are 1/1024 m, just under 1 mm.
+const OCT_MAX = 10, OCT_COL = 4; // finest carve depth; collision boxes stop at 6.25 cm
+const CARVE = [1 / 4, 1 / 16, 1 / 64, 1 / 256, 1 / 1024];
+const carveName = s => s >= .01 ? Math.round(s * 1000) / 10 + ' cm' : Math.round(s * 10000) / 10 + ' mm';
+function octMerge(ch) { const a = ch[0]; if (typeof a !== 'number') return ch; for (let i = 1; i < 8; i++) if (ch[i] !== a) return ch; return a; }
+function octGet(n, x, y, z) { // x, y, z inside [0,1)
+  while (typeof n !== 'number') { x *= 2; y *= 2; z *= 2; const ix = x >= 1 ? 1 : 0, iy = y >= 1 ? 1 : 0, iz = z >= 1 ? 1 : 0; n = n[ix | iy << 1 | iz << 2]; x -= ix; y -= iy; z -= iz; }
+  return n;
+}
+// the node that covers the aligned cube of size s at (x, y, z): a leaf id or a branch
+function octRegion(n, x, y, z, s) {
+  let cs = 1, ox = 0, oy = 0, oz = 0;
+  while (typeof n !== 'number' && cs > s * 1.5) { cs /= 2; const ix = x >= ox + cs ? 1 : 0, iy = y >= oy + cs ? 1 : 0, iz = z >= oz + cs ? 1 : 0; ox += ix * cs; oy += iy * cs; oz += iz * cs; n = n[ix | iy << 1 | iz << 2]; }
+  return n;
+}
+// set every cell inside box b = [x0, y0, z0, x1, y1, z1] (aligned to the grid of depth d) to id; returns the new node
+function octPaint(n, ox, oy, oz, s, b, id, d) {
+  if (b[0] >= ox + s || b[3] <= ox || b[1] >= oy + s || b[4] <= oy || b[2] >= oz + s || b[5] <= oz) return n;
+  if (b[0] <= ox && b[3] >= ox + s && b[1] <= oy && b[4] >= oy + s && b[2] <= oz && b[5] >= oz + s) return id;
+  if (d <= 0) return id;
+  const ch = typeof n === 'number' ? [n, n, n, n, n, n, n, n] : n.slice(), h = s / 2;
+  for (let i = 0; i < 8; i++) ch[i] = octPaint(ch[i], ox + (i & 1) * h, oy + (i >> 1 & 1) * h, oz + (i >> 2 & 1) * h, h, b, id, d - 1);
+  return octMerge(ch);
+}
+function octEach(n, fn, ox = 0, oy = 0, oz = 0, s = 1) {
+  if (typeof n === 'number') { fn(n, ox, oy, oz, s); return; }
+  const h = s / 2; for (let i = 0; i < 8; i++) octEach(n[i], fn, ox + (i & 1) * h, oy + (i >> 1 & 1) * h, oz + (i >> 2 & 1) * h, h);
+}
+function octFill(n) { if (typeof n === 'number') return n ? 1 : 0; let f = 0; for (let i = 0; i < 8; i++) f += octFill(n[i]); return f / 8; }
+// collision boxes: leaves to 6.25 cm, finer detail counts as solid when at least half full (cached per root)
+const OCT_BOX = new WeakMap();
+function octBoxes(root) {
+  let out = OCT_BOX.get(root); if (out) return out; out = [];
+  const rec = (n, ox, oy, oz, s, d) => {
+    if (typeof n !== 'number' && d >= OCT_COL) n = octFill(n) >= .5 ? 1 : 0;
+    if (typeof n === 'number') { if (n) out.push([ox, oy, oz, ox + s, oy + s, oz + s]); return; }
+    const h = s / 2; for (let i = 0; i < 8; i++) rec(n[i], ox + (i & 1) * h, oy + (i >> 1 & 1) * h, oz + (i >> 2 & 1) * h, h, d + 1);
+  };
+  rec(root, 0, 0, 0, 1, 0); OCT_BOX.set(root, out); return out;
+}
+// nearest solid leaf hit by a ray (o, d in block-local coords): { t, n }
+function octRay(root, o, d, maxT) {
+  let best = null;
+  const rec = (n, ox, oy, oz, s) => {
+    const h = rayBox(o, d, [ox, oy, oz, ox + s, oy + s, oz + s]); if (!h || h.t > maxT || (best && h.t >= best.t)) return;
+    if (typeof n === 'number') { if (n) best = h; return; }
+    const hs = s / 2; for (let i = 0; i < 8; i++) rec(n[i], ox + (i & 1) * hs, oy + (i >> 1 & 1) * hs, oz + (i >> 2 & 1) * hs, hs);
+  };
+  rec(root, 0, 0, 0, 1); return best;
+}
+// save format: 254, then pre-order nodes (255 = branch, anything else = leaf id)
+function octEncode(root) { const a = [254]; const rec = n => { if (typeof n === 'number') { a.push(n); return; } a.push(255); for (let i = 0; i < 8; i++) rec(n[i]); }; rec(root); return Uint8Array.from(a); }
+function octDecode(u) {
+  if (u[0] !== 254) return octFromDense(u); // saves from before octrees held a 4 or 16 cell grid
+  let i = 1; const rec = () => { const v = u[i++]; if (v !== 255) return v; const ch = []; for (let k = 0; k < 8; k++) ch.push(rec()); return octMerge(ch); };
+  return rec();
+}
+function octFromDense(m) {
+  const r = m.length === 64 ? 4 : 16;
+  const rec = (x, y, z, sz) => { if (sz === 1) return m[x + z * r + y * r * r]; const h = sz / 2, ch = []; for (let i = 0; i < 8; i++) ch.push(rec(x + (i & 1) * h, y + (i >> 1 & 1) * h, z + (i >> 2 & 1) * h, h)); return octMerge(ch); };
+  return rec(0, 0, 0, r);
+}
+// ===== Unified World Voxel Core: sparse chunks, macro 1 m blocks + octree micro tier (to about 1 mm), generation, lighting, meshing, fluids =====
 const FACES = [
   { d: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], s: .8, uv: p => [1 - p[2], p[1]] },
   { d: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], s: .8, uv: p => [p[2], p[1]] },
@@ -818,26 +887,25 @@ class World {
     if (lx === 0) m(cx - 1, cz); if (lx === CS - 1) m(cx + 1, cz); if (lz === 0) m(cx, cz - 1); if (lz === CS - 1) m(cx, cz + 1);
     if (lx === 0 && lz === 0) m(cx - 1, cz - 1); if (lx === CS - 1 && lz === CS - 1) m(cx + 1, cz + 1); if (lx === 0 && lz === CS - 1) m(cx - 1, cz + 1); if (lx === CS - 1 && lz === 0) m(cx + 1, cz - 1);
   }
-  // ---------- micro tier ----------
+  // ---------- micro tier (octree, down to about 1 mm) ----------
   getMicro(x, y, z) { return this.micro.get(pk(x, y, z)); }
-  subdivide(x, y, z, res = MN) {
-    const id = this.get(x, y, z);
-    if (id === B.micro) { const m = this.getMicro(x, y, z); if (m && mres(m) < res) { const f = new Uint8Array(MF * MF * MF), k = MF / MN; for (let i = 0; i < f.length; i++) { const fx = i % MF, fz = ((i / MF) | 0) % MF, fy = (i / (MF * MF)) | 0; f[i] = m[((fx / k) | 0) + ((fz / k) | 0) * MN + ((fy / k) | 0) * MN * MN]; } this.micro.set(pk(x, y, z), f); return f; } return m; }
-    const r = res > MN ? MF : MN, m = new Uint8Array(r * r * r); if (id !== B.air && !isLiquid(id)) m.fill(id);
-    this.micro.set(pk(x, y, z), m); this.set(x, y, z, B.micro, { keepMicro: true }); return m;
-  }
-  setSub(x, y, z, sx, sy, sz, id, res = MN) {
-    let m = this.subdivide(x, y, z, res); const r = mres(m);
-    if (r > res) { const k = r / res; for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) for (let c = 0; c < k; c++) m[(sx * k + a) + (sz * k + c) * r + (sy * k + b) * r * r] = id; }
-    else m[sx + sz * r + sy * r * r] = id;
-    let any = false, all = true; const f = m[0]; for (let i = 0; i < m.length; i++) { if (m[i]) any = true; if (m[i] !== f) all = false; }
-    if (!any) { this.set(x, y, z, B.air); return; }
-    if (all && f && isOpq(f)) { this.set(x, y, z, f); return; }
-    const c = this.chunkAt(x, z); if (c) { c.dirty = true; this.markDirty(c.cx, c.cz, x - c.cx * CS, z - c.cz * CS); }
+  // paint box b (block-local, aligned to the cell size) with id inside block (x, y, z); 0 carves it away
+  setMicroBox(x, y, z, b, id) {
+    const cur = this.get(x, y, z), k = pk(x, y, z);
+    const root = cur === B.micro ? (this.getMicro(x, y, z) || 0) : (cur === B.air || isLiquid(cur)) ? 0 : cur;
+    const n = octPaint(root, 0, 0, 0, 1, b, id, OCT_MAX);
+    if (n === root) return false;
+    if (typeof n === 'number') { this.micro.delete(k); this.set(x, y, z, n || B.air); return true; }
+    this.micro.set(k, n);
+    if (cur !== B.micro) this.set(x, y, z, B.micro, { keepMicro: true });
+    else { const c = this.chunkAt(x, z); if (c) { c.dirty = true; this.markDirty(c.cx, c.cz, x - c.cx * CS, z - c.cz * CS); } }
+    return true;
   }
   // ---------- generation ----------
-  generate(cx, cz) {
-    const d = new Uint8Array(CS * CS * WH), hm = new Int16Array(CS * CS), cols = [];
+  // Terrain, caves, plants, trees and hidden rooms for one chunk. Pure (seed in, blocks out), so it also runs inside
+  // the background world builder (a Web Worker); generate() then adds edits, structures, heights and lights.
+  genCore(cx, cz) {
+    const d = new Uint8Array(CS * CS * WH), cols = [], chests = [];
     const ox = cx * CS, oz = cz * CS, n = this.nc, o = this.no, S = this.seed;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const wx = ox + lx, wz = oz + lz, col = this.column(wx, wz); cols.push(col); const h = col.h;
@@ -868,7 +936,6 @@ class World {
         d[cidx(lx, y, lz)] = id;
       }
     }
-    const c = { cx, cz, d, hm, dirty: true, mesh: null, wmesh: null };
     const st = (lx, y, lz, id, onlyAir) => { if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || y < 1 || y >= WH) return; const i = cidx(lx, y, lz); if (onlyAir && d[i] !== B.air && !BLOCKS[d[i]].cutout) return; d[i] = id; };
     const at = (lx, y, lz) => d[cidx(lx, y, lz)];
     // surface top index per column before decoration
@@ -879,6 +946,7 @@ class World {
     // vegetation
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const wx = ox + lx, wz = oz + lz, col = cols[lx + lz * CS], y = top[lx + lz * CS], s = at(lx, y, lz), r = hash3(wx, 7, wz, S), r2 = hash3(wx, 3, wz, S + 1);
+      if (at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && (s === B.sand || s === B.gravel || s === B.clay || s === B.dirt)) { if (r < .14) { st(lx, y + 1, lz, B.seagrass); if (r < .04 && at(lx, y + 3, lz) === B.water) st(lx, y + 2, lz, B.seagrass); } continue; }
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
       if (s === B.grass || s === B.snow) {
@@ -906,9 +974,16 @@ class World {
         }
         for (let x = 5; x <= 10; x++) for (let z = 5; z <= 10; z++) st(x, cyb + 1, z, (x + z) % 2 ? B.planks : B.cobble);
         for (let y = cyb + 2; y <= cyb + 4; y++) { st(5, y, 5, B.log); st(10, y, 10, B.log); }
-        st(7, cyb + 2, 7, B.chest); this.genChests.add(pk(ox + 7, cyb + 2, oz + 7));
+        st(7, cyb + 2, 7, B.chest); chests.push(pk(ox + 7, cyb + 2, oz + 7));
       }
     }
+    return { d, chests };
+  }
+  generate(cx, cz, pre) {
+    const g = pre || this.genCore(cx, cz), d = g.d, ox = cx * CS, oz = cz * CS, hm = new Int16Array(CS * CS);
+    for (const k of g.chests) this.genChests.add(k);
+    const c = { cx, cz, d, hm, dirty: true, mesh: null, wmesh: null };
+    const st = (lx, y, lz, id, onlyAir) => { if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || y < 1 || y >= WH) return; const i = cidx(lx, y, lz); if (onlyAir && d[i] !== B.air && !BLOCKS[d[i]].cutout) return; d[i] = id; };
     // structures (adventure maps)
     const sl = this.struct.get(ck(cx, cz)); if (sl) for (const s of sl) st(s[0] - ox, s[1], s[2] - oz, s[3]);
     // persistent edits
@@ -941,7 +1016,7 @@ class World {
       case 'cube': return (b.solid || sel) ? [[0, 0, 0, 1, 1, 1]] : null;
       case 'slab': return [[0, 0, 0, 1, .5, 1]];
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
-      case 'micro': { const m = this.getMicro(x, y, z); if (!m) return null; const r = mres(m), out = [], s = 1 / r; for (let sy = 0; sy < r; sy++) for (let sz = 0; sz < r; sz++) for (let sx = 0; sx < r;) { const i = sx + sz * r + sy * r * r; if (!m[i]) { sx++; continue; } let e = sx + 1; while (e < r && m[e + sz * r + sy * r * r]) e++; out.push([sx * s, sy * s, sz * s, e * s, (sy + 1) * s, (sz + 1) * s, i]); sx = e; } return out; }
+      case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
@@ -979,7 +1054,6 @@ class World {
 const PLANT_BOX = [[.15, .15, .85, .85], [.85, .15, .15, .85]];
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
-const mres = m => m.length === 64 ? 4 : 16;
 const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
 const GF_T = new Int16Array(CS * CS * WH * 6), GF_L = new Float32Array(CS * CS * WH * 6 * 12), GF_F = new Uint8Array(CS * CS * WH * 6);
 const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [0, 1, 2].filter(i => i !== n); return { n, u: o[0], v: o[1] }; });
@@ -1018,38 +1092,27 @@ function meshChunk(w, c, lod = 0) {
       quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6);
     }
   };
-  // carved block: greedy per face slice
-  const microCell = (m, r, ix, iy, iz) => m[ix + iz * r + iy * r * r];
-  const microSolidAt = (x, y, z, fx, fy, fz) => { // fx.. fractional position inside neighbouring block (x,y,z local)
-    const nid = g(x, y, z); if (isOpq(nid)) return true; if (nid !== B.micro) return false;
-    const nm = w.getMicro(ox + x, y, oz + z); if (!nm) return false; const nr = mres(nm);
-    const n = microCell(nm, nr, Math.min(nr - 1, Math.floor(fx * nr)), Math.min(nr - 1, Math.floor(fy * nr)), Math.min(nr - 1, Math.floor(fz * nr))); return !!n && isOpq(n);
-  };
-  const microMesh = (x, y, z, m) => {
-    const r = mres(m), s = 1 / r, lt = light(x, y, z), mask = new Int16Array(r * r), q = [0, 0, 0];
-    for (let f = 0; f < 6; f++) {
-      const F = FACES[f], A = AXES[f], dn = F.d[A.n];
-      for (let a = 0; a < r; a++) {
-        mask.fill(0); let any = false;
-        for (let iv = 0; iv < r; iv++) for (let iu = 0; iu < r; iu++) {
-          q[A.n] = a; q[A.u] = iu; q[A.v] = iv; const id = microCell(m, r, q[0], q[1], q[2]); if (!id) continue;
-          const t = a + dn; let cov;
-          if (t >= 0 && t < r) { q[A.n] = t; const n = microCell(m, r, q[0], q[1], q[2]); cov = !!n && isOpq(n); }
-          else { const nb = [x, y, z]; nb[A.n] += dn; const fr = [(q[0] + .5) * s, (q[1] + .5) * s, (q[2] + .5) * s]; fr[A.n] = t < 0 ? 1 - s / 2 : s / 2; cov = microSolidAt(nb[0], nb[1], nb[2], fr[0], fr[1], fr[2]); }
-          if (!cov) { mask[iu + iv * r] = id; any = true; }
-        }
-        if (!any) continue;
-        for (let iv = 0; iv < r; iv++) for (let iu = 0; iu < r;) {
-          const id = mask[iu + iv * r]; if (!id) { iu++; continue; }
-          let wd = 1; while (iu + wd < r && mask[iu + wd + iv * r] === id) wd++;
-          let ht = 1; grow: while (iv + ht < r) { for (let k = 0; k < wd; k++) if (mask[iu + k + (iv + ht) * r] !== id) break grow; ht++; }
-          for (let j = 0; j < ht; j++) for (let k = 0; k < wd; k++) mask[iu + k + (iv + j) * r] = 0;
-          const b0 = [0, 0, 0], b1 = [0, 0, 0]; b0[A.n] = a * s; b1[A.n] = (a + 1) * s; b0[A.u] = iu * s; b1[A.u] = (iu + wd) * s; b0[A.v] = iv * s; b1[A.v] = (iv + ht) * s;
-          face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lt);
-          iu += wd;
-        }
+  // carved block: walk the octree leaves; a face is drawn where the matching cell next to it is not solid.
+  // When the neighbour is split finer, the face is split with it, so faces between mixed sizes stay exact.
+  const octMesh = (x, y, z, root) => {
+    const lt = light(x, y, z), b0 = [0, 0, 0], b1 = [0, 0, 0];
+    const nbNode = (D, cx, cy, cz, s) => { // node of size s next to cell (cx, cy, cz) in direction D
+      const nx = cx + D[0] * s, ny = cy + D[1] * s, nz = cz + D[2] * s;
+      if (nx >= 0 && nx < 1 && ny >= 0 && ny < 1 && nz >= 0 && nz < 1) return octRegion(root, nx, ny, nz, s);
+      const bx = x + D[0], by = y + D[1], bz = z + D[2], nid = g(bx, by, bz);
+      if (nid !== B.micro) return isOpq(nid) ? nid : 0;
+      const nm = w.getMicro(ox + bx, by, oz + bz); return nm ? octRegion(nm, nx - D[0], ny - D[1], nz - D[2], s) : 0;
+    };
+    const emit = (f, A, D, id, cx, cy, cz, s, nb) => {
+      if (typeof nb === 'number') { if (nb && isOpq(nb)) return; b0[0] = cx; b0[1] = cy; b0[2] = cz; b1[0] = cx + s; b1[1] = cy + s; b1[2] = cz + s; face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lt); return; }
+      const h = s / 2, near = D[A.n] > 0 ? 0 : 1; // neighbour children on our side
+      for (let i = 0; i < 8; i++) {
+        const bit = [i & 1, i >> 1 & 1, i >> 2 & 1]; if (bit[A.n] !== near) continue;
+        const mine = bit.slice(); mine[A.n] = 1 - near; // our half that touches the same quarter of the face
+        emit(f, A, D, id, cx + mine[0] * h, cy + mine[1] * h, cz + mine[2] * h, h, nb[i]);
       }
-    }
+    };
+    octEach(root, (id, cx, cy, cz, s) => { if (!id) return; for (let f = 0; f < 6; f++) { const D = FACES[f].d; emit(f, AXES[f], D, id, cx, cy, cz, s, nbNode(D, cx, cy, cz, s)); } });
   };
   // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
   GF_T.fill(-1);
@@ -1086,7 +1149,7 @@ function meshChunk(w, c, lod = 0) {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
       cross(x, y, z, b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
-      const m = w.getMicro(ox + x, y, oz + z); if (m) microMesh(x, y, z, m);
+      const m = w.getMicro(ox + x, y, oz + z); if (m) octMesh(x, y, z, m);
     } else {
       const lt = light(x, y, z), F6 = b.faces;
       const cullEdge = (f, b0, b1) => { const D = FACES[f].d; const onEdge = (D[0] === 1 && b1[0] === 1) || (D[0] === -1 && b0[0] === 0) || (D[1] === 1 && b1[1] === 1) || (D[1] === -1 && b0[1] === 0) || (D[2] === 1 && b1[2] === 1) || (D[2] === -1 && b0[2] === 0); return onEdge && isOpq(g(x + D[0], y + D[1], z + D[2])); };
@@ -1132,14 +1195,28 @@ const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = E
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
 const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
 const UNI = { uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
-  uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 } };
-const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;
-void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
+  uWind: { value: .4 }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSwayOn: { value: 1 },
+  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') } };
+// Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
+// only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
+const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;';
+const SWAY = `vec3 sway(vec3 p,float fi,float t,float v){vec3 o=vec3(0.0);if(uSwayOn<.5)return o;
+if(fi>5.5&&fi<6.5){if(abs(t-uTorchT)<.5||abs(t-uFireT)<.5)return o;float h=clamp(v,0.0,1.0);h*=h;float ph=p.x*.37+p.z*.29;
+if(abs(t-uSeaT)<.5){o.xz=vec2(sin(uTime*.9+ph)*.7+sin(uTime*1.7+ph*1.9)*.3,cos(uTime*.8+ph*1.3)*.6)*.16*h;return o;}
+float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float w=uWind*(.6+.4*g);float s=sin(uTime*(1.6+uWind)+ph)*.6+sin(uTime*(2.9+uWind*2.0)+ph*1.7)*.3;
+o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;o.y=-length(o.xz)*.3;return o;}
+if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
+return o;}`;
+const VS = `attribute vec3 aL;attribute float aT;uniform float uWet;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec2 vWt;
+${SWAY}
+void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
 float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
 float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float bl=max(aL.y,held);float ao=aL.z;
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
+vWt=vec2(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y);
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
 vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=vec3(1.0,.74,.42)*bl*1.12*ao;
 vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
@@ -1147,8 +1224,8 @@ vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const FS = `#include <packing>
 uniform sampler2D map;uniform sampler2D avgMap;uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
-uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;
+uniform float uRainNow;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying vec2 vWt;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -1168,11 +1245,20 @@ if(uWater>.5){vec3 vd=normalize(vWp-cameraPosition);vec3 n=normalize(vec3(sin(vW
 float fr=.04+.96*pow(1.0-max(dot(-vd,n),0.0),5.0);vec3 refl=mix(uFog,uSkyTop,clamp(reflect(vd,n).y*2.0,0.0,1.0))*(.35+.65*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 float sp=pow(max(dot(reflect(vd,n),uSunDir),0.0),90.0)*sh*step(.001,vSun.r+vSun.g);
 col=mix(col,refl,fr*.75)+uSunCol*sp*2.2;a=min(1.0,c.a*1.05+fr*.5+sp);}
+if(vWt.x>.01){float up=step(.5,vWt.y),w=vWt.x;vec3 vd=normalize(vWp-cameraPosition);
+float pd=up*smoothstep(.1,.55,sin(vWp.x*.53+sin(vWp.z*.41)*1.7)*sin(vWp.z*.47+sin(vWp.x*.37)*1.3));
+vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);float rp=sin(rl*40.0-uTime*11.0)*uRainNow*.05*(1.0-smoothstep(.05,.45,rl))*pd;
+vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
+col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
+col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32),0.0);col=aces(col*.98);
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uFog*.55+uSunCol*.5,vScat*.6);
 gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
 // depth-only material for the shadow pass (terrain keeps its cut-out leaves and plants)
 const SVS = `attribute float aT;varying vec2 vUv;varying float vT;void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const SVST = `attribute float aT;uniform float uTime;${SWAYU}varying vec2 vUv;varying float vT;
+${SWAY}
+void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;vec4 wp=modelMatrix*vec4(position,1.0);wp.xyz+=sway(wp.xyz,fi,vT,uv.y);gl_Position=projectionMatrix*viewMatrix*wp;}`;
 const SFS = `#include <packing>
 uniform sampler2D map;uniform float uCut;varying vec2 vUv;varying float vT;void main(){if(uCut>.5){float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));if(texture2D(map,(o+clamp(fract(vUv),.0015,.9985))/16.0).a<.5)discard;}gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`;
 function spriteTex(draw, s = 64) { const c = document.createElement('canvas'); c.width = c.height = s; draw(c.getContext('2d'), s); const t = new THREE.CanvasTexture(c); return t; }
@@ -1188,7 +1274,7 @@ function initRenderer() {
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
   shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
-  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
+  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
   matShM = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 0 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
   UNI.uShadowMap.value = shadowRT.texture;
   hemi = new THREE.AmbientLight(0xffffff, .62); dirL = new THREE.DirectionalLight(0xffffff, .55); dirL.position.set(.4, 1, .3); scene.add(hemi, dirL);
@@ -1406,6 +1492,117 @@ function ambience(dt, s) {
   else if (s.day > .6 && Math.random() < .35 && !s.rain) { const f = 2200 + Math.random() * 1500; tone(f, .09, 'sine', .035, f * 1.3); tone(f * 1.1, .07, 'sine', .03, f * .9, .12); }
   else if (s.day < .3 && Math.random() < .6) { for (let i = 0; i < 3; i++) tone(4200, .03, 'square', .012, null, i * .07); }
 }
+// ===== Background world builder =====
+// New chunks are generated in a Web Worker so walking, flying or loading a big world never stalls the frame.
+// The worker is built from the same functions the game uses (so worlds come out identical), and if a browser
+// refuses workers the game falls back to building chunks on the main thread within a time budget.
+const GW = { worker: null, ok: false, busy: new Set(), done: [], max: MOBILE ? 4 : 8, gid: 0 };
+function genWorkerSource() {
+  const meth = n => World.prototype[n].toString();
+  return ['"use strict";', `const CS = ${CS}, WH = ${WH}, SEA = ${SEA};`,
+    'const clamp = ' + clamp, 'const lerp = ' + lerp, 'const sstep = ' + sstep, 'const cidx = ' + cidx, 'const pk = ' + pk, 'const ck = ' + ck,
+    mulberry32.toString(), hash3.toString(), makeNoise.toString(),
+    'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid }))) + ';',
+    'const isLiquid = id => BLOCKS[id].liquid;',
+    'class World { constructor(seed) { this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202); }',
+    meth('column'), meth('genCore'), meth('oakTree'), meth('pineTree'), '}',
+    'const worlds = new Map();',
+    'onmessage = e => { const m = e.data; let w = worlds.get(m.seed); if (!w) { if (worlds.size > 3) worlds.clear(); worlds.set(m.seed, w = new World(m.seed)); }',
+    '  const r = w.genCore(m.cx, m.cz); postMessage({ gid: m.gid, cx: m.cx, cz: m.cz, d: r.d, chests: r.chests }, [r.d.buffer]); };'].join('\n');
+}
+function genInit() {
+  try {
+    const url = URL.createObjectURL(new Blob([genWorkerSource()], { type: 'text/javascript' }));
+    GW.worker = new Worker(url); GW.ok = true;
+    GW.worker.onmessage = e => { const m = e.data; GW.busy.delete(m.gid + ':' + m.cx + ',' + m.cz); GW.done.push(m); };
+    GW.worker.onerror = e => { console.warn('World builder worker failed, building on the main thread', e.message || e); GW.ok = false; GW.busy.clear(); };
+  } catch (e) { GW.ok = false; }
+}
+// ask for a chunk in the background; false when the worker is unavailable or full
+function genRequest(w, cx, cz) {
+  if (!GW.ok) return false; if (!w.gid) w.gid = ++GW.gid;
+  const k = w.gid + ':' + cx + ',' + cz; if (GW.busy.has(k)) return true; if (GW.busy.size >= GW.max) return true;
+  GW.busy.add(k); GW.worker.postMessage({ gid: w.gid, seed: w.seed, cx, cz }); return true;
+}
+// add finished chunks to the world (cheap: edits, heights, lights)
+function genCollect(w, pcx, pcz, R) {
+  let n = 0;
+  while (GW.done.length) {
+    const m = GW.done.shift(); if (m.gid !== w.gid || w.chunks.has(ck(m.cx, m.cz))) continue;
+    if (Math.max(Math.abs(m.cx - pcx), Math.abs(m.cz - pcz)) > R + 1) continue;
+    w.generate(m.cx, m.cz, { d: m.d, chests: m.chests }); n++;
+  }
+  return n;
+}
+// ===== Living world: wind, wet ground, rain splashes, lightning and thunder =====
+const WX = { wind: .4, ang: .7, wet: 0, strikeT: 14, flash: 0, flashCol: new THREE.Color(.82, .86, 1), bolt: null, boltT: 0, splashAcc: 0 };
+function initWeather() {
+  const m = new THREE.MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  WX.bolt = new THREE.Mesh(new THREE.BufferGeometry(), m); WX.bolt.frustumCulled = false; WX.bolt.visible = false; WX.bolt.renderOrder = 3; scene.add(WX.bolt);
+}
+// A bolt is a few jagged ribbons facing the camera: one trunk from the cloud base to the ground plus forks.
+function buildBolt(x, gy, z, top) {
+  const P3 = [], cp = camera.position, seg = (a, b, wd) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], vx = (a[0] + b[0]) / 2 - cp.x, vy = (a[1] + b[1]) / 2 - cp.y, vz = (a[2] + b[2]) / 2 - cp.z;
+    let sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx; const l = Math.hypot(sx, sy, sz) || 1; sx *= wd / l; sy *= wd / l; sz *= wd / l;
+    P3.push(a[0] - sx, a[1] - sy, a[2] - sz, a[0] + sx, a[1] + sy, a[2] + sz, b[0] + sx, b[1] + sy, b[2] + sz, a[0] - sx, a[1] - sy, a[2] - sz, b[0] + sx, b[1] + sy, b[2] + sz, b[0] - sx, b[1] - sy, b[2] - sz);
+  };
+  const path = (p, endY, wd, depth) => {
+    let q = p.slice(); const n = Math.max(3, Math.round((q[1] - endY) / 9));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, nq = [q[0] + (Math.random() - .5) * 11, lerp(p[1], endY, t), q[2] + (Math.random() - .5) * 11];
+      if (i === n && depth === 0) { nq[0] = x; nq[2] = z; }
+      seg(q, nq, wd); if (depth < 2 && Math.random() < .28 && i < n - 1) path(nq, nq[1] - 15 - Math.random() * 25, wd * .55, depth + 1);
+      q = nq;
+    }
+  };
+  path([x + (Math.random() - .5) * 30, top, z + (Math.random() - .5) * 30], gy, 1.1, 0);
+  const g = WX.bolt.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.attributes.position.needsUpdate = true; g.computeBoundingSphere();
+}
+function strike(w, cp) {
+  const sheet = Math.random() < .35, a = Math.random() * Math.PI * 2, dist = sheet ? 500 + Math.random() * 400 : 70 + Math.random() * 230;
+  const x = cp.x + Math.cos(a) * dist, z = cp.z + Math.sin(a) * dist, gy = w.loaded(Math.floor(x), Math.floor(z)) ? w.topAt(Math.floor(x), Math.floor(z)) + 1 : SEA;
+  WX.flash = sheet ? .55 : 1; WX.boltT = 0;
+  if (!sheet) { buildBolt(x, gy, z, gy + 140 + Math.random() * 40); WX.bolt.visible = true; WX.boltT = .32; }
+  const d = dist / 343, v = sheet ? .22 : clamp(1.1 - dist / 320, .35, .9);
+  noiseHit(.25, 2400, v * .35, 'highpass', d); noiseHit(3.2, 110, v * .7, 'lowpass', d + .05); noiseHit(2.2, 260, v * .35, 'lowpass', d + .4); tone(46, 2.6, 'sine', v * .3, 30, d);
+}
+function updateWeather(dt, w, cp, under) {
+  const rain = game.rain;
+  WX.ang += dt * .01 * Math.sin(performance.now() / 47000); WX.wind += ((.32 + rain * .78) - WX.wind) * Math.min(1, dt * .2);
+  UNI.uWind.value = WX.wind * (.85 + .15 * Math.sin(performance.now() / 3100)); UNI.uWindDir.value.set(Math.cos(WX.ang), Math.sin(WX.ang));
+  // ground soaks up rain over a minute or so and dries more slowly once it stops
+  WX.wet = rain > .25 ? Math.min(rain, WX.wet + dt * .02) : Math.max(0, WX.wet - dt * .006);
+  UNI.uWet.value = WX.wet; UNI.uRainNow.value = under > .5 ? 0 : rain;
+  if (rain > .25 && under < .5) splashes(dt, w, cp, rain);
+  if (rain > .7 && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
+  if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
+  WX.flash = Math.max(0, WX.flash - dt * 3.2);
+}
+// Call after updateSky: brightens the sky, fog and ambient light for the flash.
+function applyFlash(under) {
+  if (WX.flash <= .01) return; const f = WX.flash * (Math.random() < .3 ? .55 : 1) * (1 - under * .8), c = WX.flashCol;
+  sky.material.uniforms.top.value.lerp(c, f * .7); sky.material.uniforms.hor.value.lerp(c, f * .75); UNI.uFog.value.lerp(c, f * .5);
+  UNI.uSky.value.r += f * .55; UNI.uSky.value.g += f * .58; UNI.uSky.value.b += f * .68; renderer.setClearColor(UNI.uFog.value);
+}
+// rain drops bursting on the ground and on water, in front of the camera only
+function splashes(dt, w, cp, rain) {
+  WX.splashAcc += dt * rain * (MOBILE ? 38 : 70);
+  const yaw = P.yaw;
+  while (WX.splashAcc >= 1) {
+    WX.splashAcc--;
+    const a = yaw + Math.PI + (Math.random() - .5) * 2.4, r = 1.5 + Math.random() * 11, x = cp.x + Math.sin(a) * r, z = cp.z + Math.cos(a) * r;
+    const bx = Math.floor(x), bz = Math.floor(z); if (!w.loaded(bx, bz)) continue;
+    const t = w.topAt(bx, bz); let y = t + 1; while (y < WH - 1 && isLiquid(w.get(bx, y, bz))) y++;
+    const water = y > t + 1, top = water ? y - 1 + (BLOCKS[w.get(bx, y - 1, bz)].lvl ? .7 : .88) : y; if (Math.abs(top - cp.y) > 14) continue;
+    for (let k = 0; k < (water ? 3 : 2); k++) {
+      const i = PT.i = (PT.i + 1) % PT.N, p = PT.p[i];
+      Object.assign(p, { x: x + (Math.random() - .5) * .1, y: top + .03, z: z + (Math.random() - .5) * .1, vx: (Math.random() - .5) * 1.6, vy: 1.2 + Math.random() * 1.4, vz: (Math.random() - .5) * 1.6, life: .22 + Math.random() * .12, max: .3, sz: water ? .05 : .035, rx: 0 });
+      PT.m.setColorAt(i, water ? tmpC.setRGB(.8, .9, 1) : tmpC.setRGB(.72, .8, .9));
+    }
+    PT.m.instanceColor.needsUpdate = true;
+  }
+}
 // ===== Player, physics, input, interaction, inventory, crafting =====
 const game = { w: null, state: 'title', mode: 'survival', rules: {}, R: MOBILE ? 2 : 3, time: .03, day: 1, rain: 0, rainT: 120, rainOn: false, dayLen: 600, meta: null, map: null, objIdx: 0, objState: {}, stats: { kills: 0 } };
 const PW = .3, PH = 1.8, EYE = 1.62;
@@ -1526,7 +1723,8 @@ function raycast(o, d, maxD) {
   for (let i = 0; i < 64 && t <= maxD; i++) {
     const id = w.get(x, y, z);
     if (id !== B.air && !isLiquid(id)) {
-      const bx = w.boxes(x, y, z, true);
+      if (BLOCKS[id].shape === 'micro') { const m = w.getMicro(x, y, z); const hh = m && octRay(m, { x: o.x - x, y: o.y - y, z: o.z - z }, d, maxD); if (hh) return { x, y, z, id, n: hh.n, t: hh.t }; }
+      const bx = BLOCKS[id].shape === 'micro' ? null : w.boxes(x, y, z, true);
       if (bx) {
         if (BLOCKS[id].shape === 'cube') return { x, y, z, id, n, t };
         let best = null;
@@ -1648,24 +1846,29 @@ function place(h) {
   if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = bid; }
   return placed > 0;
 }
+// Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 1.6 cm, 4 mm or 1 mm (press [ ] or tap its slot again)
+const carveSize = it => !it ? CARVE[0] : it.precise ? CARVE[P.carve || 2] : it.fine ? CARVE[1] : CARVE[0];
+function cycleCarve(step) { P.carve = 2 + ((P.carve || 2) - 2 + step + 3) % 3; toast('Carve size ' + carveName(CARVE[P.carve])); }
+function carveCell(h, add, s) { // the block and the cell inside it (block-local box) that the chisel works on
+  const hp = eye.clone().addScaledVector(dir, h.t), e = s * .3, p = hp.clone().addScaledVector(new THREE.Vector3(...h.n), add ? e : -e);
+  const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z), f = (v, c) => Math.min(1 - s, Math.floor((v - c) / s) * s);
+  const fx = f(p.x, cx), fy = f(p.y, cy), fz = f(p.z, cz);
+  return { hp, cx, cy, cz, b: [fx, fy, fz, fx + s, fy + s, fz + s] };
+}
 function chisel(h, add) {
-  const w = game.w, o = eye, d = dir, eps = .01;
-  const hp = new THREE.Vector3().copy(o).addScaledVector(d, h.t);
-  const p = hp.clone().addScaledVector(new THREE.Vector3(...h.n), add ? eps : -eps);
-  const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z);
-  const it = heldItem(), R = it && it.fine ? MF : MN; const sx = clamp(Math.floor((p.x - cx) * R), 0, R - 1), sy = clamp(Math.floor((p.y - cy) * R), 0, R - 1), sz = clamp(Math.floor((p.z - cz) * R), 0, R - 1);
+  const w = game.w, s = carveSize(heldItem()), c = carveCell(h, add, s), { hp, cx, cy, cz, b } = c;
   if (!canEdit(cx, cy, cz, add)) return toast('This place is protected by the map rules');
-  const tid = w.get(cx, cy, cz);
+  const tid = w.get(cx, cy, cz), at = (m, x, y, z) => m ? octGet(m, clamp(x, 0, .99999), clamp(y, 0, .99999), clamp(z, 0, .99999)) : 0;
   if (add) {
-    let mat = h.id; if (h.id === B.micro) { const m = w.getMicro(h.x, h.y, h.z); mat = m ? m[h.sub] : 0; }
+    let mat = h.id; if (h.id === B.micro) { const k = Math.min(1e-4, s * .3); mat = at(w.getMicro(h.x, h.y, h.z), hp.x - h.n[0] * k - h.x, hp.y - h.n[1] * k - h.y, hp.z - h.n[2] * k - h.z); }
     if (!mat || !BLOCKS[mat].opaque || BLOCKS[mat].shape !== 'cube') return;
     if (!(tid === B.air || tid === B.micro || isLiquid(tid))) return;
-    w.setSub(cx, cy, cz, sx, sy, sz, mat, R); sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, .05, .5);
+    if (!w.setMicroBox(cx, cy, cz, b, mat)) return; sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, Math.max(.02, s * .25), .5);
   } else {
     const bd = BLOCKS[tid];
     if (tid !== B.micro && !(bd.shape === 'cube' && bd.opaque && isFinite(bd.hard) && ![B.chest, B.workbench, B.kiln].includes(tid))) return toast('That block cannot be carved');
-    const m = tid === B.micro ? w.getMicro(cx, cy, cz) : null, mr = m ? mres(m) : 0, mk = mr > R ? mr / R : 1, mat = m ? m[sx * mk + sz * mk * mr + sy * mk * mr * mr] : tid;
-    w.setSub(cx, cy, cz, sx, sy, sz, 0, R); sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 4, 1.5, .05, .6);
+    const mat = tid === B.micro ? at(w.getMicro(cx, cy, cz), b[0] + s / 2, b[1] + s / 2, b[2] + s / 2) : tid;
+    if (!w.setMicroBox(cx, cy, cz, b, 0)) return; sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], s < .02 ? 2 : 4, 1.5, Math.max(.015, Math.min(.05, s * .4)), .6);
   }
   wearTool();
 }
@@ -1712,10 +1915,10 @@ function interact(dt) {
   // selection outline
   if (h && !ix.ent) {
     let b = [0, 0, 0, 1, 1, 1]; const bx = w.boxes(h.x, h.y, h.z, true);
-    if (it && it.tool && it.tool.type === 'chisel') { const R = it.fine ? MF : MN, p = eye.clone().addScaledVector(dir, h.t).addScaledVector(new THREE.Vector3(...h.n), -.01); const s = 1 / R, fx = clamp(Math.floor((p.x - h.x) * R), 0, R - 1) * s, fy = clamp(Math.floor((p.y - h.y) * R), 0, R - 1) * s, fz = clamp(Math.floor((p.z - h.z) * R), 0, R - 1) * s; b = [fx, fy, fz, fx + s, fy + s, fz + s]; }
+    if (it && it.tool && it.tool.type === 'chisel') { const c = carveCell(h, false, carveSize(it)); b = [c.b[0] + c.cx - h.x, c.b[1] + c.cy - h.y, c.b[2] + c.cz - h.z, c.b[3] + c.cx - h.x, c.b[4] + c.cy - h.y, c.b[5] + c.cz - h.z]; }
     else if (it && it.brush) { const r = P.brush * 2 + 1; b = [.5 - r / 2, .5 - r / 2, .5 - r / 2, .5 + r / 2, .5 + r / 2, .5 + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
-    selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); selBox.scale.set(b[3] - b[0] + .005, b[4] - b[1] + .005, b[5] - b[2] + .005);
+    selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
   } else selBox.visible = false;
   const mine = (mouse.l || touch.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
@@ -1762,6 +1965,7 @@ function setupInput() {
       if (e.code === 'KeyF' && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
       if (e.code === 'KeyR') { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
       if (e.code === 'KeyB') { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && heldItem() && heldItem().precise) { cycleCarve(e.code === 'BracketLeft' ? -1 : 1); return; }
       if (e.code === 'BracketLeft') { P.brush = Math.max(1, P.brush - 1); toast('Brush size ' + P.brush); }
       if (e.code === 'BracketRight') { P.brush = Math.min(6, P.brush + 1); toast('Brush size ' + P.brush); }
       if (e.code === 'F3') { e.preventDefault(); $('dbg').classList.toggle('hide'); }
@@ -1812,7 +2016,7 @@ function slotHTML(s) {
   return h;
 }
 function renderHotbar() {
-  const hb = $('hotbar'); if (!hb.children.length) for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; d.addEventListener('click', () => { P.sel = i; invDirty(); }); d.addEventListener('touchstart', e => { e.preventDefault(); P.sel = i; invDirty(); }, { passive: false }); hb.appendChild(d); }
+  const hb = $('hotbar'); if (!hb.children.length) for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; const pick = () => { if (P.sel === i && heldItem() && heldItem().precise) cycleCarve(1); P.sel = i; invDirty(); }; d.addEventListener('click', pick); d.addEventListener('touchstart', e => { e.preventDefault(); pick(); }, { passive: false }); hb.appendChild(d); }
   for (let i = 0; i < 9; i++) { const d = hb.children[i]; d.innerHTML = slotHTML(P.inv[i]); d.classList.toggle('sel', i === P.sel); d.title = P.inv[i] ? ITEMS[P.inv[i].id].name : ''; }
   const it = heldItem(); setViewModel(it ? it.id : -1);
 }
@@ -2358,8 +2562,9 @@ function neighborsReady(cx, cz) { const w = game.w; for (let a = -1; a <= 1; a++
 function stream(px, pz, budget) {
   const w = game.w, R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), t0 = performance.now();
   for (const [key, c] of w.chunks) if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > R + 2) { w.unload(key); dropMesh(key); }
-  let gen = 0, msh = 0;
-  for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { w.generate(cx, cz); gen++; } }
+  // chunks next to the player are built at once; the rest come from the background builder
+  let gen = genCollect(w, pcx, pcz, R), msh = 0;
+  for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { if (Math.max(Math.abs(a), Math.abs(b)) <= 1 || !genRequest(w, cx, cz)) { w.generate(cx, cz); gen++; } } }
   for (const [a, b, d2] of RING) {
     if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
@@ -2382,7 +2587,7 @@ function saveGame(quiet) {
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, inv: P.inv, armor: P.armor, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
     edits: {}, micro: {}, chests: {}, charges: [...w.charges] };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
-  for (const [k, u] of w.micro) data.micro[k] = b64(u);
+  for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
   const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
   const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '' }); setIndex(idx);
@@ -2411,11 +2616,11 @@ function startWorld(cfg, save) {
     spawn = map.spawn;
   } else { spawn = findLand(w, 0, 0, c => c.bio === 'forest' && c.h < SEA + 14); const c0 = w.column(spawn[0], spawn[1]); if (c0.bio !== 'forest') spawn = findLand(w, 0, 0, c => c.bio === 'plains'); }
   game.spawnXZ = spawn;
-  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200;
+  game.time = .02; game.day = 1; game.rain = 0; game.rainOn = false; game.rainT = 200 + Math.random() * 200; WX.wet = 0;
   if (save) {
-    game.time = save.time; game.day = save.day; game.rain = save.rain; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
+    game.time = save.time; game.day = save.day; game.rain = save.rain; WX.wet = save.rain || 0; game.rainOn = save.rainOn; game.rainT = save.rainT; game.objIdx = save.objIdx || 0; game.objState = save.objState || {}; game.stats = save.stats || { kills: 0 }; game.meta.dead = save.dead;
     for (const k in save.edits) { const a = save.edits[k], e = new Map(); for (let i = 0; i < a.length; i += 2) e.set(a[i], a[i + 1]); w.edits.set(k, e); }
-    for (const k in save.micro) w.micro.set(k, unb64(save.micro[k]));
+    for (const k in save.micro) w.micro.set(k, octDecode(unb64(save.micro[k])));
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.inv = p.inv; P.armor = p.armor; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
@@ -2582,6 +2787,7 @@ function updateHUD(dt) {
   const pills = [`Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
   if (P.cold > .5 && R().hunger) pills.push('Cold: find a fire or shelter'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
+  if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
   if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
   $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
   // compass
@@ -2619,7 +2825,7 @@ function frame(now) {
     const a = game.titleT * .05, top = Math.max(SEA, w.loaded(x, z) ? w.topAt(x, z) : SEA);
     camera.position.set(x + Math.cos(a) * 26, top + 16, z + Math.sin(a) * 26); camera.lookAt(x, top + 2, z);
     game.time = .08 + Math.sin(game.titleT * .02) * .04;
-    const s = updateSky(game.time, 0, 0, false, 2); game.dayF = s.day; hemi.intensity = 1.1; dirL.intensity = .95;
+    const s = updateSky(game.time, 0, 0, false, 2); updateWeather(dt, w, camera.position, 0); game.dayF = s.day; hemi.intensity = 1.1; dirL.intensity = .95;
     UNI.uHeld.value = 0; updateParticles(dt); renderShadows(x, top, z); renderer.render(scene, camera); return;
   }
   if (st === 'loading') { renderer.render(scene, camera); return; }
@@ -2651,7 +2857,7 @@ function frame(now) {
   const cx = Math.floor(camPos.x), cy = Math.floor(camPos.y), cz = Math.floor(camPos.z);
   const skyHere = w.loaded(cx, cz) ? w.skyAt(cx, cy, cz) : 1, under = clamp((.5 - skyHere) * 2.2, 0, 1) * (cy < SEA + 6 ? 1 : .5);
   const inWater = isLiquid(w.get(cx, cy, cz));
-  const s = updateSky(game.time, game.rain, under, inWater, game.R); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
+  const s = updateSky(game.time, game.rain, under, inWater, game.R); updateWeather(dt, w, camPos, under); applyFlash(under); game.dayF = s.day; game.dayL = s.day * (1 - game.rain * .3);
   hemi.intensity = 1.1; dirL.intensity = .95;
   updateRain(dt, under > .5 ? 0 : game.rain, camPos);
   const it = heldItem(), hl = it && it.block !== undefined ? BLOCKS[it.block].light : 0;
@@ -2669,7 +2875,7 @@ function frame(now) {
 // ---------- boot ----------
 function boot() {
   if (EDITION === 'pc') { document.title += ' · PC'; const v = document.querySelector('.mver'); if (v) v.textContent = 'PC build · progress saves in this browser'; }
-  try { buildArt(); initRenderer(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
+  try { buildArt(); initRenderer(); initWeather(); genInit(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);
   window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, craft, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };

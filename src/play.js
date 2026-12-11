@@ -118,7 +118,8 @@ function raycast(o, d, maxD) {
   for (let i = 0; i < 64 && t <= maxD; i++) {
     const id = w.get(x, y, z);
     if (id !== B.air && !isLiquid(id)) {
-      const bx = w.boxes(x, y, z, true);
+      if (BLOCKS[id].shape === 'micro') { const m = w.getMicro(x, y, z); const hh = m && octRay(m, { x: o.x - x, y: o.y - y, z: o.z - z }, d, maxD); if (hh) return { x, y, z, id, n: hh.n, t: hh.t }; }
+      const bx = BLOCKS[id].shape === 'micro' ? null : w.boxes(x, y, z, true);
       if (bx) {
         if (BLOCKS[id].shape === 'cube') return { x, y, z, id, n, t };
         let best = null;
@@ -240,24 +241,29 @@ function place(h) {
   if (placed) { sfx('place'); if (bd.shape === 'cube' && bd.opaque) P.brushMat = bid; }
   return placed > 0;
 }
+// Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 1.6 cm, 4 mm or 1 mm (press [ ] or tap its slot again)
+const carveSize = it => !it ? CARVE[0] : it.precise ? CARVE[P.carve || 2] : it.fine ? CARVE[1] : CARVE[0];
+function cycleCarve(step) { P.carve = 2 + ((P.carve || 2) - 2 + step + 3) % 3; toast('Carve size ' + carveName(CARVE[P.carve])); }
+function carveCell(h, add, s) { // the block and the cell inside it (block-local box) that the chisel works on
+  const hp = eye.clone().addScaledVector(dir, h.t), e = s * .3, p = hp.clone().addScaledVector(new THREE.Vector3(...h.n), add ? e : -e);
+  const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z), f = (v, c) => Math.min(1 - s, Math.floor((v - c) / s) * s);
+  const fx = f(p.x, cx), fy = f(p.y, cy), fz = f(p.z, cz);
+  return { hp, cx, cy, cz, b: [fx, fy, fz, fx + s, fy + s, fz + s] };
+}
 function chisel(h, add) {
-  const w = game.w, o = eye, d = dir, eps = .01;
-  const hp = new THREE.Vector3().copy(o).addScaledVector(d, h.t);
-  const p = hp.clone().addScaledVector(new THREE.Vector3(...h.n), add ? eps : -eps);
-  const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z);
-  const it = heldItem(), R = it && it.fine ? MF : MN; const sx = clamp(Math.floor((p.x - cx) * R), 0, R - 1), sy = clamp(Math.floor((p.y - cy) * R), 0, R - 1), sz = clamp(Math.floor((p.z - cz) * R), 0, R - 1);
+  const w = game.w, s = carveSize(heldItem()), c = carveCell(h, add, s), { hp, cx, cy, cz, b } = c;
   if (!canEdit(cx, cy, cz, add)) return toast('This place is protected by the map rules');
-  const tid = w.get(cx, cy, cz);
+  const tid = w.get(cx, cy, cz), at = (m, x, y, z) => m ? octGet(m, clamp(x, 0, .99999), clamp(y, 0, .99999), clamp(z, 0, .99999)) : 0;
   if (add) {
-    let mat = h.id; if (h.id === B.micro) { const m = w.getMicro(h.x, h.y, h.z); mat = m ? m[h.sub] : 0; }
+    let mat = h.id; if (h.id === B.micro) { const k = Math.min(1e-4, s * .3); mat = at(w.getMicro(h.x, h.y, h.z), hp.x - h.n[0] * k - h.x, hp.y - h.n[1] * k - h.y, hp.z - h.n[2] * k - h.z); }
     if (!mat || !BLOCKS[mat].opaque || BLOCKS[mat].shape !== 'cube') return;
     if (!(tid === B.air || tid === B.micro || isLiquid(tid))) return;
-    w.setSub(cx, cy, cz, sx, sy, sz, mat, R); sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, .05, .5);
+    if (!w.setMicroBox(cx, cy, cz, b, mat)) return; sfx('place'); burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 3, 1, Math.max(.02, s * .25), .5);
   } else {
     const bd = BLOCKS[tid];
     if (tid !== B.micro && !(bd.shape === 'cube' && bd.opaque && isFinite(bd.hard) && ![B.chest, B.workbench, B.kiln].includes(tid))) return toast('That block cannot be carved');
-    const m = tid === B.micro ? w.getMicro(cx, cy, cz) : null, mr = m ? mres(m) : 0, mk = mr > R ? mr / R : 1, mat = m ? m[sx * mk + sz * mk * mr + sy * mk * mr * mr] : tid;
-    w.setSub(cx, cy, cz, sx, sy, sz, 0, R); sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], 4, 1.5, .05, .6);
+    const mat = tid === B.micro ? at(w.getMicro(cx, cy, cz), b[0] + s / 2, b[1] + s / 2, b[2] + s / 2) : tid;
+    if (!w.setMicroBox(cx, cy, cz, b, 0)) return; sfx('dig', 'pick'); if (mat) burst(hp.x, hp.y, hp.z, tileAvg[BLOCKS[mat].faces[2]], s < .02 ? 2 : 4, 1.5, Math.max(.015, Math.min(.05, s * .4)), .6);
   }
   wearTool();
 }
@@ -304,10 +310,10 @@ function interact(dt) {
   // selection outline
   if (h && !ix.ent) {
     let b = [0, 0, 0, 1, 1, 1]; const bx = w.boxes(h.x, h.y, h.z, true);
-    if (it && it.tool && it.tool.type === 'chisel') { const R = it.fine ? MF : MN, p = eye.clone().addScaledVector(dir, h.t).addScaledVector(new THREE.Vector3(...h.n), -.01); const s = 1 / R, fx = clamp(Math.floor((p.x - h.x) * R), 0, R - 1) * s, fy = clamp(Math.floor((p.y - h.y) * R), 0, R - 1) * s, fz = clamp(Math.floor((p.z - h.z) * R), 0, R - 1) * s; b = [fx, fy, fz, fx + s, fy + s, fz + s]; }
+    if (it && it.tool && it.tool.type === 'chisel') { const c = carveCell(h, false, carveSize(it)); b = [c.b[0] + c.cx - h.x, c.b[1] + c.cy - h.y, c.b[2] + c.cz - h.z, c.b[3] + c.cx - h.x, c.b[4] + c.cy - h.y, c.b[5] + c.cz - h.z]; }
     else if (it && it.brush) { const r = P.brush * 2 + 1; b = [.5 - r / 2, .5 - r / 2, .5 - r / 2, .5 + r / 2, .5 + r / 2, .5 + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
-    selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); selBox.scale.set(b[3] - b[0] + .005, b[4] - b[1] + .005, b[5] - b[2] + .005);
+    selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
   } else selBox.visible = false;
   const mine = (mouse.l || touch.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
@@ -354,6 +360,7 @@ function setupInput() {
       if (e.code === 'KeyF' && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
       if (e.code === 'KeyR') { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
       if (e.code === 'KeyB') { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && heldItem() && heldItem().precise) { cycleCarve(e.code === 'BracketLeft' ? -1 : 1); return; }
       if (e.code === 'BracketLeft') { P.brush = Math.max(1, P.brush - 1); toast('Brush size ' + P.brush); }
       if (e.code === 'BracketRight') { P.brush = Math.min(6, P.brush + 1); toast('Brush size ' + P.brush); }
       if (e.code === 'F3') { e.preventDefault(); $('dbg').classList.toggle('hide'); }
@@ -404,7 +411,7 @@ function slotHTML(s) {
   return h;
 }
 function renderHotbar() {
-  const hb = $('hotbar'); if (!hb.children.length) for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; d.addEventListener('click', () => { P.sel = i; invDirty(); }); d.addEventListener('touchstart', e => { e.preventDefault(); P.sel = i; invDirty(); }, { passive: false }); hb.appendChild(d); }
+  const hb = $('hotbar'); if (!hb.children.length) for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; const pick = () => { if (P.sel === i && heldItem() && heldItem().precise) cycleCarve(1); P.sel = i; invDirty(); }; d.addEventListener('click', pick); d.addEventListener('touchstart', e => { e.preventDefault(); pick(); }, { passive: false }); hb.appendChild(d); }
   for (let i = 0; i < 9; i++) { const d = hb.children[i]; d.innerHTML = slotHTML(P.inv[i]); d.classList.toggle('sel', i === P.sel); d.title = P.inv[i] ? ITEMS[P.inv[i].id].name : ''; }
   const it = heldItem(); setViewModel(it ? it.id : -1);
 }

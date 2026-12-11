@@ -93,6 +93,8 @@ defB('flower_red', 'Red poppy', plant); defB('flower_yellow', 'Sunbell', plant);
 defB('berry_bush', 'Berry bush', Object.assign({}, plant, { hard: .3 }));
 defB('bush_empty', 'Picked bush', Object.assign({}, plant, { hard: .3, drop: 'berry_bush' }));
 defB('deadbush', 'Dead bush', Object.assign({}, plant, { drop: 'stick' }));
+// sea grass grows on lake and sea floors; it counts as water (so the water around it stays whole) and sways in the current
+defB('seagrass', 'Sea grass', Object.assign({}, plant, { liquid: true, lvl: 0, hard: Infinity, drop: null }));
 defB('cactus', 'Cactus', { hard: .8, tex: ['cactus_top', 'cactus_top', 'cactus_side'] });
 defB('torch', 'Torch', Object.assign({}, plant, { light: 12 }));
 defB('campfire', 'Campfire', { solid: false, opaque: false, shape: 'campfire', hard: 1, tool: 'axe', light: 14, tex: 'log_side' });
@@ -124,7 +126,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -151,6 +153,7 @@ defI('iron_axe', 'Iron axe', tl('axe', 4, 7, 6, 520));
 defI('iron_sword', 'Iron sword', tl('sword', 0, 1, 9, 500));
 defI('chisel', 'Chisel', tl('chisel', 0, 1, 1, 400));
 defI('fine_chisel', 'Fine chisel', tl('chisel', 1, 1, 1, 700, { fine: true }));
+defI('precision_chisel', 'Precision chisel', tl('chisel', 2, 1, 1, 900, { precise: true }));
 defI('hide_armor', 'Hide armor', { stack: 1, armor: .22 });
 defI('copper_armor', 'Copper armor', { stack: 1, armor: .38 });
 defI('iron_armor', 'Iron armor', { stack: 1, armor: .52 });
@@ -162,7 +165,7 @@ const RECIPES = [
   ['club', 1, [['log', 1]], 'hand'], ['flint_axe', 1, [['flint', 1], ['stick', 1], ['fiber', 2]], 'hand'],
   ['flint_pick', 1, [['flint', 2], ['stick', 1], ['fiber', 2]], 'hand'], ['torch', 1, [['stick', 1], ['fiber', 2]], 'hand'],
   ['torch', 4, [['stick', 1], ['coal', 1]], 'hand'], ['campfire', 1, [['log', 2], ['stick', 2], ['flint', 1]], 'hand'],
-  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
+  ['bandage', 1, [['fiber', 4]], 'hand'], ['chisel', 1, [['flint', 1], ['stick', 1]], 'hand'], ['fine_chisel', 1, [['iron_ingot', 1], ['stick', 1]], 'bench'], ['precision_chisel', 1, [['iron_ingot', 2], ['copper_ingot', 1]], 'bench'], ['thatch', 2, [['fiber', 4]], 'hand'],
   ['stone_pick', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'], ['stone_axe', 1, [['cobble', 3], ['stick', 2], ['fiber', 1]], 'bench'],
   ['stone_shovel', 1, [['cobble', 1], ['stick', 2]], 'bench'], ['stone_spear', 1, [['flint', 1], ['stick', 3], ['fiber', 2]], 'bench'],
   ['chest', 1, [['planks', 8]], 'bench'], ['door', 1, [['planks', 6]], 'bench'], ['plank_slab', 6, [['planks', 3]], 'bench'],
@@ -253,6 +256,7 @@ function buildArt() {
   drawTile('flower_red', flower('#d9332b')); drawTile('flower_yellow', flower('#f0b72c')); drawTile('flower_blue', flower('#4a6fe0'));
   const bush = berry => cross((x, y, r) => { const d = Math.hypot(x - 8, (y - 9) * 1.2); if (d > 7) return; if (berry && hash3(x, y, 0, 11) < .12) return hexRGB('#c8233a'); return r() < .12 ? null : jit(hexRGB('#2f6a2a'), r, .3); });
   drawTile('berry_bush', bush(true)); drawTile('bush_empty', bush(false));
+  drawTile('seagrass', cross((x, y, r) => { for (const bx of [2, 5, 7, 10, 12, 14]) { const sw = Math.round(Math.sin(y * .5 + bx) * 1.2); if (x === bx + sw && y > 1 + (bx * 5) % 6) return jit(hexRGB(bx % 3 ? '#3f8a5a' : '#5aa86a'), r, .25); } }));
   drawTile('deadbush', cross((x, y, r) => { if (crackAt(17, x, 15 - y, 4) && y > 3) return jit(hexRGB('#8a6a3a'), r, .2); }));
   drawTile('cactus_side', (x, y, r) => { let c = jit(hexRGB('#3f8a3c'), r, .1); if (x % 4 === 1) c = sh(c, .78); if (x % 4 === 3 && y % 5 === 2) c = hexRGB('#e8e2b0'); return c; });
   drawTile('cactus_top', (x, y, r) => jit(hexRGB(Math.hypot(x - 7.5, y - 7.5) < 5 ? '#6ab04f' : '#3f8a3c'), r, .1));
