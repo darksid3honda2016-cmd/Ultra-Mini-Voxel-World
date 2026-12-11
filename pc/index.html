@@ -5262,12 +5262,13 @@ function buildArt() {
       if (vein(x, y)) return jit(H('#8a44f0'), r, .15); const { c, dx, dy } = AC.at(x, y); return bevel(jit(ASTN[(c.v * 4) | 0], r, .14), dx, dy, c.w, c.h, 1.28, .5); }, true);
     glowTile('amethyst_ore', (x, y) => { const gm = gemA(x, y); if (gm) { const k = Math.abs(gm.v) > .85 ? .35 : gm.v > .35 ? .7 : 1; return [180 * k, 100 * k, 255 * k]; } return vein(x, y) ? [120, 50, 220] : null; }, true);
     // lava rock: raised black basalt blocks with molten seams of orange and yellow between them
-    const LC = clods(6301, 3, 8), molten = (x, y, r) => { const n = hash3(x >> 1, y >> 1, 0, 61) * .5 + hash3(x, y, 0, 62) * .5; return jit(n > .62 ? H('#ffe36a') : n > .3 ? H('#ff8a1e') : H('#e2440e'), r, .08); };
-    const rockAt = (x, y) => { const { c, dx, dy } = LC.at(x, y), m = c.q < .25 ? 99 : 1 + (c.v > .6 ? 1 : 0); return dx < m - 1 || dy < m - 1 || dx > c.w - m || dy > c.h - m ? null : { c, dx: dx - (m - 1), dy: dy - (m - 1), w: c.w - 2 * (m - 1), h: c.h - 2 * (m - 1) }; };
+    const LC = clods(6301, 4, 12), molten = (x, y, r) => { const n = hash3(x >> 1, y >> 1, 0, 61) * .5 + hash3(x, y, 0, 62) * .5; return jit(n > .86 ? H('#ffc94a') : n > .45 ? H('#ff6a14') : H('#c8320c'), r, .08); };
+    const rockAt = (x, y) => { const { c, dx, dy } = LC.at(x, y); if (c.q < .06) return null; const sx = dx === c.w - 1, sy = dy === c.h - 1; // thin molten seams along one edge of each basalt slab, broken in places
+      return (sx || sy) && hash3(x >> 1, y >> 1, 3, 64) < .78 ? null : { c, dx, dy, w: c.w, h: c.h }; };
     drawTile('magma', (x, y, r) => { const k = rockAt(x, y); if (!k) return molten(x, y, r);
-      let col = jit(['#2a2626', '#1f1c1c', '#363131'].map(H)[(k.c.v * 3) | 0], r, .18); if (hash3(x, y, 2, 63) < .05) return H('#ff7a1a');
+      let col = jit(['#2a2626', '#1f1c1c', '#363131'].map(H)[(k.c.v * 3) | 0], r, .18); if (hash3(x, y, 2, 63) < .015) return H('#e0561a');
       return bevel(col, k.dx, k.dy, k.w, k.h, 1.55, .55); }, true);
-    glowTile('magma', (x, y) => { const k = rockAt(x, y); if (k) return hash3(x, y, 2, 63) < .05 ? [255, 110, 20] : null; const n = hash3(x >> 1, y >> 1, 0, 61) * .5 + hash3(x, y, 0, 62) * .5; return [255, 120 + n * 120, 30 + n * 40]; }, true);
+    glowTile('magma', (x, y) => { const k = rockAt(x, y); if (k) return hash3(x, y, 2, 63) < .015 ? [200, 70, 10] : null; const n = hash3(x >> 1, y >> 1, 0, 61) * .5 + hash3(x, y, 0, 62) * .5; return [235, 70 + n * 90, 15 + n * 25]; }, true);
     // crystal-cluster ores in one shared style: fractured stone, veins, embedded nuggets, faceted crystals that glow in the dark
     const gemOre = (nm, seed, stn, gc, nCr, veinC, nugC, glowC, veinGlow, star, ex) => { const OC = clods(seed, 2, 7), CL = [], cr = mulberry32(seed + 1);
       for (let k = 0; k < nCr; k++) CL.push({ x: 3 + cr() * 26, y: 3 + cr() * 26, a: cr() * 3.14, L: 3.5 + cr() * 5, w: 1.6 + cr() * 1.8, c: (cr() * gc.length) | 0 });

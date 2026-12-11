@@ -1,0 +1,8 @@
+# Ultra Mini Voxel World: PC edition
+
+Two ways to play on a PC:
+
+- **Installer (Windows):** download `Ultra-Mini-Voxel-World-Setup.exe` from this folder and run it. It installs for your user account (no admin needed), adds a Start menu entry and a desktop shortcut, and can be removed from Windows Settings > Apps or with "Uninstall Ultra Mini Voxel World" in the Start menu. The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC": choose **More info**, then **Run anyway**.
+- **Browser (Three.js):** open `index.html` here, or play at the game page. Same game, same saves format.
+
+The installed game has a `texturepacks` folder next to the game for texture packs.
