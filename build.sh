@@ -9,7 +9,7 @@ build() {
   echo "<script>var UMV_EDITION = '$1';</script>"
   echo '<script>'
   echo '"use strict";'
-  cat core.js world.js engine.js play.js mobs.js main.js
+  cat core.js world.js engine.js play.js creatures3d.js mobs.js main.js
   echo '</script>'
   echo '</body></html>'
 }

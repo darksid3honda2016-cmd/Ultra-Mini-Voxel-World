@@ -10,6 +10,7 @@ const MOBDEF = {
 const mobs = [];
 const mobGeo = new THREE.BoxGeometry(1, 1, 1);
 function mobModel(type) {
+  const r3 = typeof c3dMake === 'function' && c3dMake(type); if (r3) return r3;
   const d = MOBDEF[type], g = new THREE.Group(), parts = { legs: [] }, mats = [];
   const M = c => { const m = new THREE.MeshLambertMaterial({ color: c }); m.userData.base = new THREE.Color(c); mats.push(m); return m; };
   const box = (w, h, dd, x, y, z, c, par) => { const m = new THREE.Mesh(mobGeo, M(c)); m.scale.set(w, h, dd); m.position.set(x, y, z); m.layers.enable(2); (par || g).add(m); return m; };
@@ -29,11 +30,11 @@ function mobModel(type) {
 }
 function spawnMob(type, x, y, z, opt = {}) {
   const d = MOBDEF[type], m = mobModel(type);
-  const e = Object.assign({ type, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), hw: d.hw, h: d.h, step: true, hp: d.hp, yaw: Math.random() * 6.28, state: 'idle', t: 0, atkCd: 1, hurtT: 0, walk: 0, mesh: m.g, parts: m.parts, mats: m.mats, flee: 0, aggro: 0, home: null }, opt);
+  const e = Object.assign({ type, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), hw: d.hw, h: d.h, step: true, hp: d.hp, yaw: Math.random() * 6.28, state: 'idle', t: 0, atkCd: 1, hurtT: 0, walk: 0, mesh: m.g, parts: m.parts, mats: m.mats, anim: m.anim || null, flee: 0, aggro: 0, home: null }, opt);
   scene.add(m.g); mobs.push(e); return e;
 }
 function removeMob(e) { const i = mobs.indexOf(e); if (i >= 0) mobs.splice(i, 1); scene.remove(e.mesh); e.mats.forEach(m => m.dispose()); }
-function clearMobs() { while (mobs.length) removeMob(mobs[0]); }
+function clearMobs() { while (mobs.length) removeMob(mobs[0]); if (typeof c3dClearCorpses === 'function') c3dClearCorpses(); }
 const _v = new THREE.Vector3();
 function pickMob(o, d, maxT) {
   let best = null, bt = maxT;
@@ -57,7 +58,7 @@ function killMob(e, byPlayer) {
   const d = MOBDEF[e.type];
   burst(e.pos.x, e.pos.y + e.h / 2, e.pos.z, [200, 200, 200], 18, 3, .12, .9);
   if (byPlayer) { if (!R().unlimited || true) for (const [k, a, b] of d.drops) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) give(I[k], n); } game.stats.kills++; objEvent('kill', e.type); if (d.boss) { sfx('win'); toast('The warden falls'); } }
-  removeMob(e);
+  if (!(e.anim && c3dCorpse(e))) removeMob(e);
 }
 function canStand(x, y, z) { const w = game.w; return !isOpq(w.get(x, y, z)) && !isOpq(w.get(x, y + 1, z)) && !isLiquid(w.get(x, y, z)) && isOpq(w.get(x, y - 1, z)); }
 let spawnT = 0;
@@ -83,6 +84,7 @@ function spawnTick(dt) {
 function mobLight(e) { const w = game.w, x = Math.floor(e.pos.x), y = Math.floor(e.pos.y + e.h * .7), z = Math.floor(e.pos.z); return clamp(Math.max(w.skyAt(x, y, z) * (.12 + .88 * game.dayL), w.blockLightAt(e.pos.x, e.pos.y + 1, e.pos.z) * 1.1, .06), 0, 1); }
 function updateMobs(dt) {
   const w = game.w, cr = R();
+  if (typeof c3dCorpseTick === 'function') c3dCorpseTick(dt);
   for (const e of [...mobs]) {
     const d = MOBDEF[e.type], bx = Math.floor(e.pos.x), bz = Math.floor(e.pos.z);
     if (!w.loaded(bx, bz)) continue;
@@ -111,7 +113,7 @@ function updateMobs(dt) {
     if (e.type === 'husk' && game.dayF > .45 && w.skyAt(bx, Math.floor(e.pos.y + 1.5), bz) > .95 && game.rain < .5) { e.hp -= dt * 3; if (Math.random() < dt * 8) burst(e.pos.x, e.pos.y + 1.6, e.pos.z, [255, 120, 30], 2, 1.2, .1, .5); if (e.hp <= 0) { killMob(e, false); continue; } }
     // animate
     const sp = Math.hypot(e.vel.x, e.vel.z); e.walk += sp * dt * 2.4;
-    e.parts.legs.forEach((l, i) => { if (e.type === 'husk' || e.type === 'warden') { if (i >= 2) l.rotation.x = Math.sin(e.walk + i * Math.PI) * .7 * Math.min(1, sp / 2); else l.rotation.x = -1.3 + Math.sin(e.walk * .5 + i) * .1 - (e.atkCd > (d.boss ? 1.2 : .8) ? .6 : 0); } else if (e.type === 'crawler') l.rotation.y = Math.sin(e.walk * 1.5 + i) * .4; else l.rotation.x = Math.sin(e.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 * Math.min(1, sp / 2); });
+    if (e.anim) c3dAnimate(e, dt, sp, d); else e.parts.legs.forEach((l, i) => { if (e.type === 'husk' || e.type === 'warden') { if (i >= 2) l.rotation.x = Math.sin(e.walk + i * Math.PI) * .7 * Math.min(1, sp / 2); else l.rotation.x = -1.3 + Math.sin(e.walk * .5 + i) * .1 - (e.atkCd > (d.boss ? 1.2 : .8) ? .6 : 0); } else if (e.type === 'crawler') l.rotation.y = Math.sin(e.walk * 1.5 + i) * .4; else l.rotation.x = Math.sin(e.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 * Math.min(1, sp / 2); });
     if (e.parts.head) e.parts.head.rotation.x = e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
     e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw;
     const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); }
