@@ -15,12 +15,13 @@ const C3D = {
     heron: { fit: 1.3, yaw: Math.PI },
     owl: { fit: .6, yaw: Math.PI },
     fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
+    goat_king: { fit: 2.6, yaw: Math.PI, glow: 0x5cff6a, boss: true },
   },
   src: {}, // type -> { scene, clips:{idle,walk,run,attack,death}, scale, offY }
   loading: false,
 };
 // The GLB clips are named after the game's states: idle, walk, run, attack, death (warden has no run).
-const CLIP_KEYS = { idle: [/^idle/i], walk: [/^walk/i], run: [/^run/i], attack: [/^attack/i], death: [/^death/i] };
+const CLIP_KEYS = { idle: [/^idle/i], walk: [/^walk/i], run: [/^run/i], attack: [/^attack/i], death: [/^death/i], cast: [/^cast/i], hit: [/^hit/i] };
 function c3dLoadScript(url) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 function c3dInit() {
   if (C3D.loading || typeof THREE === 'undefined') return; C3D.loading = true;
@@ -75,7 +76,7 @@ function c3dPrepare(type, gl) {
     o.material = Array.isArray(o.material) ? mats : mats[0];
   });
   const clips = gl.animations || [], used = new Set(), cl = {};
-  for (const k of ['death', 'attack', 'run', 'walk', 'idle']) { const c = c3dPick(clips, CLIP_KEYS[k], used); if (c) { cl[k] = c; used.add(c); } }
+  for (const k of ['death', 'attack', 'cast', 'hit', 'run', 'walk', 'idle']) { const c = c3dPick(clips, CLIP_KEYS[k], used); if (c) { cl[k] = c; used.add(c); } }
   // strip root motion: keep the root bone's height but not its forward travel, the game moves the body itself
   // def.hop shrinks a leaping attack to a short hop
   for (const k in cl) cl[k] = c3dInPlace(cl[k], k === 'attack' ? def.hop : null);
@@ -119,7 +120,7 @@ function c3dMake(type) {
   model.position.set(s.offX, s.offY, s.offZ);
   inner.add(model); inner.scale.setScalar(s.scale); inner.rotation.y = def.yaw; g.add(inner);
   const mixer = new THREE.AnimationMixer(model), act = {};
-  for (const k in s.clips) { act[k] = mixer.clipAction(s.clips[k]); if (k === 'attack' || k === 'death') { act[k].setLoop(THREE.LoopOnce, 1); act[k].clampWhenFinished = true; } }
+  for (const k in s.clips) { act[k] = mixer.clipAction(s.clips[k]); if (k === 'attack' || k === 'death' || k === 'cast' || k === 'hit') { act[k].setLoop(THREE.LoopOnce, 1); act[k].clampWhenFinished = true; } }
   const bone = n => model.getObjectByName(n) || null;
   const anim = { mixer, act, cur: null, atkT: 0, type, bones: { head: bone('Head'), neck: bone('Neck1') || bone('Neck'), spine: bone('Spine1'), jaw: bone('Jaw'), tail: ['Tail1', 'Tail2', 'Tail3'].map(bone).filter(Boolean) }, eyes: mats.filter(m => m.userData.lid), dt: null };
   for (const m of anim.eyes) m.userData.open = m.userData.base.clone();
@@ -153,7 +154,7 @@ const _dq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THRE
 function c3dTurn(b, axis, ang) { // turn a bone by ang around a world axis, after the clip has posed it
   if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _ax.copy(axis).applyQuaternion(_pq.invert()); _dq.setFromAxisAngle(_ax, ang); b.quaternion.premultiply(_dq);
 }
-const C3D_BIRDS = { heron: 1, owl: 1 }, C3D_UPRIGHT = { husk: 1, warden: 1 };
+const C3D_BIRDS = { heron: 1, owl: 1 }, C3D_UPRIGHT = { husk: 1, warden: 1, goat_king: 1 };
 function c3dDetail(e, dt, sp, d) {
   const a = e.anim, B = a.bones; if (!B.head) return;
   const pl = typeof P !== 'undefined' ? P : null, dx = pl ? pl.pos.x - e.pos.x : 99, dz = pl ? pl.pos.z - e.pos.z : 99, dist = Math.hypot(dx, dz);
@@ -199,10 +200,15 @@ function c3dDetail(e, dt, sp, d) {
     if (shut !== S.wasShut) { for (const m of a.eyes) { if (shut) m.userData.base.setRGB(m.userData.lid[0], m.userData.lid[1], m.userData.lid[2]); else m.userData.base.copy(m.userData.open); } S.wasShut = shut; }
   }
 }
+// A one-shot clip (the goat king's spell cast or a flinch) that holds off the walk and idle choice while it plays; returns its length.
+function c3dOnce(e, k, fit) {
+  const a = e.anim; if (!a || !a.act[k]) return 0; const ac = a.act[k], dur = ac.getClip().duration; ac.timeScale = fit ? dur / fit : 1;
+  if (a.cur === k) ac.reset(); else c3dFade(a, k, .12); a.atkT = dur / ac.timeScale; return a.atkT;
+}
 // A short death animation before the body is removed; returns true when one was started.
 function c3dDie(e) {
   const a = e.anim; if (!a || !a.act.death) return false;
-  c3dFade(a, 'death', .1); e.dying = Math.min(1.6, a.act.death.getClip().duration);
+  c3dFade(a, 'death', .1); e.dying = Math.min(C3D.defs[a.type] && C3D.defs[a.type].boss ? 4.6 : 1.6, a.act.death.getClip().duration);
   return true;
 }
 // Bodies that are playing their death animation: no longer creatures (no AI, no hits), removed when it ends.

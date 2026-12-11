@@ -45,21 +45,34 @@ function dgBuild(w, sx, sz, h, id) {
   for (let y = fy + 1; y <= fy + 2; y++) put(vx, y, sz - 1, B.air); // doorway
   const vault = [vx, fy + 1, sz - 5]; put(...vault, B.chest);
   // the warden's hall
-  const hx = c1 + 8, hz = sz + 1, R = 7, top = fy + 7;
+  // about half of the crypts are a throne hall of the G.O.A.T. King instead: bigger, with green-fire braziers and a rune circle
+  const king = hash3(sx, 7, sz, w.seed + 77) < .5, R = king ? 9 : 7, hx = c1 + 1 + R, hz = sz + 1, top = fy + (king ? 9 : 7), fires = [];
   for (let x = hx - R; x <= hx + R; x++) for (let z = hz - R; z <= hz + R; z++) for (let y = fy; y <= top; y++) {
     const edge = Math.abs(x - hx) === R || Math.abs(z - hz) === R || y === fy || y === top;
     put(x, y, z, edge ? (y === fy ? ((x + z) % 2 ? B.stone_bricks : B.cracked_bricks) : brick(x, y, z)) : B.air);
   }
   for (let y = fy + 1; y <= fy + 3; y++) for (let z = sz; z <= sz + 1; z++) put(hx - R, y, z, B.air); // entrance
-  for (const [dx, dz] of [[-4, -4], [-4, 4], [4, -4], [4, 4]]) { for (let y = fy + 1; y < top; y++) put(hx + dx, y, hz + dz, B.stone_bricks); put(hx + dx + Math.sign(dx), fy + 1, hz + dz, B.brazier_lit); }
-  const altar = [hx, fy + 2, hz]; put(hx, fy + 1, hz, B.metal_block); put(...altar, B.brazier_lit);
-  for (let z = hz - 1; z <= hz + 1; z++) put(hx + 5, fy + 1, z, B.stone_bricks);
-  const chest = [hx + 5, fy + 2, hz]; put(...chest, B.chest);
+  const pq = king ? 6 : 4;
+  for (const [dx, dz] of [[-pq, -pq], [-pq, pq], [pq, -pq], [pq, pq]]) {
+    for (let y = fy + 1; y < top; y++) put(hx + dx, y, hz + dz, B.stone_bricks);
+    const f = [hx + dx + Math.sign(dx), fy + 1, hz + dz]; put(...f, king ? B.brazier : B.brazier_lit); fires.push(f);
+  }
+  let altar, chest;
+  if (king) { // his throne at the back of the hall, the sealed chest behind it, his flame hidden under the floor
+    altar = [hx, fy - 1, hz]; put(...altar, B.brazier_lit);
+    for (let z = hz - 1; z <= hz + 1; z++) { put(hx + 6, fy + 1, z, B.stone_bricks); for (let y = fy + 1; y <= fy + 4; y++) put(hx + 7, y, z, z === hz ? B.metal_block : B.stone_bricks); }
+    put(hx + 6, fy + 2, hz - 1, B.stone_bricks); put(hx + 6, fy + 2, hz + 1, B.stone_bricks); put(hx + 7, fy + 5, hz, B.metal_block);
+    chest = [hx + 8, fy + 1, hz]; put(...chest, B.chest);
+  } else {
+    altar = [hx, fy + 2, hz]; put(hx, fy + 1, hz, B.metal_block); put(...altar, B.brazier_lit);
+    for (let z = hz - 1; z <= hz + 1; z++) put(hx + 5, fy + 1, z, B.stone_bricks);
+    chest = [hx + 5, fy + 2, hz]; put(...chest, B.chest);
+  }
   w.addStructure(L);
   // chests count as found loot (the vault rolls the usual table, the hall its own)
   w.genChests.add(pk(...vault)); w.genChests.add(pk(...chest));
   if (!w._dgBoss) w._dgBoss = new Map();
-  const site = { id, sx, sz, h, fy, hall: [hx, fy + 1, hz], altar, chest, guards: false };
+  const site = { id, sx, sz, h, fy, hall: [hx, fy + 1, hz], altar, chest, guards: false, king, fires };
   w._dgBoss.set(pk(...chest), site);
   return site;
 }
@@ -75,7 +88,7 @@ const dgCleared = site => game.w.get(...site.altar) !== B.brazier_lit;
 const _dgOpenInv = openInv;
 openInv = function (ctx) {
   const site = ctx && ctx.chest && game.w._dgBoss && game.w._dgBoss.get(ctx.chest);
-  if (site && !dgCleared(site) && game.mode !== 'creative') { toast("The warden's seal holds this chest shut"); sfx('mob', 60); return; }
+  if (site && !dgCleared(site) && game.mode !== 'creative') { toast(site.king ? "The G.O.A.T. King's green seal holds this chest shut" : "The warden's seal holds this chest shut"); sfx('mob', 60); return; }
   return _dgOpenInv(ctx);
 };
 const _dgRollLoot = rollLoot;
@@ -101,17 +114,18 @@ function dgTick(dt) {
       for (let k = 0; k < 2; k++) spawnMob(Math.random() < .5 ? 'husk' : 'crawler', cx + k * 2 + .5, site.fy + 1, site.sz + .5 + k);
     }
     const boss = mobs.find(e => e.dg === site.id);
-    if (!boss && Math.hypot(dx, dz) < 9 && Math.abs(P.pos.y - site.hall[1]) < 5 && R().hostiles !== false) {
-      const e = spawnMob('warden', site.hall[0] + 3.5, site.hall[1], site.hall[2] + .5); e.dg = site.id; e.aggro = 60;
-      toast('The shrine warden wakes'); sfx('boom'); sfx('mob', 60);
+    if (!boss && Math.hypot(dx, dz) < (site.king ? 11 : 9) && Math.abs(P.pos.y - site.hall[1]) < 5 && R().hostiles !== false) {
+      const e = spawnMob(site.king ? 'goat_king' : 'warden', site.hall[0] + (site.king ? 5.5 : 3.5), site.hall[1], site.hall[2] + .5); e.dg = site.id; e.aggro = 60;
+      if (site.king) e.yaw = Math.PI / 2;
+      toast(site.king ? 'The G.O.A.T. King rises from his throne' : 'The shrine warden wakes'); sfx('boom'); sfx('mob', 60);
     }
-    if (boss && Math.hypot(boss.pos.x - site.hall[0], boss.pos.z - site.hall[2]) > 7) { boss.vel.x += (site.hall[0] - boss.pos.x) * .02; boss.vel.z += (site.hall[2] - boss.pos.z) * .02; } // it stays in its hall
+    if (boss && Math.hypot(boss.pos.x - site.hall[0], boss.pos.z - site.hall[2]) > (site.king ? 8 : 7)) { boss.vel.x += (site.hall[0] - boss.pos.x) * .02; boss.vel.z += (site.hall[2] - boss.pos.z) * .02; } // it stays in its hall
   }
 }
 const _dgKillMob = killMob;
 killMob = function (e, byPlayer) {
   if (e.dg && game.w._dg) for (const site of game.w._dg.values()) if (site && site.id === e.dg && !dgCleared(site)) {
-    game.w.set(...site.altar, B.brazier); toast('The warden falls. Its flame goes out and the chest is unsealed'); sfx('win');
+    game.w.set(...site.altar, B.brazier); toast(site.king ? 'The G.O.A.T. King falls. His green fire dies and his chest is unsealed' : 'The warden falls. Its flame goes out and the chest is unsealed'); sfx('win');
   }
   return _dgKillMob(e, byPlayer);
 };
