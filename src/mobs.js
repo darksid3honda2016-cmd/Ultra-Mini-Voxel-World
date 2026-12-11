@@ -60,7 +60,7 @@ function hurtMob(e, dmg, from) {
 function killMob(e, byPlayer) {
   const d = MOBDEF[e.type];
   burst(e.pos.x, e.pos.y + e.h / 2, e.pos.z, [200, 200, 200], 18, 3, .12, .9);
-  if (byPlayer) { if (!R().unlimited || true) for (const [k, a, b] of d.drops) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) spawnDrop(e.pos.x, e.pos.y + .5, e.pos.z, I[k], n, 0, true); } game.stats.kills++; objEvent('kill', e.type); if (d.boss) { sfx('win'); if (!e.dg) toast('The ' + (e.type === 'warden' ? 'warden' : d.name) + ' falls'); } }
+  if (byPlayer) { if (!R().unlimited || true) for (const [k, a, b] of d.drops) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) spawnDrop(e.pos.x, e.pos.y + .5, e.pos.z, I[k], n, 0, true); } game.stats.kills++; objEvent('kill', e.type); if (d.boss) { sfx('win'); if (!e.dg && !e.sg) toast('The ' + (e.type === 'warden' ? 'warden' : d.name) + ' falls'); } }
   if (!(e.anim && c3dCorpse(e))) removeMob(e);
 }
 function canStand(x, y, z) { const w = game.w; return !isOpq(w.get(x, y, z)) && !isOpq(w.get(x, y + 1, z)) && !isLiquid(w.get(x, y, z)) && isOpq(w.get(x, y - 1, z)); }

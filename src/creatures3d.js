@@ -15,6 +15,7 @@ const C3D = {
     frog: { fit: 1.1, yaw: Math.PI, byLength: 1.7 }, // big enough to ride
     fox: { fit: .7, yaw: Math.PI, byLength: 1.05 },
     hollowhorn: { fit: 3.0, yaw: Math.PI, glow: 0xff8a2a, boss: true }, // two-legged antlered forest giant, rigid block-part rig
+    nyxhorn: { fit: 2.8, yaw: Math.PI, glow: 0xb45cff, boss: true }, // four-legged violet star-crystal beast, warden of the cosmic star gate
     trader: { fit: 1.85, yaw: Math.PI, glow: 0xffc060 }, // voxel wandering trader with a lit lantern
     archer: { fit: 1.85, yaw: Math.PI }, // hand-built voxel raider archer with a bow
     raider: { fit: 2.2, yaw: Math.PI, glow: 0xff6a1a }, // the Rock Golem, rigid block-part rig
