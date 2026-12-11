@@ -12,6 +12,17 @@ const TW = 1 / ATW, EPS = 1 / 4096;
 // lava registers a light only on its top layer and only on a 4x4 grid, so lava lakes stay cheap to light
 // a light entry: position, radius s and colour slot h
 const mkLight = (x, y, z, id) => { const b = BLOCKS[id], o = b.oreLight; return { x: x + .5, y: y + .5, z: z + .5, s: o ? o.s : b.light, h: o ? o.h : (b.lightHue || 0) }; };
+const COSMIC_RG = 448;
+// one crystal cluster as tiny cubes on a 16-step grid: a main spike and smaller ones around it, pointing up or hanging down
+function crysMicro(seed, down, small, m1, m2) {
+  const r = mulberry32(seed), m = new Uint8Array(4096), n = small ? 2 + ((r() * 2) | 0) : 3 + ((r() * 4) | 0);
+  for (let k = 0; k < n; k++) { const main = k === 0, bx = main ? 7 + r() * 2 : 3 + r() * 10, bz = main ? 7 + r() * 2 : 3 + r() * 10, tx = (r() - .5) * (main ? .25 : .8), tz = (r() - .5) * (main ? .25 : .8);
+    const L = main ? (small ? 8 + r() * 4 : 12 + r() * 4) : 5 + r() * 6, r0 = main ? (small ? 1.8 : 2.8) : 1.2 + r() * 1.1, mat = main || r() < .65 ? m1 : m2;
+    for (let t = 0; t < L && t < 16; t++) { const rad = r0 * (1 - t / L) + .4, cx = bx + tx * t, cz = bz + tz * t, yy = down ? 15 - t : t;
+      for (let z = Math.max(0, Math.floor(cz - rad)); z <= Math.min(15, Math.ceil(cz + rad)); z++) for (let x = Math.max(0, Math.floor(cx - rad)); x <= Math.min(15, Math.ceil(cx + rad)); x++) {
+        const dx = x + .5 - cx, dz = z + .5 - cz; if (Math.max(Math.abs(dx) * .87 + Math.abs(dz) * .5, Math.abs(dz)) <= rad) m[x + z * 16 + yy * 256] = mat; } } }
+  return octFromDense(m);
+}
 const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (z & 3) === 0 && !(up !== undefined && BLOCKS[up].lava));
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
@@ -101,7 +112,7 @@ class World {
     const cur = this.get(x, y, z), k = pk(x, y, z);
     const root = cur === B.micro ? (this.getMicro(x, y, z) || 0) : (cur === B.air || isLiquid(cur)) ? 0 : cur;
     const n = octPaint(root, 0, 0, 0, 1, b, id, OCT_MAX);
-    if (n === root) return false;
+    if (n === root) return false; if (this.genMicro) this.genMicro.delete(k);
     if (typeof n === 'number') { this.micro.delete(k); this.set(x, y, z, n || B.air); return true; }
     this.micro.set(k, n);
     if (cur !== B.micro) this.set(x, y, z, B.micro, { keepMicro: true });
@@ -239,12 +250,112 @@ class World {
         else if (r < .02 && tp > 12) { for (let y = 3 + ((hash3(wx, 92, wz, S) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
       }
     }
+    this.cosmicCarve(cx, cz, d);
     return { d, chests };
   }
   // ---------- deep layers ----------
   // Below the first world sit endless layers of the same height. Each is all rock: caves and caverns carry on
   // through them, ore gets richer the deeper you go, lava pools sit on the lowest floors, and old vaults and
   // ruined halls turn up in the dark. The top and bottom rows stay solid so layers never leak into each other.
+  // ---------- the cosmic well: a rare sky-lit shaft that opens into a glowing cavern around the Cosmic Tree ----------
+  // One chance per 448 m square, never near spawn. Everything is worked out from the seed, so any chunk can build its part.
+  cosmicSite(rx, rz) {
+    const m = this._cos || (this._cos = new Map()), key = rx * 65536 + rz; if (m.has(key)) return m.get(key);
+    let s = null; const S = this.seed, RG = COSMIC_RG;
+    for (let tr = 0; tr < 4 && !s; tr++) { // a few tries per square to find high, dry ground
+      const X = rx * RG + 80 + ((hash3(rx, 8 + tr * 3, rz, S + 702) * (RG - 160)) | 0), Z = rz * RG + 80 + ((hash3(rx, 9 + tr * 3, rz, S + 703) * (RG - 160)) | 0);
+      if (Math.hypot(X, Z) < 220) continue;
+      const c = this.column(X, Z); let ok = c.h >= SEA + 7 && c.bio !== 'beach' && c.bio !== 'swamp' && c.bio !== 'volcanic';
+      for (let a = 0; a < 8 && ok; a++) { const q = this.column(Math.round(X + Math.cos(a * .785) * 26), Math.round(Z + Math.sin(a * .785) * 26)); if (q.h < SEA + 3 || q.bio === 'volcanic') ok = false; }
+      if (ok) { const yF = 5, yT = Math.min(c.h - 6, yF + 28); s = { X, Z, H: c.h, yF, yT, RC: 26, k: hash3(rx, 10, rz, S + 704) }; s.tree = this.cosmicTree(s); }
+    }
+    m.set(key, s); return s;
+  }
+  cosmicNear(x, z) { // nearest cosmic well, looking two squares out in every direction
+    const RG = COSMIC_RG, rx = Math.floor(x / RG), rz = Math.floor(z / RG); let best = null, bd = 1e9;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const s = this.cosmicSite(rx + a, rz + b); if (s) { const d = Math.hypot(s.X - x, s.Z - z); if (d < bd) { bd = d; best = s; } } }
+    return best;
+  }
+  // the Cosmic Tree as solid shapes: a twisting trunk, spreading roots, rising branches and round leaf clusters
+  cosmicTree(s) {
+    const r = mulberry32((s.k * 1e9) | 0), caps = [], X = s.X + .5, Z = s.Z + .5, y0 = s.yF + 1, TH = Math.max(12, Math.min(21, s.yT - s.yF - 7)), W = B.cosmic_wood;
+    const sp = t => [X + Math.sin(t * 3.1 + s.k * 6) * 2.4 * t, y0 + t * TH, Z + Math.cos(t * 2.6 + s.k * 6) * 2.4 * t];
+    for (let i = 0; i < 12; i++) { const a = sp(i / 12), b = sp((i + 1) / 12); caps.push([...a, ...b, 3 - i * .17, 3 - (i + 1) * .17, W]); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + r() * .5, len = 7 + r() * 6; let p = [X, y0 + 1.8, Z];
+      for (let j = 0; j < 3; j++) { const f = (j + 1) / 3, aa = a + Math.sin(j * 2 + i) * .25, q = [X + Math.cos(aa) * len * f, y0 + 1.5 - f * 1.7, Z + Math.sin(aa) * len * f]; caps.push([...p, ...q, 1.7 - j * .4, 1.3 - j * .35, W]); p = q; } }
+    const ends = [];
+    for (let i = 0; i < 8; i++) { const t = .45 + i / 8 * .5, base = sp(t), a = i * 2.4 + r() * .6, len = 6 + r() * 5 * (1.2 - t), rise = 2 + r() * 3;
+      const mid = [base[0] + Math.cos(a) * len * .55, base[1] + rise * .75, base[2] + Math.sin(a) * len * .55], end = [base[0] + Math.cos(a + .35) * len, base[1] + rise, base[2] + Math.sin(a + .35) * len];
+      caps.push([...base, ...mid, 1.3, .95, W], [...mid, ...end, .95, .6, W]); ends.push(end, mid); }
+    const top = sp(1), leaves = [[top[0], top[1] + 1.5, top[2], 5.2]];
+    ends.forEach((e, i) => leaves.push([e[0], e[1] + (i % 2 ? .5 : 1.2), e[2], i % 2 ? 2.6 + r() : 3.4 + r() * 1.3]));
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const c of caps) { x0 = Math.min(x0, c[0] - 3, c[3] - 3); x1 = Math.max(x1, c[0] + 3, c[3] + 3); z0 = Math.min(z0, c[2] - 3, c[5] - 3); z1 = Math.max(z1, c[2] + 3, c[5] + 3); }
+    for (const l of leaves) { x0 = Math.min(x0, l[0] - l[3] - 1); x1 = Math.max(x1, l[0] + l[3] + 1); z0 = Math.min(z0, l[2] - l[3] - 1); z1 = Math.max(z1, l[2] + l[3] + 1); }
+    return { caps, leaves, x0, x1, z0, z1 };
+  }
+  cosmicCarve(cx, cz, d) {
+    const RG = COSMIC_RG, ox = cx * CS, oz = cz * CS, rx = Math.floor((ox + 8) / RG), rz = Math.floor((oz + 8) / RG);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const s = this.cosmicSite(rx + a, rz + b); if (s && Math.abs(s.X - ox - 8) < s.RC * 1.2 + 12 && Math.abs(s.Z - oz - 8) < s.RC * 1.2 + 12) this.cosmicFill(s, ox, oz, d); }
+  }
+  cosmicCeil(s) { // ceiling height of the open space over each column (the shaft runs up to the sky), or -1 for solid rock
+    const o = this.no, { X, Z, yF, yT, RC } = s;
+    return (wx, wz) => { const dx = wx - X, dz = wz - Z, r = Math.hypot(dx, dz), R = RC * (1 + .14 * o.n2(wx / 11 + 70, wz / 11 - 30)), RS = 5.5 + 1.5 * o.n2(wx / 7 - 20, wz / 7 + 9);
+      if (r < RS) return WH; return r < R ? Math.floor(yF + (yT - yF) * Math.pow(1 - r * r / (R * R), .45)) : -1; };
+  }
+  cosmicFill(s, ox, oz, d) {
+    const S = this.seed, { yF, H } = s, ceil = this.cosmicCeil(s), CA = new Int16Array(18 * 18);
+    for (let lz = -1; lz <= CS; lz++) for (let lx = -1; lx <= CS; lx++) CA[lx + 1 + (lz + 1) * 18] = ceil(ox + lx, oz + lz);
+    const cA = (lx, lz) => CA[lx + 1 + (lz + 1) * 18], open = (lx, y, lz) => y > yF && y <= cA(lx, lz);
+    const set = (lx, y, lz, id) => { if (lx >= 0 && lz >= 0 && lx < CS && lz < CS && y >= 1 && y < WH) d[cidx(lx, y, lz)] = id; };
+    // carve the cavern and shaft, lay a glowing moss floor over solid rock
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const c = cA(lx, lz); if (c < 0) continue;
+      for (let y = 1; y < yF; y++) { const i = cidx(lx, y, lz); if (!isOpq(d[i])) d[i] = B.stone; }
+      d[cidx(lx, yF, lz)] = B.cosmic_moss; for (let y = yF + 1; y <= Math.min(c, WH - 1); y++) d[cidx(lx, y, lz)] = B.air; }
+    // walls and ceiling: glowing moss, the cosmic ores, and vines hanging from above
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+      let m = cA(lx, lz); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.max(m, cA(lx + a, lz + b)); if (m < 0) continue;
+      const wx = ox + lx, wz = oz + lz, yMax = Math.min(m + 1, H - 2, WH - 2);
+      for (let y = yF + 1; y <= yMax; y++) { if (open(lx, y, lz)) continue; const i = cidx(lx, y, lz); if (!isOpq(d[i])) continue;
+        const below = open(lx, y - 1, lz); if (!(below || open(lx, y + 1, lz) || open(lx + 1, y, lz) || open(lx - 1, y, lz) || open(lx, y, lz + 1) || open(lx, y, lz - 1))) continue;
+        const h = hash3(wx, y, wz, S + 712);
+        d[i] = h < .3 ? B.cosmic_moss : h < .345 ? B.amethyst_ore : h < .37 ? B.stardust_ore : h < .38 ? B.voidheart_ore : h < .405 ? B.glow_ore : d[i];
+        if (below && hash3(wx, y, wz, S + 713) < .14) { const L = 2 + ((hash3(wx, y, wz, S + 714) * 7) | 0); for (let k = 1; k <= L && open(lx, y - k, lz) && d[cidx(lx, y - k, lz)] === B.air; k++) d[cidx(lx, y - k, lz)] = B.cosmic_vine; } } }
+    // the Cosmic Tree: leaves first, then wood through them
+    const T = s.tree;
+    if (T.x1 >= ox && T.x0 < ox + CS && T.z1 >= oz && T.z0 < oz + CS) {
+      for (const [x, y, z, R] of T.leaves) for (let lz = Math.max(0, Math.floor(z - R - oz)); lz <= Math.min(CS - 1, Math.ceil(z + R - oz)); lz++) for (let lx = Math.max(0, Math.floor(x - R - ox)); lx <= Math.min(CS - 1, Math.ceil(x + R - ox)); lx++)
+        for (let yy = Math.max(yF + 1, Math.floor(y - R)); yy <= Math.min(WH - 2, Math.ceil(y + R)); yy++) { const wx = ox + lx, wz = oz + lz, q = hash3(wx, yy, wz, S + 715);
+          const dd = Math.hypot(wx + .5 - x, (yy + .5 - y) * 1.25, wz + .5 - z); if (dd < R * (.78 + q * .3) && q > .1 && d[cidx(lx, yy, lz)] === B.air) d[cidx(lx, yy, lz)] = B.cosmic_leaves; }
+      for (const [ax, ay, az, bx, by, bz, ra, rb, id] of T.caps) { const R = Math.max(ra, rb) + .5, vx = bx - ax, vy = by - ay, vz = bz - az, vv = vx * vx + vy * vy + vz * vz || 1;
+        for (let lz = Math.max(0, Math.floor(Math.min(az, bz) - R - oz)); lz <= Math.min(CS - 1, Math.ceil(Math.max(az, bz) + R - oz)); lz++) for (let lx = Math.max(0, Math.floor(Math.min(ax, bx) - R - ox)); lx <= Math.min(CS - 1, Math.ceil(Math.max(ax, bx) + R - ox)); lx++)
+          for (let yy = Math.max(1, Math.floor(Math.min(ay, by) - R)); yy <= Math.min(WH - 2, Math.ceil(Math.max(ay, by) + R)); yy++) {
+            const px = ox + lx + .5 - ax, py = yy + .5 - ay, pz = oz + lz + .5 - az, t = Math.max(0, Math.min(1, (px * vx + py * vy + pz * vz) / vv));
+            if (Math.hypot(px - vx * t, py - vy * t, pz - vz * t) < ra + (rb - ra) * t) set(lx, yy, lz, id); } }
+      for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) for (let y = yF + 3; y < WH - 1; y++) if (d[cidx(lx, y, lz)] === B.cosmic_leaves && d[cidx(lx, y - 1, lz)] === B.air && hash3(ox + lx, y, oz + lz, S + 716) < .12) {
+        const L = 1 + ((hash3(ox + lx, y, oz + lz, S + 717) * 5) | 0); for (let k = 1; k <= L && d[cidx(lx, y - k, lz)] === B.air; k++) d[cidx(lx, y - k, lz)] = B.cosmic_vine; }
+    }
+    // floor flora
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const i = cidx(lx, yF + 1, lz); if (d[i] !== B.air || d[cidx(lx, yF, lz)] !== B.cosmic_moss || cA(lx, lz) < yF + 2) continue;
+      const h = hash3(ox + lx, yF + 1, oz + lz, S + 718); if (h < .1) d[i] = B.cosmic_fern; else if (h < .135) d[i] = B.cosmic_bloom; }
+  }
+  // real crystals: clusters of tiny cubes (6.25 cm) on the floor, under the ceiling, under branches and among the roots.
+  // Built when the chunk loads and dropped when it unloads, unless a player has carved one.
+  cosmicCrystals(c, cx, cz, e) {
+    const RG = COSMIC_RG, ox = cx * CS, oz = cz * CS, rx = Math.floor((ox + 8) / RG), rz = Math.floor((oz + 8) / RG), d = c.d, S = this.seed;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const s = this.cosmicSite(rx + a, rz + b); if (!s || Math.abs(s.X - ox - 8) > s.RC * 1.2 + 12 || Math.abs(s.Z - oz - 8) > s.RC * 1.2 + 12) continue;
+      const ceil = this.cosmicCeil(s), gm = this.genMicro || (this.genMicro = new Set());
+      for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const wx = ox + lx, wz = oz + lz, cl = ceil(wx, wz); if (cl < 0) continue; const near = Math.hypot(wx - s.X, wz - s.Z) < 13;
+        for (let y = s.yF + 1; y <= Math.min(cl, s.H - 3, WH - 2); y++) { const i = cidx(lx, y, lz); if (d[i] !== B.air && d[i] !== B.cosmic_fern) continue;
+          const dn = d[cidx(lx, y - 1, lz)], up = d[cidx(lx, y + 1, lz)], h = hash3(wx, y, wz, S + 720);
+          let dir = 0, small = false;
+          if (up === B.cosmic_wood && h < .3) { dir = -1; small = true; }
+          else if (y === s.yF + 1 && isOpq(dn) && h < (near ? .14 : .04)) dir = 1;
+          else if (isOpq(up) && up !== B.cosmic_wood && h < .035) dir = -1;
+          if (!dir) continue; const k = pk(wx, y, wz); if (e && e.has(i)) continue;
+          let m = this.micro.get(k);
+          if (!m) { const v = hash3(wx, y, wz, S + 721) < .5; m = crysMicro((h * 4e9) | 0, dir < 0, small, v ? B.astral_crystal : B.void_crystal, v ? B.void_crystal : B.astral_crystal); if (typeof m === 'number') continue; this.micro.set(k, m); gm.add(k); (c.gm || (c.gm = [])).push(k); }
+          d[i] = B.micro; if (hash3(wx, y, wz, S + 722) < .5) this.lights.set(k, mkLight(wx, y, wz, B.astral_crystal)); } } }
+  }
   genDeep(cx, cz) {
     const d = new Uint8Array(CS * CS * WH), chests = [], ox = cx * CS, oz = cz * CS, n = this.nc, o = this.no, S = this.seed, L = this.layer;
     const GATE = .2, VS = .8, VR = .1, GL = .79, GR = .03, IR = .6, IRR = .04, CU = .68, TN = .72, CO = .62;
@@ -317,6 +428,7 @@ class World {
   // switch which layer is live: the current layer's changes are put aside and the other layer's come back
   setLayer(L, extra) {
     const keys = ['edits', 'micro', 'machines', 'chests', 'genChests', 'struct', 'fluidQ', 'regrow', 'charges', 'crops', 'protect', '_dg', '_dgBoss'];
+    if (this.genMicro) { for (const k of this.genMicro) this.micro.delete(k); this.genMicro.clear(); }
     const cur = Object.assign({}, extra); for (const k of keys) cur[k] = this[k]; this.stash.set(this.layer, cur);
     const nx = this.stash.get(L) || null; this.stash.delete(L);
     const def = { genChests: () => new Set(), fluidQ: () => new Set(), protect: () => [], _dg: () => L ? NO_SITES : new Map(), _dgBoss: () => new Map() };
@@ -333,7 +445,7 @@ class World {
     // structures (adventure maps)
     const sl = this.struct.get(ck(cx, cz)); if (sl) for (const s of sl) st(s[0] - ox, s[1], s[2] - oz, s[3]);
     // persistent edits
-    const e = this.edits.get(ck(cx, cz)); if (e) for (const [i, id] of e) d[i] = id;
+    const e = this.edits.get(ck(cx, cz)); if (!this.layer) this.cosmicCrystals(c, cx, cz, e); if (e) for (const [i, id] of e) d[i] = id;
     // heightmap + register emitters
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { let y = WH - 1; while (y >= 0 && !(isOpq(d[cidx(lx, y, lz)]) || d[cidx(lx, y, lz)] === B.micro)) y--; hm[lx + lz * CS] = y; }
     for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); } }
@@ -373,7 +485,7 @@ class World {
     for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (hash3(x + dx, y, z + dz, 16) < .4 && at(x + dx, y, z + dz) === B.air) st(x + dx, y, z + dz, B.crystal_frost);
   }
   addStructure(list) { for (const s of list) { const key = ck(Math.floor(s[0] / CS), Math.floor(s[2] / CS)); if (!this.struct.has(key)) this.struct.set(key, []); this.struct.get(key).push(s); } }
-  unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
+  unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); if (c.gm) for (const k of c.gm) if (this.genMicro.has(k)) { this.genMicro.delete(k); this.micro.delete(k); this.lights.delete(k); } for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
   // ---------- collision / selection boxes ----------
   boxes(x, y, z, sel) {
     const id = this.get(x, y, z), b = BLOCKS[id];

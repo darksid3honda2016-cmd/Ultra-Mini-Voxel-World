@@ -4772,8 +4772,13 @@ defB('xmas_tree', 'Christmas tree', { opaque: false, shape: 'xmas', hard: 1.2, t
 // builder foliage and nature blocks: solid, so the chisel can carve and place them at every size down to 1 mm
 for (const [k, n] of [['dense_leaves', 'Dense leaves'], ['pine_foliage', 'Pine foliage'], ['autumn_red', 'Red autumn leaves'], ['autumn_orange', 'Orange autumn leaves'], ['autumn_gold', 'Gold autumn leaves'], ['snowy_foliage', 'Snowy foliage']]) defB(k, n, { hard: .4 });
 defB('moss_block', 'Moss block', { hard: .5, tool: 'shovel' }); defB('packed_snow', 'Packed snow', { hard: .6, tool: 'shovel' }); defB('bark_block', 'Bark block', { hard: 2.4, tool: 'axe', tex: 'log_side' });
+// the cosmic well: glowing wood, leaves, moss and flora, and crystal you can carve and mine one tiny cube at a time
+defB('cosmic_wood', 'Cosmic wood', { hard: 2.8, tool: 'axe', tex: 'cosmic_bark' }); defB('cosmic_leaves', 'Cosmic leaves', { opaque: false, cutout: true, hard: .35, drop: null });
+defB('cosmic_moss', 'Cosmic moss', { hard: 1, tool: 'shovel', drop: 'dirt', tex: ['cosmic_moss', 'dirt', 'cosmic_moss_side'] }); defB('cosmic_vine', 'Glowvine', Object.assign({}, plant, { drop: null }));
+defB('cosmic_bloom', 'Starbloom', Object.assign({}, plant, { light: 10, lightHue: 6 })); defB('cosmic_fern', 'Nebula fern', Object.assign({}, plant));
+defB('astral_crystal', 'Astral crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 5 }); defB('void_crystal', 'Void crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 6 });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
-for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log']) BLOCKS[B[k]].bark = true;
+for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]
 const GEMS = [['emerald', '#2fd25a', '#d8ffe2', '#0a5a22', '#3cff6a'], ['amethyst', '#9a52ff', '#f0deff', '#3a1478', '#b46cff'], ['gold', '#f0b52a', '#fff4b0', '#7a4a08', '#ffcc3a'], ['silver', '#c8d2dc', '#ffffff', '#5a6470', '#dff2ff'], ['bronze', '#c8702c', '#ffc890', '#5a2a0a', '#ff8a3a'], ['coal', '#1a1b20', '#8a9ab8', '#050506', '#3a4a6a'], ['stardust', '#7a4cff', '#f4e8ff', '#1a0a4a', '#9a6cff'], ['voidheart', '#3a7cff', '#e8fbff', '#0a0a3a', '#5ae8ff'], ['pearl', '#6a5aff', '#ffffff', '#1a0a4a', '#8ae0ff']];
 for (const [k, s, h] of [['coal_ore', 3.5, 1], ['copper_ore', 4.5, 2], ['tin_ore', 4.5, 3], ['iron_ore', 4.5, 4], ['glow_ore', 6, 8], ['amethyst_ore', 6, 6], ['gold_ore', 4.5, 9], ['silver_ore', 4.5, 3], ['stardust_ore', 7, 6], ['voidheart_ore', 8, 5], ['voidsteel_ore', 5, 6]]) BLOCKS[B[k]].oreLight = { s, h };
@@ -4831,7 +4836,7 @@ for (const [m, tr, pw, du, nm] of [['flint', 1, 2.5, 70, 'Flint'], ['bronze', 3,
 defI('bronze_shears', 'Bronze shears', tl('shears', 3, 6, 1, 380)); defI('iron_shears', 'Iron shears', tl('shears', 4, 7, 1, 520));
 defI('wood_rod', 'Fishing rod', tl('rod', 1, 1, 1, 90)); defI('bronze_rod', 'Bronze fishing rod', tl('rod', 3, 1, 1, 300));
 // fish change with the biome, the season and the time of day; all of them cook into a fillet
-defI('glow_shard', 'Emerald'); defI('amethyst', 'Amethyst'); defI('gold_ingot', 'Gold ingot'); defI('silver_ingot', 'Silver ingot'); defI('stardust', 'Stardust'); defI('voidheart', 'Voidheart'); defI('cosmic_pearl', 'Cosmic pearl'); defI('voidheart_pick', 'Voidheart pick', tl('pick', 5, 15, 8, 1800)); defI('voidheart_sword', 'Voidheart sword', tl('sword', 0, 1, 19, 1600)); defI('voidsteel_ingot', 'Voidsteel ingot');
+defI('glow_shard', 'Emerald'); defI('amethyst', 'Amethyst'); defI('gold_ingot', 'Gold ingot'); defI('silver_ingot', 'Silver ingot'); defI('stardust', 'Stardust'); defI('voidheart', 'Voidheart'); defI('cosmic_compass', 'Cosmic compass', { use: 'cosmic', stack: 1 }); defI('cosmic_pearl', 'Cosmic pearl'); defI('voidheart_pick', 'Voidheart pick', tl('pick', 5, 15, 8, 1800)); defI('voidheart_sword', 'Voidheart sword', tl('sword', 0, 1, 19, 1600)); defI('voidsteel_ingot', 'Voidsteel ingot');
 defI('voidsteel_pick', 'Voidsteel pick', tl('pick', 5, 10, 6, 900)); defI('voidsteel_axe', 'Voidsteel axe', tl('axe', 5, 10, 8, 900));
 defI('voidsteel_shovel', 'Voidsteel shovel', tl('shovel', 5, 10, 4, 900)); defI('voidsteel_sword', 'Voidsteel sword', tl('sword', 0, 1, 13, 850));
 for (const [k, n, h] of [['perch', 'Perch', 2], ['trout', 'Trout', 2], ['sea_bass', 'Sea bass', 3], ['catfish', 'Catfish', 3], ['salmon', 'Salmon', 3], ['golden_koi', 'Golden koi', 4]]) defI(k, n, { food: { hunger: h, heal: k === 'golden_koi' ? 6 : 0 } });
@@ -4868,7 +4873,7 @@ defI('fiber_head', 'Straw hat', armI('fiber', 0)); defI('fiber_armor', 'Woven sh
 const ARMOR_KEYS = it => it.mat ? [it.mat + '_head', it.mat + '_armor', it.mat + '_legs', it.mat + '_feet', it.mat + '_hands'] : [];
 const maxDur = it => it.tool ? it.tool.dur : it.armor ? it.adur || 120 : 0;
 // item keys added in this release; older saves did not have them (used to map old item ids)
-const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'amethyst', 'amethyst_ore', 'gold_ore', 'silver_ore', 'stardust_ore', 'voidheart_ore', 'voidheart', 'pearl_node', 'pearl_cluster', 'pearl_node_w', 'pearl_cluster_w', 'pearl_lamp', 'cosmic_pearl', 'autumn_leaves', 'snow_leaves', 'mushroom', 'snow_cap', 'xmas_tree', 'dense_leaves', 'pine_foliage', 'autumn_red', 'autumn_orange', 'autumn_gold', 'snowy_foliage', 'moss_block', 'packed_snow', 'bark_block', 'snowball', 'voidheart_pick', 'voidheart_sword', 'gold_block', 'silver_block', 'star_lamp', 'gold_ingot', 'silver_ingot', 'stardust', 'bucket', 'lava_bucket', 'water_bucket', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
+const NEW_KEYS = new Set([...CRYS.flatMap(c => ['crystal_' + c[0], 'lamp_' + c[0], c[0] + '_crystal']), 'cooling_tonic', 'amethyst', 'amethyst_ore', 'gold_ore', 'silver_ore', 'stardust_ore', 'voidheart_ore', 'voidheart', 'pearl_node', 'pearl_cluster', 'pearl_node_w', 'pearl_cluster_w', 'pearl_lamp', 'cosmic_pearl', 'autumn_leaves', 'snow_leaves', 'mushroom', 'snow_cap', 'xmas_tree', 'cosmic_wood', 'cosmic_leaves', 'cosmic_moss', 'cosmic_vine', 'cosmic_bloom', 'cosmic_fern', 'astral_crystal', 'void_crystal', 'cosmic_compass', 'dense_leaves', 'pine_foliage', 'autumn_red', 'autumn_orange', 'autumn_gold', 'snowy_foliage', 'moss_block', 'packed_snow', 'bark_block', 'snowball', 'voidheart_pick', 'voidheart_sword', 'gold_block', 'silver_block', 'star_lamp', 'gold_ingot', 'silver_ingot', 'stardust', 'bucket', 'lava_bucket', 'water_bucket', 'lava', 'lflow1', 'lflow2', 'lflow3', 'obsidian', 'table', 'chair', 'bookshelf', 'barrel', 'crate', 'rug', 'spikes', 'palisade', 'dart_turret', 'alarm_bell', 'mud', 'basalt', 'ash', 'magma', 'jungle_leaves', 'fern', 'reeds', 'vine', 'wildfire', 'deepstone', 'voidsteel_ore', 'voidsteel_ingot', 'voidsteel_pick', 'voidsteel_axe', 'voidsteel_shovel', 'voidsteel_sword', 'glow_ore', 'glow_lamp', 'glow_shard', 'flint_scythe', 'flint_sickle', 'flint_hammer', 'flint_hoe', 'flint_knife', 'bronze_scythe', 'bronze_sickle', 'bronze_hammer', 'bronze_hoe', 'bronze_knife', 'iron_scythe', 'iron_sickle', 'iron_hammer', 'iron_hoe', 'iron_knife', 'bronze_shears', 'iron_shears', 'wood_rod', 'bronze_rod', 'perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi', 'cooked_fish', 'tin_ore', 'farmland', 'farmland_wet', 'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'iron_shovel', 'iron_spear', 'tin_ingot', 'bronze_mix', 'bronze_ingot', 'bronze_pick', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'bronze_spear', 'wheat_seeds', 'wheat', 'dough', 'bread', 'foundation', 'log_wall', 'wood_roof', 'thatch_roof', 'chemist_bench', 'drying_rack', 'bed', 'bedroll', 'concrete_red', 'concrete_yellow', 'concrete_blue', 'kelp', 'jerky', 'vial', 'healing_salve', 'stamina_tonic', 'warming_draught', 'night_tonic', 'red_dye', 'yellow_dye', 'blue_dye',
   'hide_head', 'hide_legs', 'hide_feet', 'copper_head', 'copper_legs', 'copper_feet', 'iron_head', 'iron_legs', 'iron_feet', 'water_vial', 'hide_hands', 'copper_hands', 'iron_hands', 'fiber_head', 'fiber_armor', 'fiber_legs', 'fiber_feet', 'fiber_hands']);
 
 // recipes go in a shapeless grid: each filled slot gives one item per craft, so a recipe needs as many slots as items.
@@ -4908,7 +4913,7 @@ const RECIPES = [
   ['warming_draught', 2, [['ember_crystal', 1], ['water_vial', 1]], 'chem'], ['cooling_tonic', 2, [['frost_crystal', 1], ['water_vial', 1]], 'chem'], ['healing_salve', 2, [['verdant_crystal', 1], ['water_vial', 1]], 'chem'],
   ['stamina_tonic', 2, [['storm_crystal', 1], ['water_vial', 1]], 'chem'], ['night_tonic', 2, [['void_crystal', 1], ['water_vial', 1]], 'chem'],
   ['bucket', 1, [['iron_ingot', 3]], 'bench'],
-  ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']), ['lamp_void', 2, [['amethyst', 2], ['glass', 2]], 'bench'], ['gold_block', 1, [['gold_ingot', 4]], 'bench'], ['dense_leaves', 4, [['fiber', 4]], 'hand'], ['pine_foliage', 4, [['dense_leaves', 4], ['stick', 1]], 'hand'], ['autumn_red', 4, [['dense_leaves', 4], ['red_dye', 1]], 'hand'], ['autumn_gold', 4, [['dense_leaves', 4], ['yellow_dye', 1]], 'hand'], ['autumn_orange', 8, [['dense_leaves', 8], ['red_dye', 1], ['yellow_dye', 1]], 'hand'], ['snowy_foliage', 4, [['pine_foliage', 4], ['snowball', 1]], 'hand'], ['packed_snow', 1, [['snowball', 4]], 'hand'], ['moss_block', 1, [['moss_clump', 4]], 'hand'], ['bark_block', 4, [['log', 1]], 'hand'], ['silver_block', 1, [['silver_ingot', 4]], 'bench'], ['star_lamp', 4, [['stardust', 1], ['glass', 4]], 'bench'], ['pearl_lamp', 2, [['cosmic_pearl', 1], ['silver_ingot', 2], ['glass', 1]], 'bench'], ['voidheart_pick', 1, [['voidheart', 2], ['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidheart_sword', 1, [['voidheart', 2], ['voidsteel_ingot', 2], ['stick', 1]], 'bench'],
+  ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']), ['lamp_void', 2, [['amethyst', 2], ['glass', 2]], 'bench'], ['gold_block', 1, [['gold_ingot', 4]], 'bench'], ['dense_leaves', 4, [['fiber', 4]], 'hand'], ['pine_foliage', 2, [['dense_leaves', 2], ['stick', 1]], 'hand'], ['autumn_red', 2, [['dense_leaves', 2], ['red_dye', 1]], 'hand'], ['autumn_gold', 2, [['dense_leaves', 2], ['yellow_dye', 1]], 'hand'], ['autumn_orange', 2, [['dense_leaves', 2], ['red_dye', 1], ['yellow_dye', 1]], 'hand'], ['snowy_foliage', 2, [['pine_foliage', 2], ['snowball', 1]], 'hand'], ['packed_snow', 1, [['snowball', 4]], 'hand'], ['moss_block', 1, [['moss_clump', 4]], 'hand'], ['bark_block', 4, [['log', 1]], 'hand'], ['cosmic_compass', 1, [['gold_ingot', 2], ['stardust', 1], ['glass', 1], ['amethyst', 1]], 'bench'], ...CRYS.map(c => ['xmas_tree', 1, [['log', 2], ['pine_leaves', 4], ['gold_ingot', 1], [c[0] + '_crystal', 2]], 'bench']), ['silver_block', 1, [['silver_ingot', 4]], 'bench'], ['star_lamp', 4, [['stardust', 1], ['glass', 4]], 'bench'], ['pearl_lamp', 2, [['cosmic_pearl', 1], ['silver_ingot', 2], ['glass', 1]], 'bench'], ['voidheart_pick', 1, [['voidheart', 2], ['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidheart_sword', 1, [['voidheart', 2], ['voidsteel_ingot', 2], ['stick', 1]], 'bench'],
   ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
 ].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
@@ -5316,6 +5321,31 @@ function buildArt() {
       drawTile('snowy_foliage', (x, y, r) => { const c = solid(SL, '#183a24')(x, y, r); return hash3(x >> 1, y >> 1, 4, 78) < .45 ? jit(H('#eef4fa'), r, .05) : c; }, true);
       drawTile('packed_snow', (x, y, r) => { let c = jit(H('#e6edf4'), r, .04); if ((y + (hash3(x >> 3, 0, 9, 79) * 4 | 0)) % 8 === 0) c = sh(c, .9); return c; }, true);
       drawTile('moss_block', (x, y, r) => { const n = hash3(x >> 1, y >> 1, 6, 80); return jit(H(n < .3 ? '#3f7a26' : n < .8 ? '#4f8f2e' : '#6aa83a'), r, .14); }, true); }
+    { // cosmic well: indigo bark with veins of light, blue and violet leaves, glowing moss and flora, faceted crystal
+      const vein = (x, y) => { const v = Math.abs(Math.sin(x * .55 + Math.sin(y * .23) * 2.4 + N2(x * .2, y * .2, 7) * 3)); return v < .1 ? 1 : v < .2 ? .45 : 0; };
+      drawTile('cosmic_bark', (x, y, r) => { const fx = x + N2(x * .1, y * .09, 9) * 3, fur = Math.abs(Math.sin(fx * .6)); let c = jit(H('#2a2050'), r, .1); c = lit(c, (fur - .6) * .4); const v = vein(x, y); return v ? mix(c, H(v > .5 ? '#7ae8ff' : '#9a6cff'), .55 + v * .4) : c; }, true);
+      glowTile('cosmic_bark', (x, y) => { const v = vein(x, y); return v ? (v > .5 ? [90, 200, 255] : [110, 60, 200]) : null; }, true);
+      const CL = leafHi('#5a6cf0', 81, false);
+      drawTile('cosmic_leaves', (x, y, r) => { const c = CL(x, y, r); if (c.length === 4 && c[3] === 0) return c; const k = hash3(x >> 2, y >> 2, 2, 81); return k < .4 ? [c[0] * 1.25, c[1] * .55, c[2] * 1.1] : k < .55 ? [c[0] * .5, c[1] * 1.3, c[2] * 1.15] : c; }, true);
+      glowTile('cosmic_leaves', (x, y) => { const c = CL(x, y, () => .5); return c.length === 4 ? null : hash3(x, y, 3, 82) < .07 ? [200, 160, 255] : [c[0] * .1, c[1] * .1, c[2] * .16]; }, true);
+      const speck = (x, y) => hash3(x, y, 4, 83) < .05;
+      drawTile('cosmic_moss', (x, y, r) => speck(x, y) ? H(hash3(x, y, 5, 83) < .5 ? '#9af0ff' : '#e0a0ff') : jit(H(hash3(x >> 1, y >> 1, 6, 83) < .5 ? '#2a3a7a' : '#3a2a6a'), r, .14), true);
+      glowTile('cosmic_moss', (x, y) => speck(x, y) ? (hash3(x, y, 5, 83) < .5 ? [120, 220, 255] : [210, 120, 255]) : [16, 12, 40], true);
+      drawTile('cosmic_moss_side', (x, y, r) => y < 7 + hash3(x, 0, 7, 84) * 5 ? (speck(x, y) ? H('#9af0ff') : jit(H('#2e3276'), r, .14)) : jit(H('#5a4030'), r, .12), true);
+      glowTile('cosmic_moss_side', (x, y) => y < 7 + hash3(x, 0, 7, 84) * 5 && speck(x, y) ? [120, 220, 255] : null, true);
+      const vine = (x, y) => { for (const [cx, w] of [[9, 1.4], [21, 1.2]]) { const xx = cx + Math.sin(y * .35 + cx) * 2.5; if (Math.abs(x + .5 - xx) < w) return 1; if (Math.abs(x + .5 - xx - 2) < 1.5 && (y + cx) % 7 === 0) return 2; } return 0; };
+      drawTile('cosmic_vine', (x, y, r) => { const v = vine(x, y); return v === 1 ? jit(H('#3a4ab0'), r, .12) : v === 2 ? H('#c8f4ff') : [0, 0, 0, 0]; }, true);
+      glowTile('cosmic_vine', (x, y) => vine(x, y) === 2 ? [140, 230, 255] : vine(x, y) ? [30, 40, 110] : null, true);
+      const bloom = (x, y) => { const dx = x + .5 - 16, dy = y + .5 - 12, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx); if (d < 2.2) return 3; if (d < 8 * (.55 + .45 * Math.abs(Math.cos(a * 2.5)))) return 2; if (Math.abs(x + .5 - 16) < 1 && y > 14) return 1; return 0; };
+      drawTile('cosmic_bloom', (x, y, r) => { const b = bloom(x, y); return b === 3 ? H('#fff4c0') : b === 2 ? jit(mix(H('#d070ff'), H('#70e0ff'), hash3(x >> 1, y >> 1, 8, 85)), r, .08) : b === 1 ? jit(H('#3a5ab0'), r, .1) : [0, 0, 0, 0]; }, true);
+      glowTile('cosmic_bloom', (x, y) => { const b = bloom(x, y); return b === 3 ? [255, 240, 180] : b === 2 ? [180, 120, 255] : null; }, true);
+      const fern = (x, y) => { for (const [bx, a] of [[8, -.5], [16, 0], [24, .5]]) { const t = 31 - y, xx = bx + a * t + Math.sin(t * .2) * 2; if (t > 4 && t < 28 && Math.abs(x + .5 - xx) < 1) return 1; if (t > 8 && t < 27 && Math.abs(x + .5 - xx) < 4 - t / 9 && (t + x) % 3 === 0) return 2; } return 0; };
+      drawTile('cosmic_fern', (x, y, r) => { const f = fern(x, y); return f === 1 ? jit(H('#2a3a90'), r, .1) : f === 2 ? jit(H(hash3(x, y, 9, 86) < .2 ? '#8af0ff' : '#4a6ae0'), r, .1) : [0, 0, 0, 0]; }, true);
+      glowTile('cosmic_fern', (x, y) => fern(x, y) === 2 ? [40, 90, 200] : null, true);
+      for (const [nm, a, b, g] of [['astral_crystal', '#38d8ff', '#e8fcff', [80, 200, 255]], ['void_crystal', '#8a4cff', '#f0e0ff', [150, 80, 255]]]) {
+        const facet = (x, y) => { const q = hash3(((x + y * .5) / 7) | 0, (y / 9) | 0, 3, 87); const e = (x + y * .5) % 7 < 1 || y % 9 < 1; return e ? 2 : q < .5 ? 1 : 0; };
+        drawTile(nm, (x, y, r) => { const f = facet(x, y); return f === 2 ? H(b) : jit(sh(H(a), f ? 1.15 : .8), r, .06); }, true);
+        glowTile(nm, (x, y) => { const f = facet(x, y); return f === 2 ? [255, 255, 255] : g.map(v => v * (f ? .9 : .55)); }, true); } }
     drawTile('mushroom', (x, y, r) => { for (const [cx, cy, R] of [[11, 17, 6.5], [23, 22, 4.5]]) { const dx = x + .5 - cx, dy = y + .5 - cy;
         if (dy < 0 && dx * dx + dy * dy * 2.2 < R * R) return jit(hash3(x >> 1, y >> 1, 5, 91) < .18 ? H('#f6f0e4') : sh(H('#d0281e'), 1.1 + dy / R * .3), r, .06);
         if (dy >= 0 && Math.abs(dx) < R * .28 && y < 31) return jit(H('#efe4cc'), r, .06); } return [0, 0, 0, 0]; }, true);
@@ -5408,6 +5438,7 @@ function itemIcon(id) {
       else if (k === 'cosmic_pearl') p('#2a1a6a', [5, 3, 6, 10], [3, 5, 10, 6], [4, 4, 8, 8]), p('#5a3ae0', [5, 5, 6, 6], [4, 6, 8, 4]), p('#d040c0', [5, 9, 3, 2], [9, 5, 2, 2]), p('#38d8ff', [9, 8, 2, 2], [6, 5, 2, 1]), p('#ffd040', [7, 7, 2, 2]), p('#ffffff', [5, 4, 2, 1], [11, 10, 1, 1], [4, 9, 1, 1]);
       else if (k === 'voidheart') p('#1a1040', [4, 4, 8, 8]), p('#7a3cff', [5, 5, 6, 6]), p('#38d8ff', [6, 6, 4, 4]), p('#ffffff', [7, 7, 2, 2]), p('#ffc832', [3, 7, 1, 2], [12, 7, 1, 2]);
       else if (k === 'stardust') p('#5a3ad8', [4, 5, 8, 7], [6, 3, 4, 11]), p('#ff5ad8', [5, 6, 2, 2]), p('#ffd84a', [9, 9, 2, 2]), p('#7ae8ff', [8, 5, 1, 1], [6, 10, 1, 1]);
+      else if (k === 'cosmic_compass') p('#8a6a1a', [3, 3, 10, 10]), p('#f0c030', [4, 4, 8, 8]), p('#1a1040', [5, 5, 6, 6]), p('#7a3cff', [7, 6, 2, 2], [6, 8, 1, 1]), p('#38d8ff', [8, 7, 1, 4]), p('#ffffff', [7, 8, 1, 1]);
       else if (k === 'snowball') p('#c8d4e0', [4, 5, 8, 7], [5, 4, 6, 9]), p('#f4f8fc', [5, 5, 6, 5], [6, 4, 4, 7]), p('#ffffff', [6, 5, 2, 2]);
       else if (k === 'glow_shard') p('#2fd25a', [6, 2, 4, 12], [4, 6, 8, 5]), p('#d4ffe0', [7, 4, 1, 6]);
       else if (k === 'relic') p('#3fd0c0', [6, 2, 4, 12], [4, 5, 8, 6]), p('#b8fff4', [7, 4, 1, 4]);
@@ -5516,6 +5547,17 @@ const TW = 1 / ATW, EPS = 1 / 4096;
 // lava registers a light only on its top layer and only on a 4x4 grid, so lava lakes stay cheap to light
 // a light entry: position, radius s and colour slot h
 const mkLight = (x, y, z, id) => { const b = BLOCKS[id], o = b.oreLight; return { x: x + .5, y: y + .5, z: z + .5, s: o ? o.s : b.light, h: o ? o.h : (b.lightHue || 0) }; };
+const COSMIC_RG = 448;
+// one crystal cluster as tiny cubes on a 16-step grid: a main spike and smaller ones around it, pointing up or hanging down
+function crysMicro(seed, down, small, m1, m2) {
+  const r = mulberry32(seed), m = new Uint8Array(4096), n = small ? 2 + ((r() * 2) | 0) : 3 + ((r() * 4) | 0);
+  for (let k = 0; k < n; k++) { const main = k === 0, bx = main ? 7 + r() * 2 : 3 + r() * 10, bz = main ? 7 + r() * 2 : 3 + r() * 10, tx = (r() - .5) * (main ? .25 : .8), tz = (r() - .5) * (main ? .25 : .8);
+    const L = main ? (small ? 8 + r() * 4 : 12 + r() * 4) : 5 + r() * 6, r0 = main ? (small ? 1.8 : 2.8) : 1.2 + r() * 1.1, mat = main || r() < .65 ? m1 : m2;
+    for (let t = 0; t < L && t < 16; t++) { const rad = r0 * (1 - t / L) + .4, cx = bx + tx * t, cz = bz + tz * t, yy = down ? 15 - t : t;
+      for (let z = Math.max(0, Math.floor(cz - rad)); z <= Math.min(15, Math.ceil(cz + rad)); z++) for (let x = Math.max(0, Math.floor(cx - rad)); x <= Math.min(15, Math.ceil(cx + rad)); x++) {
+        const dx = x + .5 - cx, dz = z + .5 - cz; if (Math.max(Math.abs(dx) * .87 + Math.abs(dz) * .5, Math.abs(dz)) <= rad) m[x + z * 16 + yy * 256] = mat; } } }
+  return octFromDense(m);
+}
 const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (z & 3) === 0 && !(up !== undefined && BLOCKS[up].lava));
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
@@ -5605,7 +5647,7 @@ class World {
     const cur = this.get(x, y, z), k = pk(x, y, z);
     const root = cur === B.micro ? (this.getMicro(x, y, z) || 0) : (cur === B.air || isLiquid(cur)) ? 0 : cur;
     const n = octPaint(root, 0, 0, 0, 1, b, id, OCT_MAX);
-    if (n === root) return false;
+    if (n === root) return false; if (this.genMicro) this.genMicro.delete(k);
     if (typeof n === 'number') { this.micro.delete(k); this.set(x, y, z, n || B.air); return true; }
     this.micro.set(k, n);
     if (cur !== B.micro) this.set(x, y, z, B.micro, { keepMicro: true });
@@ -5743,12 +5785,112 @@ class World {
         else if (r < .02 && tp > 12) { for (let y = 3 + ((hash3(wx, 92, wz, S) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
       }
     }
+    this.cosmicCarve(cx, cz, d);
     return { d, chests };
   }
   // ---------- deep layers ----------
   // Below the first world sit endless layers of the same height. Each is all rock: caves and caverns carry on
   // through them, ore gets richer the deeper you go, lava pools sit on the lowest floors, and old vaults and
   // ruined halls turn up in the dark. The top and bottom rows stay solid so layers never leak into each other.
+  // ---------- the cosmic well: a rare sky-lit shaft that opens into a glowing cavern around the Cosmic Tree ----------
+  // One chance per 448 m square, never near spawn. Everything is worked out from the seed, so any chunk can build its part.
+  cosmicSite(rx, rz) {
+    const m = this._cos || (this._cos = new Map()), key = rx * 65536 + rz; if (m.has(key)) return m.get(key);
+    let s = null; const S = this.seed, RG = COSMIC_RG;
+    for (let tr = 0; tr < 4 && !s; tr++) { // a few tries per square to find high, dry ground
+      const X = rx * RG + 80 + ((hash3(rx, 8 + tr * 3, rz, S + 702) * (RG - 160)) | 0), Z = rz * RG + 80 + ((hash3(rx, 9 + tr * 3, rz, S + 703) * (RG - 160)) | 0);
+      if (Math.hypot(X, Z) < 220) continue;
+      const c = this.column(X, Z); let ok = c.h >= SEA + 7 && c.bio !== 'beach' && c.bio !== 'swamp' && c.bio !== 'volcanic';
+      for (let a = 0; a < 8 && ok; a++) { const q = this.column(Math.round(X + Math.cos(a * .785) * 26), Math.round(Z + Math.sin(a * .785) * 26)); if (q.h < SEA + 3 || q.bio === 'volcanic') ok = false; }
+      if (ok) { const yF = 5, yT = Math.min(c.h - 6, yF + 28); s = { X, Z, H: c.h, yF, yT, RC: 26, k: hash3(rx, 10, rz, S + 704) }; s.tree = this.cosmicTree(s); }
+    }
+    m.set(key, s); return s;
+  }
+  cosmicNear(x, z) { // nearest cosmic well, looking two squares out in every direction
+    const RG = COSMIC_RG, rx = Math.floor(x / RG), rz = Math.floor(z / RG); let best = null, bd = 1e9;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const s = this.cosmicSite(rx + a, rz + b); if (s) { const d = Math.hypot(s.X - x, s.Z - z); if (d < bd) { bd = d; best = s; } } }
+    return best;
+  }
+  // the Cosmic Tree as solid shapes: a twisting trunk, spreading roots, rising branches and round leaf clusters
+  cosmicTree(s) {
+    const r = mulberry32((s.k * 1e9) | 0), caps = [], X = s.X + .5, Z = s.Z + .5, y0 = s.yF + 1, TH = Math.max(12, Math.min(21, s.yT - s.yF - 7)), W = B.cosmic_wood;
+    const sp = t => [X + Math.sin(t * 3.1 + s.k * 6) * 2.4 * t, y0 + t * TH, Z + Math.cos(t * 2.6 + s.k * 6) * 2.4 * t];
+    for (let i = 0; i < 12; i++) { const a = sp(i / 12), b = sp((i + 1) / 12); caps.push([...a, ...b, 3 - i * .17, 3 - (i + 1) * .17, W]); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + r() * .5, len = 7 + r() * 6; let p = [X, y0 + 1.8, Z];
+      for (let j = 0; j < 3; j++) { const f = (j + 1) / 3, aa = a + Math.sin(j * 2 + i) * .25, q = [X + Math.cos(aa) * len * f, y0 + 1.5 - f * 1.7, Z + Math.sin(aa) * len * f]; caps.push([...p, ...q, 1.7 - j * .4, 1.3 - j * .35, W]); p = q; } }
+    const ends = [];
+    for (let i = 0; i < 8; i++) { const t = .45 + i / 8 * .5, base = sp(t), a = i * 2.4 + r() * .6, len = 6 + r() * 5 * (1.2 - t), rise = 2 + r() * 3;
+      const mid = [base[0] + Math.cos(a) * len * .55, base[1] + rise * .75, base[2] + Math.sin(a) * len * .55], end = [base[0] + Math.cos(a + .35) * len, base[1] + rise, base[2] + Math.sin(a + .35) * len];
+      caps.push([...base, ...mid, 1.3, .95, W], [...mid, ...end, .95, .6, W]); ends.push(end, mid); }
+    const top = sp(1), leaves = [[top[0], top[1] + 1.5, top[2], 5.2]];
+    ends.forEach((e, i) => leaves.push([e[0], e[1] + (i % 2 ? .5 : 1.2), e[2], i % 2 ? 2.6 + r() : 3.4 + r() * 1.3]));
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const c of caps) { x0 = Math.min(x0, c[0] - 3, c[3] - 3); x1 = Math.max(x1, c[0] + 3, c[3] + 3); z0 = Math.min(z0, c[2] - 3, c[5] - 3); z1 = Math.max(z1, c[2] + 3, c[5] + 3); }
+    for (const l of leaves) { x0 = Math.min(x0, l[0] - l[3] - 1); x1 = Math.max(x1, l[0] + l[3] + 1); z0 = Math.min(z0, l[2] - l[3] - 1); z1 = Math.max(z1, l[2] + l[3] + 1); }
+    return { caps, leaves, x0, x1, z0, z1 };
+  }
+  cosmicCarve(cx, cz, d) {
+    const RG = COSMIC_RG, ox = cx * CS, oz = cz * CS, rx = Math.floor((ox + 8) / RG), rz = Math.floor((oz + 8) / RG);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const s = this.cosmicSite(rx + a, rz + b); if (s && Math.abs(s.X - ox - 8) < s.RC * 1.2 + 12 && Math.abs(s.Z - oz - 8) < s.RC * 1.2 + 12) this.cosmicFill(s, ox, oz, d); }
+  }
+  cosmicCeil(s) { // ceiling height of the open space over each column (the shaft runs up to the sky), or -1 for solid rock
+    const o = this.no, { X, Z, yF, yT, RC } = s;
+    return (wx, wz) => { const dx = wx - X, dz = wz - Z, r = Math.hypot(dx, dz), R = RC * (1 + .14 * o.n2(wx / 11 + 70, wz / 11 - 30)), RS = 5.5 + 1.5 * o.n2(wx / 7 - 20, wz / 7 + 9);
+      if (r < RS) return WH; return r < R ? Math.floor(yF + (yT - yF) * Math.pow(1 - r * r / (R * R), .45)) : -1; };
+  }
+  cosmicFill(s, ox, oz, d) {
+    const S = this.seed, { yF, H } = s, ceil = this.cosmicCeil(s), CA = new Int16Array(18 * 18);
+    for (let lz = -1; lz <= CS; lz++) for (let lx = -1; lx <= CS; lx++) CA[lx + 1 + (lz + 1) * 18] = ceil(ox + lx, oz + lz);
+    const cA = (lx, lz) => CA[lx + 1 + (lz + 1) * 18], open = (lx, y, lz) => y > yF && y <= cA(lx, lz);
+    const set = (lx, y, lz, id) => { if (lx >= 0 && lz >= 0 && lx < CS && lz < CS && y >= 1 && y < WH) d[cidx(lx, y, lz)] = id; };
+    // carve the cavern and shaft, lay a glowing moss floor over solid rock
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const c = cA(lx, lz); if (c < 0) continue;
+      for (let y = 1; y < yF; y++) { const i = cidx(lx, y, lz); if (!isOpq(d[i])) d[i] = B.stone; }
+      d[cidx(lx, yF, lz)] = B.cosmic_moss; for (let y = yF + 1; y <= Math.min(c, WH - 1); y++) d[cidx(lx, y, lz)] = B.air; }
+    // walls and ceiling: glowing moss, the cosmic ores, and vines hanging from above
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+      let m = cA(lx, lz); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.max(m, cA(lx + a, lz + b)); if (m < 0) continue;
+      const wx = ox + lx, wz = oz + lz, yMax = Math.min(m + 1, H - 2, WH - 2);
+      for (let y = yF + 1; y <= yMax; y++) { if (open(lx, y, lz)) continue; const i = cidx(lx, y, lz); if (!isOpq(d[i])) continue;
+        const below = open(lx, y - 1, lz); if (!(below || open(lx, y + 1, lz) || open(lx + 1, y, lz) || open(lx - 1, y, lz) || open(lx, y, lz + 1) || open(lx, y, lz - 1))) continue;
+        const h = hash3(wx, y, wz, S + 712);
+        d[i] = h < .3 ? B.cosmic_moss : h < .345 ? B.amethyst_ore : h < .37 ? B.stardust_ore : h < .38 ? B.voidheart_ore : h < .405 ? B.glow_ore : d[i];
+        if (below && hash3(wx, y, wz, S + 713) < .14) { const L = 2 + ((hash3(wx, y, wz, S + 714) * 7) | 0); for (let k = 1; k <= L && open(lx, y - k, lz) && d[cidx(lx, y - k, lz)] === B.air; k++) d[cidx(lx, y - k, lz)] = B.cosmic_vine; } } }
+    // the Cosmic Tree: leaves first, then wood through them
+    const T = s.tree;
+    if (T.x1 >= ox && T.x0 < ox + CS && T.z1 >= oz && T.z0 < oz + CS) {
+      for (const [x, y, z, R] of T.leaves) for (let lz = Math.max(0, Math.floor(z - R - oz)); lz <= Math.min(CS - 1, Math.ceil(z + R - oz)); lz++) for (let lx = Math.max(0, Math.floor(x - R - ox)); lx <= Math.min(CS - 1, Math.ceil(x + R - ox)); lx++)
+        for (let yy = Math.max(yF + 1, Math.floor(y - R)); yy <= Math.min(WH - 2, Math.ceil(y + R)); yy++) { const wx = ox + lx, wz = oz + lz, q = hash3(wx, yy, wz, S + 715);
+          const dd = Math.hypot(wx + .5 - x, (yy + .5 - y) * 1.25, wz + .5 - z); if (dd < R * (.78 + q * .3) && q > .1 && d[cidx(lx, yy, lz)] === B.air) d[cidx(lx, yy, lz)] = B.cosmic_leaves; }
+      for (const [ax, ay, az, bx, by, bz, ra, rb, id] of T.caps) { const R = Math.max(ra, rb) + .5, vx = bx - ax, vy = by - ay, vz = bz - az, vv = vx * vx + vy * vy + vz * vz || 1;
+        for (let lz = Math.max(0, Math.floor(Math.min(az, bz) - R - oz)); lz <= Math.min(CS - 1, Math.ceil(Math.max(az, bz) + R - oz)); lz++) for (let lx = Math.max(0, Math.floor(Math.min(ax, bx) - R - ox)); lx <= Math.min(CS - 1, Math.ceil(Math.max(ax, bx) + R - ox)); lx++)
+          for (let yy = Math.max(1, Math.floor(Math.min(ay, by) - R)); yy <= Math.min(WH - 2, Math.ceil(Math.max(ay, by) + R)); yy++) {
+            const px = ox + lx + .5 - ax, py = yy + .5 - ay, pz = oz + lz + .5 - az, t = Math.max(0, Math.min(1, (px * vx + py * vy + pz * vz) / vv));
+            if (Math.hypot(px - vx * t, py - vy * t, pz - vz * t) < ra + (rb - ra) * t) set(lx, yy, lz, id); } }
+      for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) for (let y = yF + 3; y < WH - 1; y++) if (d[cidx(lx, y, lz)] === B.cosmic_leaves && d[cidx(lx, y - 1, lz)] === B.air && hash3(ox + lx, y, oz + lz, S + 716) < .12) {
+        const L = 1 + ((hash3(ox + lx, y, oz + lz, S + 717) * 5) | 0); for (let k = 1; k <= L && d[cidx(lx, y - k, lz)] === B.air; k++) d[cidx(lx, y - k, lz)] = B.cosmic_vine; }
+    }
+    // floor flora
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const i = cidx(lx, yF + 1, lz); if (d[i] !== B.air || d[cidx(lx, yF, lz)] !== B.cosmic_moss || cA(lx, lz) < yF + 2) continue;
+      const h = hash3(ox + lx, yF + 1, oz + lz, S + 718); if (h < .1) d[i] = B.cosmic_fern; else if (h < .135) d[i] = B.cosmic_bloom; }
+  }
+  // real crystals: clusters of tiny cubes (6.25 cm) on the floor, under the ceiling, under branches and among the roots.
+  // Built when the chunk loads and dropped when it unloads, unless a player has carved one.
+  cosmicCrystals(c, cx, cz, e) {
+    const RG = COSMIC_RG, ox = cx * CS, oz = cz * CS, rx = Math.floor((ox + 8) / RG), rz = Math.floor((oz + 8) / RG), d = c.d, S = this.seed;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const s = this.cosmicSite(rx + a, rz + b); if (!s || Math.abs(s.X - ox - 8) > s.RC * 1.2 + 12 || Math.abs(s.Z - oz - 8) > s.RC * 1.2 + 12) continue;
+      const ceil = this.cosmicCeil(s), gm = this.genMicro || (this.genMicro = new Set());
+      for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const wx = ox + lx, wz = oz + lz, cl = ceil(wx, wz); if (cl < 0) continue; const near = Math.hypot(wx - s.X, wz - s.Z) < 13;
+        for (let y = s.yF + 1; y <= Math.min(cl, s.H - 3, WH - 2); y++) { const i = cidx(lx, y, lz); if (d[i] !== B.air && d[i] !== B.cosmic_fern) continue;
+          const dn = d[cidx(lx, y - 1, lz)], up = d[cidx(lx, y + 1, lz)], h = hash3(wx, y, wz, S + 720);
+          let dir = 0, small = false;
+          if (up === B.cosmic_wood && h < .3) { dir = -1; small = true; }
+          else if (y === s.yF + 1 && isOpq(dn) && h < (near ? .14 : .04)) dir = 1;
+          else if (isOpq(up) && up !== B.cosmic_wood && h < .035) dir = -1;
+          if (!dir) continue; const k = pk(wx, y, wz); if (e && e.has(i)) continue;
+          let m = this.micro.get(k);
+          if (!m) { const v = hash3(wx, y, wz, S + 721) < .5; m = crysMicro((h * 4e9) | 0, dir < 0, small, v ? B.astral_crystal : B.void_crystal, v ? B.void_crystal : B.astral_crystal); if (typeof m === 'number') continue; this.micro.set(k, m); gm.add(k); (c.gm || (c.gm = [])).push(k); }
+          d[i] = B.micro; if (hash3(wx, y, wz, S + 722) < .5) this.lights.set(k, mkLight(wx, y, wz, B.astral_crystal)); } } }
+  }
   genDeep(cx, cz) {
     const d = new Uint8Array(CS * CS * WH), chests = [], ox = cx * CS, oz = cz * CS, n = this.nc, o = this.no, S = this.seed, L = this.layer;
     const GATE = .2, VS = .8, VR = .1, GL = .79, GR = .03, IR = .6, IRR = .04, CU = .68, TN = .72, CO = .62;
@@ -5821,6 +5963,7 @@ class World {
   // switch which layer is live: the current layer's changes are put aside and the other layer's come back
   setLayer(L, extra) {
     const keys = ['edits', 'micro', 'machines', 'chests', 'genChests', 'struct', 'fluidQ', 'regrow', 'charges', 'crops', 'protect', '_dg', '_dgBoss'];
+    if (this.genMicro) { for (const k of this.genMicro) this.micro.delete(k); this.genMicro.clear(); }
     const cur = Object.assign({}, extra); for (const k of keys) cur[k] = this[k]; this.stash.set(this.layer, cur);
     const nx = this.stash.get(L) || null; this.stash.delete(L);
     const def = { genChests: () => new Set(), fluidQ: () => new Set(), protect: () => [], _dg: () => L ? NO_SITES : new Map(), _dgBoss: () => new Map() };
@@ -5837,7 +5980,7 @@ class World {
     // structures (adventure maps)
     const sl = this.struct.get(ck(cx, cz)); if (sl) for (const s of sl) st(s[0] - ox, s[1], s[2] - oz, s[3]);
     // persistent edits
-    const e = this.edits.get(ck(cx, cz)); if (e) for (const [i, id] of e) d[i] = id;
+    const e = this.edits.get(ck(cx, cz)); if (!this.layer) this.cosmicCrystals(c, cx, cz, e); if (e) for (const [i, id] of e) d[i] = id;
     // heightmap + register emitters
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { let y = WH - 1; while (y >= 0 && !(isOpq(d[cidx(lx, y, lz)]) || d[cidx(lx, y, lz)] === B.micro)) y--; hm[lx + lz * CS] = y; }
     for (let i = 0; i < d.length; i++) { const L = BLOCKS[d[i]].light; if (L) { const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0; if (litCell(d[i], ox + lx, oz + lz, y + 1 < WH ? d[i + CS * CS] : 0)) this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); } }
@@ -5877,7 +6020,7 @@ class World {
     for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (hash3(x + dx, y, z + dz, 16) < .4 && at(x + dx, y, z + dz) === B.air) st(x + dx, y, z + dz, B.crystal_frost);
   }
   addStructure(list) { for (const s of list) { const key = ck(Math.floor(s[0] / CS), Math.floor(s[2] / CS)); if (!this.struct.has(key)) this.struct.set(key, []); this.struct.get(key).push(s); } }
-  unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
+  unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); if (c.gm) for (const k of c.gm) if (this.genMicro.has(k)) { this.genMicro.delete(k); this.micro.delete(k); this.lights.delete(k); } for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
   // ---------- collision / selection boxes ----------
   boxes(x, y, z, sel) {
     const id = this.get(x, y, z), b = BLOCKS[id];
@@ -6661,10 +6804,10 @@ function genWorkerSource() {
   return ['"use strict";', `const CS = ${CS}, WH = ${WH}, SEA = ${SEA};`,
     'const clamp = ' + clamp, 'const lerp = ' + lerp, 'const sstep = ' + sstep, 'const cidx = ' + cidx, 'const pk = ' + pk, 'const ck = ' + ck,
     mulberry32.toString(), hash3.toString(), makeNoise.toString(),
-    'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid }))) + ';',
-    'const isLiquid = id => BLOCKS[id].liquid;',
+    'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid, opaque: !!b.opaque, shape: b.shape }))) + ';',
+    'const isLiquid = id => BLOCKS[id].liquid;', 'const isOpq = ' + isOpq, 'const COSMIC_RG = ' + COSMIC_RG + ';',
     'class World { constructor(seed) { this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202); }',
-    meth('column'), meth('genCore'), meth('genDeep'), meth('oakTree'), meth('pineTree'), meth('jungleTree'), '}',
+    meth('column'), meth('genCore'), meth('genDeep'), meth('oakTree'), meth('pineTree'), meth('jungleTree'), meth('bareTree'), meth('cosmicSite'), meth('cosmicTree'), meth('cosmicCarve'), meth('cosmicCeil'), meth('cosmicFill'), '}',
     'const worlds = new Map();',
     'onmessage = e => { const m = e.data; const wk = m.seed + \'/\' + m.gv; let w = worlds.get(wk); if (!w) { if (worlds.size > 3) worlds.clear(); worlds.set(wk, w = new World(m.seed)); w.gv = m.gv; }',
     '  w.layer = m.layer || 0; const r = w.genCore(m.cx, m.cz); postMessage({ gid: m.gid, cx: m.cx, cz: m.cz, d: r.d, chests: r.chests }, [r.d.buffer]); };'].join('\n');
@@ -6737,10 +6880,30 @@ function updateWeather(dt, w, cp, under) {
   if (rain > .7 && !snow && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
   if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
   WX.flash = Math.max(0, WX.flash - dt * 3.2);
-  leafFall(dt, w, cp);
+  leafFall(dt, w, cp); cosmicMotes(dt, w, cp);
 }
 // autumn trees shed leaves: a small pool of drifting leaf flecks near the player
 const LF = { n: 0 };
+// cosmic well life: drifting motes and tiny star moths that glow blue, violet and pink around the Cosmic Tree
+const CM = { n: 0, t: 0, site: null };
+function cosmicMotes(dt, w, cp) {
+  CM.t -= dt; if (CM.t <= 0) { CM.t = 2; CM.site = !w.layer && w.cosmicNear ? w.cosmicNear(cp.x, cp.z) : null; }
+  const s = CM.site, near = s && Math.hypot(cp.x - s.X, cp.z - s.Z) < 46 && cp.y < s.yT + 12;
+  if (!CM.n) { if (!near) return; CM.n = PCQ ? 260 : MOBILE ? 70 : 150; const g = new THREE.BufferGeometry(); CM.p = new Float32Array(CM.n * 3).fill(-999); CM.c = new Float32Array(CM.n * 3); CM.o = new Float32Array(CM.n * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(CM.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(CM.c, 3));
+    CM.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: PCQ ? .12 : .16, vertexColors: true, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); CM.pts.frustumCulled = false; scene.add(CM.pts); }
+  CM.pts.visible = !!near; if (!near) return;
+  const P3 = CM.p, T = performance.now() / 1000, pal = [[.35, .8, 1], [.65, .4, 1], [1, .45, .85], [.9, .95, 1]];
+  for (let i = 0; i < CM.n; i++) { const j = i * 3, q = i * 4;
+    if (P3[j + 1] < -900 || Math.hypot(P3[j] - s.X, P3[j + 2] - s.Z) > 30) { const a = Math.random() * 6.283, r = 2 + Math.random() * 22; P3[j] = s.X + Math.cos(a) * r; P3[j + 2] = s.Z + Math.sin(a) * r; P3[j + 1] = s.yF + 1.5 + Math.random() * (s.yT - s.yF - 2);
+      CM.o[q] = Math.random() * 100; CM.o[q + 1] = .3 + Math.random() * .7; CM.o[q + 2] = i % 9 === 0 ? 1 : 0; CM.o[q + 3] = (Math.random() * 4) | 0; }
+    const ph = CM.o[q], sp = CM.o[q + 1], moth = CM.o[q + 2];
+    P3[j] += Math.sin(T * .4 * sp + ph) * dt * (moth ? 1.2 : .4); P3[j + 2] += Math.cos(T * .35 * sp + ph * 1.3) * dt * (moth ? 1.2 : .4); P3[j + 1] += (Math.sin(T * .7 + ph) * .25 + .05) * dt * (moth ? 2 : 1);
+    if (P3[j + 1] > s.yT - .5) P3[j + 1] = s.yF + 1.5;
+    const tw = moth ? .6 + .4 * Math.abs(Math.sin(T * 9 + ph)) : .45 + .55 * Math.max(0, Math.sin(T * (1.5 + sp) + ph)), C = pal[CM.o[q + 3]];
+    CM.c[j] = C[0] * tw; CM.c[j + 1] = C[1] * tw; CM.c[j + 2] = C[2] * tw; }
+  CM.pts.geometry.attributes.position.needsUpdate = true; CM.pts.geometry.attributes.color.needsUpdate = true;
+}
 function leafFall(dt, w, cp) {
   if (!LF.n) { LF.n = PCQ ? 160 : MOBILE ? 40 : 90; const g = new THREE.BufferGeometry(); LF.p = new Float32Array(LF.n * 3).fill(-999); LF.c = new Float32Array(LF.n * 3); LF.v = new Float32Array(LF.n * 3); LF.t = new Float32Array(LF.n);
     g.setAttribute('position', new THREE.BufferAttribute(LF.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(LF.c, 3));
@@ -7043,6 +7206,7 @@ function blockDrops(id, x, y, z) {
   const k = BLOCKS[id].key, out = [];
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
+  else if (BLOCKS[id].leafy && heldItem() && heldItem().tool && heldItem().tool.type === 'shears') out.push([k, 1]); // shears keep the leaves whole
   else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
   else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
   else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
@@ -7064,6 +7228,8 @@ function breakBlock(h, ok) {
   const spill = [];
   if (isDoor(id)) { for (const dy of [-1, 1]) if (isDoor(w.get(x, y + dy, z))) w.set(x, y + dy, z, B.air); }
   const mk = pk(x, y, z), mach = w.machines.get(mk); if (mach) { spill.push(...mach.s); w.machines.delete(mk); if (invCtx.m === mach) closeInv(); }
+  if (id === B.micro) { const m = w.getMicro(x, y, z), vol = new Map(); if (m) octEach(m, (mid, a, b, c, sz) => { if (mid) vol.set(mid, (vol.get(mid) || 0) + sz * sz * sz); });
+    if (!R().unlimited && ok) for (const [mid, v] of vol) if (v > .004) for (const [k, n] of blockDrops(mid, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], Math.max(1, Math.round(n * v * (BLOCKS[mid].light ? 3 : 1))), 0, true); }
   w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) });
   if ((id === B.campfire || id === B.bed) && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your ' + (id === B.bed ? 'bed' : 'campfire') + ' is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
@@ -7185,6 +7351,13 @@ function useAction() {
   if (it && it.use === 'drink') { if (P.water < 20 || P.temp > 37.5) { drink(it.drink, .8); useHeld(); if (!R().unlimited) addItem(I.vial, 1); toast('Refreshing'); } return; }
   if (it && it.food) { if (P.hunger < 20 || P.hp < 20) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
   if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } if (it.fx === 'cool') P.temp = Math.min(P.temp, 37); useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
+  if (it && it.use === 'cosmic') { // the cosmic compass: points to the nearest cosmic well, and in Creative takes you there
+    const w = game.w; if (w.layer) return toast('The compass only stirs on the surface world');
+    const s = w.cosmicNear(P.pos.x, P.pos.z); if (!s) return toast('The needle spins: no cosmic well nearby');
+    const dx = s.X + .5 - P.pos.x, dz = s.Z + .5 - P.pos.z, dist = Math.round(Math.hypot(dx, dz));
+    if (game.mode === 'creative') { P.pos.set(s.X + 11.5, s.yF + 1.2, s.Z + .5); P.vel.set(0, 0, 0); P.fly = true; P.peakY = P.pos.y; toast('Welcome to the cosmic well. The Cosmic Tree stands just ahead'); return; }
+    const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dirs = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+    toast('Cosmic well: ' + dist + ' blocks ' + dirs[Math.round(ang / 45) % 8] + '. Look for a deep round shaft'); return; }
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
@@ -10770,7 +10943,7 @@ function saveGame(quiet) {
     edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
     pets: petList(() => true).concat(game.layerPend ? game.layerPend.pets || [] : []) };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
-  for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
+  for (const [k, u] of w.micro) if (!(w.genMicro && w.genMicro.has(k))) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
   const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
   const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '', seed: game.map ? '' : m.seedText }); setIndex(idx);

@@ -42,10 +42,30 @@ function updateWeather(dt, w, cp, under) {
   if (rain > .7 && !snow && game.state === 'play') { WX.strikeT -= dt; if (WX.strikeT <= 0) { WX.strikeT = 7 + Math.random() * 22; strike(w, cp); } }
   if (WX.boltT > 0) { WX.boltT -= dt; WX.bolt.material.opacity = WX.boltT > 0 ? (Math.random() < .25 ? .35 : 1) : 0; WX.bolt.visible = WX.boltT > 0; }
   WX.flash = Math.max(0, WX.flash - dt * 3.2);
-  leafFall(dt, w, cp);
+  leafFall(dt, w, cp); cosmicMotes(dt, w, cp);
 }
 // autumn trees shed leaves: a small pool of drifting leaf flecks near the player
 const LF = { n: 0 };
+// cosmic well life: drifting motes and tiny star moths that glow blue, violet and pink around the Cosmic Tree
+const CM = { n: 0, t: 0, site: null };
+function cosmicMotes(dt, w, cp) {
+  CM.t -= dt; if (CM.t <= 0) { CM.t = 2; CM.site = !w.layer && w.cosmicNear ? w.cosmicNear(cp.x, cp.z) : null; }
+  const s = CM.site, near = s && Math.hypot(cp.x - s.X, cp.z - s.Z) < 46 && cp.y < s.yT + 12;
+  if (!CM.n) { if (!near) return; CM.n = PCQ ? 260 : MOBILE ? 70 : 150; const g = new THREE.BufferGeometry(); CM.p = new Float32Array(CM.n * 3).fill(-999); CM.c = new Float32Array(CM.n * 3); CM.o = new Float32Array(CM.n * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(CM.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(CM.c, 3));
+    CM.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: PCQ ? .12 : .16, vertexColors: true, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); CM.pts.frustumCulled = false; scene.add(CM.pts); }
+  CM.pts.visible = !!near; if (!near) return;
+  const P3 = CM.p, T = performance.now() / 1000, pal = [[.35, .8, 1], [.65, .4, 1], [1, .45, .85], [.9, .95, 1]];
+  for (let i = 0; i < CM.n; i++) { const j = i * 3, q = i * 4;
+    if (P3[j + 1] < -900 || Math.hypot(P3[j] - s.X, P3[j + 2] - s.Z) > 30) { const a = Math.random() * 6.283, r = 2 + Math.random() * 22; P3[j] = s.X + Math.cos(a) * r; P3[j + 2] = s.Z + Math.sin(a) * r; P3[j + 1] = s.yF + 1.5 + Math.random() * (s.yT - s.yF - 2);
+      CM.o[q] = Math.random() * 100; CM.o[q + 1] = .3 + Math.random() * .7; CM.o[q + 2] = i % 9 === 0 ? 1 : 0; CM.o[q + 3] = (Math.random() * 4) | 0; }
+    const ph = CM.o[q], sp = CM.o[q + 1], moth = CM.o[q + 2];
+    P3[j] += Math.sin(T * .4 * sp + ph) * dt * (moth ? 1.2 : .4); P3[j + 2] += Math.cos(T * .35 * sp + ph * 1.3) * dt * (moth ? 1.2 : .4); P3[j + 1] += (Math.sin(T * .7 + ph) * .25 + .05) * dt * (moth ? 2 : 1);
+    if (P3[j + 1] > s.yT - .5) P3[j + 1] = s.yF + 1.5;
+    const tw = moth ? .6 + .4 * Math.abs(Math.sin(T * 9 + ph)) : .45 + .55 * Math.max(0, Math.sin(T * (1.5 + sp) + ph)), C = pal[CM.o[q + 3]];
+    CM.c[j] = C[0] * tw; CM.c[j + 1] = C[1] * tw; CM.c[j + 2] = C[2] * tw; }
+  CM.pts.geometry.attributes.position.needsUpdate = true; CM.pts.geometry.attributes.color.needsUpdate = true;
+}
 function leafFall(dt, w, cp) {
   if (!LF.n) { LF.n = PCQ ? 160 : MOBILE ? 40 : 90; const g = new THREE.BufferGeometry(); LF.p = new Float32Array(LF.n * 3).fill(-999); LF.c = new Float32Array(LF.n * 3); LF.v = new Float32Array(LF.n * 3); LF.t = new Float32Array(LF.n);
     g.setAttribute('position', new THREE.BufferAttribute(LF.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(LF.c, 3));

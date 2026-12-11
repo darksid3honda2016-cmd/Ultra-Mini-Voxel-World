@@ -231,6 +231,7 @@ function blockDrops(id, x, y, z) {
   const k = BLOCKS[id].key, out = [];
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
+  else if (BLOCKS[id].leafy && heldItem() && heldItem().tool && heldItem().tool.type === 'shears') out.push([k, 1]); // shears keep the leaves whole
   else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
   else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
   else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
@@ -252,6 +253,8 @@ function breakBlock(h, ok) {
   const spill = [];
   if (isDoor(id)) { for (const dy of [-1, 1]) if (isDoor(w.get(x, y + dy, z))) w.set(x, y + dy, z, B.air); }
   const mk = pk(x, y, z), mach = w.machines.get(mk); if (mach) { spill.push(...mach.s); w.machines.delete(mk); if (invCtx.m === mach) closeInv(); }
+  if (id === B.micro) { const m = w.getMicro(x, y, z), vol = new Map(); if (m) octEach(m, (mid, a, b, c, sz) => { if (mid) vol.set(mid, (vol.get(mid) || 0) + sz * sz * sz); });
+    if (!R().unlimited && ok) for (const [mid, v] of vol) if (v > .004) for (const [k, n] of blockDrops(mid, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], Math.max(1, Math.round(n * v * (BLOCKS[mid].light ? 3 : 1))), 0, true); }
   w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) });
   if ((id === B.campfire || id === B.bed) && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your ' + (id === B.bed ? 'bed' : 'campfire') + ' is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
@@ -373,6 +376,13 @@ function useAction() {
   if (it && it.use === 'drink') { if (P.water < 20 || P.temp > 37.5) { drink(it.drink, .8); useHeld(); if (!R().unlimited) addItem(I.vial, 1); toast('Refreshing'); } return; }
   if (it && it.food) { if (P.hunger < 20 || P.hp < 20) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
   if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } if (it.fx === 'cool') P.temp = Math.min(P.temp, 37); useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
+  if (it && it.use === 'cosmic') { // the cosmic compass: points to the nearest cosmic well, and in Creative takes you there
+    const w = game.w; if (w.layer) return toast('The compass only stirs on the surface world');
+    const s = w.cosmicNear(P.pos.x, P.pos.z); if (!s) return toast('The needle spins: no cosmic well nearby');
+    const dx = s.X + .5 - P.pos.x, dz = s.Z + .5 - P.pos.z, dist = Math.round(Math.hypot(dx, dz));
+    if (game.mode === 'creative') { P.pos.set(s.X + 11.5, s.yF + 1.2, s.Z + .5); P.vel.set(0, 0, 0); P.fly = true; P.peakY = P.pos.y; toast('Welcome to the cosmic well. The Cosmic Tree stands just ahead'); return; }
+    const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dirs = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+    toast('Cosmic well: ' + dist + ' blocks ' + dirs[Math.round(ang / 45) % 8] + '. Look for a deep round shaft'); return; }
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
