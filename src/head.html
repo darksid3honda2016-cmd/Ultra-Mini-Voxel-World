@@ -168,6 +168,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 .keys kbd{background:#12110e;border:1px solid var(--edge);border-bottom-width:3px;border-radius:5px;padding:1px 6px;font:12px ui-monospace,monospace;white-space:nowrap}
 /* touch */
 #touch{position:fixed;inset:0;z-index:6;pointer-events:none}
+body.pad #touch{display:none}
+#padCur{position:fixed;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;border:3px solid #ffe14a;box-shadow:0 0 0 2px #111;z-index:99;pointer-events:none}
 #touch .b{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;background:rgba(20,18,15,.55);border:2px solid rgba(239,230,210,.35);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:var(--bone);touch-action:none}
 #touch .b.on{background:rgba(232,100,44,.55);border-color:var(--ember2)}
 #joy{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(20,18,15,.35);border:2px solid rgba(239,230,210,.25);pointer-events:auto;touch-action:none}
@@ -358,6 +360,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <kbd>Use at water</kbd><span>Drink with an empty hand, or fill a glass vial to carry. Stay warm with fire, shelter and hide clothes; find shade and water in the heat.</span>
       <kbd>Middle click</kbd><span>Pick the block you look at onto your hand.</span>
       <kbd>Q</kbd><span>Drop one of what you hold. Ctrl+Q drops the stack.</span>
+      <kbd>Farming</kbd><span>Use a shovel on grass to till it, plant wheat seeds from tall grass, and keep the soil wet with water nearby, rain or a water vial. Crops grow fastest in spring and stop outdoors in winter. Bake dough into bread at a campfire.</span>
+      <kbd>Bronze</kbd><span>Mix 3 copper and 1 tin ingot at the bench, then cast the blend at the forge for bronze tools.</span>
       <kbd>Build a home</kbd><span>Stone foundations stop night creatures spawning nearby. Walls all round and a roof keep the cold out, and a fire heats a closed room.</span>
       <kbd>R</kbd><span>Rotate logs before placing.</span>
       <kbd>B</kbd><span>Build shape: single, 3x3 floor, 3x3 wall, pillar.</span>
@@ -366,6 +370,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <kbd>F3</kbd><span>Performance and position readout.</span>
       <kbd>Esc</kbd><span>Pause and save.</span>
     </div>
+    <div id="padHelp" class="keys"></div>
     <p class="note">On a phone: left stick moves, drag the right side to look, hold MINE, tap USE. BAG opens crafting.</p>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="bHelpBack">Got it</button></div>
   </div>
@@ -401,6 +406,7 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
       <button class="btn" id="bSave">Save now</button>
       <button class="btn" id="bPHelp">Controls</button>
       <label class="f" for="sVol">Sound volume</label><input id="sVol" type="range" min="0" max="1" step="0.05" value="0.6" style="padding:0">
+      <label class="f" for="sMus">Music volume</label><input id="sMus" type="range" min="0" max="1" step="0.05" value="0.5" style="padding:0">
       <label class="f" for="sDay">One full day and night lasts</label><select id="sDay"></select>
       <label class="f" for="sSeason">Each season lasts</label><select id="sSeason"></select>
       <label class="f" for="sDist">View distance</label><select id="sDist"><option value="2">Short</option><option value="3">Medium</option><option value="4">Far</option><option value="6">Very far</option></select>

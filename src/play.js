@@ -47,15 +47,15 @@ function updatePlayer(dt) {
   const feet = w.get(bx, Math.floor(P.pos.y + .1), bz), head = w.get(bx, Math.floor(P.pos.y + EYE), bz);
   const wasWater = P.inWater; P.inWater = isLiquid(feet) || isLiquid(w.get(bx, Math.floor(P.pos.y + .9), bz)); P.headWater = isLiquid(head);
   if (P.inWater && !wasWater && P.vel.y < -4) sfx('splash');
-  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touch.mz;
+  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx + PAD.mx, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touch.mz + PAD.mz;
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); rgt.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
-  const jump = keys.Space || touch.jump, down = keys.KeyC || keys.ShiftLeft && P.fly || touch.down;
+  const jump = keys.Space || touch.jump || PAD.jump, down = keys.KeyC || keys.ShiftLeft && P.fly || touch.down || PAD.down && P.fly;
   if (jump && !jumpWas) { const now = performance.now(); if (cr.fly && now - lastJump < 300) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } lastJump = now; }
   jumpWas = jump;
-  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || touch.sprint) && mz > 0 && !P.fly;
+  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || touch.sprint || PAD.sprint) && mz > 0 && !P.fly;
   const sprint = wantSprint && (P.stamina > 4 || !cr.hunger);
-  const sneak = keys.KeyC && !P.fly;
+  const sneak = (keys.KeyC || PAD.down) && !P.fly;
   let speed = P.fly ? (keys.ShiftLeft || touch.sprint ? 22 : 11) : sprint ? 6.4 : sneak ? 1.9 : 4.4;
   if (P.inWater && !P.fly) speed *= .55;
   if (!P.fly && !P.spectator) { const wt = gearStats().weight; if (wt > 12) speed *= 1 - Math.min(.12, (wt - 12) * .006); }
@@ -229,7 +229,9 @@ function blockDrops(id, x, y, z) {
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
   else if (k === 'leaves' || k === 'pine_leaves') { if (r < .16) out.push(['stick', 1]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
-  else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); }
+  else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
+  else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
+  else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
   else if (k === 'berry_bush') out.push(['berries', 2], ['berry_bush', 1]);
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
@@ -353,6 +355,7 @@ function useAction() {
     if (id === B.campfire && !(it && it.block !== undefined && !COOK[it.id])) { const m = machineAt(h.x, h.y, h.z, 'fire'); if (it && feedMachine(m, it)) return; return openInv({ station: 'fire', m }); }
     if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
     if (id === B.bed || id === B.bedroll) return trySleep(h);
+    if (farmUse(h, it)) return;
     if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); spawnDrop(h.x + .5, h.y + .7, h.z + .5, I.berries, 2, 0, true); sfx('pick'); return; }
     if (id === B.brazier) { if (it && (it.key === 'torch' || it.key === 'lantern')) { w.set(h.x, h.y, h.z, B.brazier_lit); useHeld(); sfx('fire'); objEvent('brazier', 1); } else toast('A cold brazier. Light it with a torch'); return; }
     if (it && it.key === 'moss_clump' && [B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone, B.stone_bricks, B.cracked_bricks].includes(id)) { if (!canEdit(h.x, h.y, h.z, true)) return; w.set(h.x, h.y, h.z, id === B.stone_bricks || id === B.cracked_bricks ? B.mossy_bricks : B.moss_stone); useHeld(); sfx('place', 'shovel'); return; }
@@ -384,7 +387,7 @@ function interact(dt) {
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
   } else selBox.visible = false;
-  const mine = (mouse.l || touch.mine) && game.state === 'play' && !P.spectator;
+  const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
   if (mine) {
     if (ix.ent) { if (ix.cd <= 0) { attackMob(ix.ent); ix.cd = .5; vm.userData.swing = 1; } ix.prog = 0; }
@@ -495,6 +498,43 @@ function renderHotbar() {
   const it = heldItem(); setViewModel(it ? it.id : -1);
 }
 function swapHands() { const a = P.inv[P.sel]; P.inv[P.sel] = P.off || null; P.off = a || null; invDirty(); sfx('pick'); }
+// ---------- farming ----------
+// Each crop keeps its stage and progress, so it grows on while you are away or the chunk is unloaded.
+// Wet soil grows about three times faster than dry; rain on open ground or water within 4 blocks keeps it wet.
+// Spring is fastest, fall slow, and winter stops crops in the open (a roofed garden still grows slowly).
+const CROP = { acc: 0, stageT: 150 };
+const isWaterB = id => id && BLOCKS[id].liquid && BLOCKS[id].key.startsWith('water');
+function waterNear(w, x, y, z) { for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) if (isWaterB(w.get(x + dx, y, z + dz)) || isWaterB(w.get(x + dx, y + 1, z + dz))) return true; return false; }
+function addCrop(x, y, z) { const w = game.w; if (!w.crops) w.crops = new Map(); w.crops.set(pk(x, y, z), { x, y, z, s: 0, p: 0, w: w.get(x, y - 1, z) === B.farmland_wet ? 1 : 0, o: 1 }); }
+function cropRate(c) { const sz = SZN.idx | 0; return (sz === 3 ? (c.o ? 0 : .5) : [1.25, 1, .6][sz]) * (c.w ? 1 : .3); }
+function growCrops(dt) {
+  const w = game.w; if (!w || !w.crops || !w.crops.size) return;
+  CROP.acc += dt; if (CROP.acc < 2) return; const sec = CROP.acc; CROP.acc = 0;
+  for (const [k, c] of w.crops) {
+    const live = w.loaded(c.x, c.z);
+    if (live) {
+      const st = w.get(c.x, c.y, c.z) - B.wheat_0, soil = w.get(c.x, c.y - 1, c.z);
+      if (st < 0 || st > 3) { w.crops.delete(k); continue; }
+      if (soil !== B.farmland && soil !== B.farmland_wet) { w.set(c.x, c.y, c.z, B.air); spawnDrop(c.x + .5, c.y + .4, c.z + .5, I.wheat_seeds, 1, 0, true); w.crops.delete(k); continue; }
+      c.s = st; c.o = w.skyAt(c.x, c.y, c.z) > .6 ? 1 : 0; const rainy = game.rain > .25 && c.o;
+      if (soil === B.farmland && (rainy || waterNear(w, c.x, c.y - 1, c.z))) w.set(c.x, c.y - 1, c.z, B.farmland_wet);
+      else if (soil === B.farmland_wet && !rainy && Math.random() < sec * .002 && !waterNear(w, c.x, c.y - 1, c.z)) w.set(c.x, c.y - 1, c.z, B.farmland);
+      c.w = w.get(c.x, c.y - 1, c.z) === B.farmland_wet ? 1 : 0;
+    }
+    if (c.s < 3) { c.p += sec * cropRate(c) / CROP.stageT; while (c.p >= 1 && c.s < 3) { c.p -= 1; c.s++; } if (c.s === 3) c.p = 0; }
+    if (live && w.get(c.x, c.y, c.z) !== B.wheat_0 + c.s) w.set(c.x, c.y, c.z, B.wheat_0 + c.s);
+  }
+}
+// till, plant and water; returns true when it used the action
+function farmUse(h, it) {
+  const w = game.w, id = h.id, above = w.get(h.x, h.y + 1, h.z), crop = id >= B.wheat_0 && id <= B.wheat_3;
+  if (it && it.tool && it.tool.type === 'shovel' && (id === B.grass || id === B.dirt) && above === B.air && canEdit(h.x, h.y, h.z, true)) { w.set(h.x, h.y, h.z, waterNear(w, h.x, h.y, h.z) ? B.farmland_wet : B.farmland); sfx('dig', 'shovel'); vm.userData.swing = 1; return true; }
+  if (it && it.key === 'wheat_seeds' && (id === B.farmland || id === B.farmland_wet) && above === B.air && canEdit(h.x, h.y + 1, h.z, true)) { w.set(h.x, h.y + 1, h.z, B.wheat_0); addCrop(h.x, h.y + 1, h.z); useHeld(); sfx('place'); return true; }
+  const sy = crop ? h.y - 1 : h.y;
+  if (it && it.key === 'water_vial' && (crop || id === B.farmland) && w.get(h.x, sy, h.z) === B.farmland) { w.set(h.x, sy, h.z, B.farmland_wet); useHeld(); addItem(I.vial, 1); toast('You water the soil'); sfx('splash'); return true; }
+  if (crop) { const c = w.crops && w.crops.get(pk(h.x, h.y, h.z)); if (c) toast(id === B.wheat_3 ? 'Ripe. Break it to harvest' : (c.w ? 'Growing, soil is wet' : 'Growing slowly, the soil is dry') + (cropRate(c) === 0 ? '. Too cold to grow' : '')); return true; }
+  return false;
+}
 // ---------- machines: forge, campfire, drying rack ----------
 const MSLOTS = { kiln: 3, fire: 4, rack: 4 }, MBLOCK = { kiln: 'kiln', fire: 'campfire', rack: 'drying_rack' };
 function machineAt(x, y, z, t) {
@@ -522,6 +562,7 @@ function machineTick(m, dt) {
 let machT = 0;
 function updateMachines(dt) {
   const w = game.w; if (!w || !w.machines) return;
+  growCrops(dt);
   for (const [k, m] of w.machines) {
     if (w.loaded(m.x, m.z) && w.get(m.x, m.y, m.z) !== B[MBLOCK[m.t]]) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
     machineTick(m, dt);
@@ -828,3 +869,89 @@ function setupInvUI() {
   $('bInvClose').addEventListener('click', closeInv);
 }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => d.remove(), 2700); }
+
+// ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
+// Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
+// Cross jumps, Circle sneaks (flies down), L3 sprints, R3 picks the block you look at, L1/R1 change hotbar slot,
+// Triangle opens the bag, Square drops one item, D-pad up swaps hands, left rotates logs, right changes build shape,
+// down toggles flying in creative, Options pauses. In menus and the bag the left stick or D-pad moves a pointer,
+// Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes.
+const PAD = { mx: 0, mz: 0, jump: false, down: false, sprint: false, mine: false, on: false, idx: -1, ps: false, prev: [], cx: 0, cy: 0, cur: null, useT: 0, name: '', last: 0, el: null };
+const DEAD = .16;
+const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k]; };
+const PAD_LBL = { ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'], xb: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'] };
+function padLabel(i) { return PAD_LBL[PAD.ps ? 'ps' : 'xb'][i]; }
+function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
+function padHelp() {
+  const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak, fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
+  el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
+}
+function padRumble(strong, weak, ms) {
+  if (!PAD.on) return; try { const g = navigator.getGamepads()[PAD.idx], a = g && g.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => { }); } catch (e) { }
+}
+function padConnect(g) {
+  PAD.on = true; PAD.idx = g.index; PAD.ps = padIsPS(g.id); PAD.name = PAD.ps ? 'PlayStation controller' : 'Controller'; PAD.prev = []; document.body.classList.add('pad');
+  toast(PAD.name + ' connected'); padHelp(); padRumble(.3, .3, 120);
+}
+function padDrop() { PAD.on = false; PAD.idx = -1; PAD.mx = PAD.mz = 0; PAD.jump = PAD.down = PAD.mine = PAD.sprint = false; document.body.classList.remove('pad'); if (PAD.el) PAD.el.style.display = 'none'; padHelp(); }
+addEventListener('touchstart', () => { if (document.body.classList.contains('pad')) document.body.classList.remove('pad'); }, { passive: true });
+addEventListener('gamepadconnected', e => { if (!PAD.on) padConnect(e.gamepad); });
+addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === PAD.idx) { padDrop(); toast('Controller disconnected'); if (game.state === 'play') pauseGame(); } });
+function padCursor(show) {
+  if (!PAD.el) { PAD.el = document.createElement('div'); PAD.el.id = 'padCur'; document.body.appendChild(PAD.el); PAD.cx = innerWidth / 2; PAD.cy = innerHeight / 2; }
+  PAD.el.style.display = show ? '' : 'none'; if (show) PAD.el.style.transform = `translate(${PAD.cx}px,${PAD.cy}px)`;
+}
+function padFire(type, button) {
+  const t = document.elementFromPoint(PAD.cx, PAD.cy); if (!t) return null;
+  const o = { bubbles: true, cancelable: true, clientX: PAD.cx, clientY: PAD.cy, button, buttons: button === 2 ? 2 : 1, view: window };
+  t.dispatchEvent(new MouseEvent(type, o)); return t;
+}
+function padClick(button) {
+  const t = padFire('mousedown', button); if (!t) return; padFire('mouseup', button);
+  if (button === 0) {
+    if (t.tagName === 'SELECT') { t.selectedIndex = (t.selectedIndex + 1) % t.options.length; t.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (t.tagName === 'INPUT' && t.type === 'checkbox') { t.checked = !t.checked; t.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (t.tagName === 'INPUT' && t.type !== 'range') { t.focus(); return; }
+    t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: PAD.cx, clientY: PAD.cy, view: window }));
+  } else t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: PAD.cx, clientY: PAD.cy, button: 2, view: window }));
+}
+function padSlide(dir) { const t = document.elementFromPoint(PAD.cx, PAD.cy); if (t && t.tagName === 'INPUT' && t.type === 'range') { t.value = clamp(+t.value + dir * (+t.step || .05), +t.min, +t.max); t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); return true; } return false; }
+function pollPad(dt) {
+  if (!navigator.getGamepads) return;
+  const pads = navigator.getGamepads(); let g = PAD.idx >= 0 ? pads[PAD.idx] : null;
+  if (!g) { for (const p of pads) if (p && p.connected) { padConnect(p); g = p; break; } if (!g) { if (PAD.on) padDrop(); return; } }
+  const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), hit = i => b(i) && !PAD.prev[i];
+  const [lx, ly] = stick(g.axes[0] || 0, g.axes[1] || 0), [rx, ry] = stick(g.axes[2] || 0, g.axes[3] || 0);
+  const st = game.state, any = g.buttons.some(x => x && x.pressed) || lx || ly || rx || ry;
+  if (any) { PAD.last = performance.now(); if (!document.body.classList.contains('pad')) document.body.classList.add('pad'); audioInit(); }
+  const playing = (st === 'play' || st === 'spectate') && !P.dead;
+  PAD.mx = PAD.mz = 0; PAD.jump = PAD.down = PAD.mine = PAD.sprint = false;
+  if (playing) {
+    padCursor(false);
+    PAD.mx = lx; PAD.mz = -ly; PAD.jump = b(0); PAD.down = b(1); PAD.mine = b(7);
+    if (hit(10)) PAD.sprintOn = !PAD.sprintOn; if (ly > -.3) PAD.sprintOn = false; PAD.sprint = !!PAD.sprintOn;
+    const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6), sp = 3.2 * settings.sens;
+    P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - curve(ry) * sp * .75 * dt, -1.55, 1.55);
+    if (b(6)) { PAD.useT -= dt; if (hit(6) || PAD.useT <= 0) { mouse.rPress = true; PAD.useT = .28; } } else PAD.useT = 0;
+    if (hit(11)) mouse.mPress = true;
+    if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); }
+    if (hit(3)) openInv({}); if (hit(2)) dropHeld(false);
+    if (hit(12)) swapHands();
+    if (hit(14)) { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
+    if (hit(15)) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
+    if (hit(13) && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
+    if (hit(9)) pauseGame();
+  } else if (any || (PAD.el && PAD.el.style.display !== 'none')) {
+    // menus, the bag and other screens: a pointer you steer with the stick
+    const sp = 900 * dt; let dx = lx, dy = ly; if (b(14)) dx = -1; if (b(15)) dx = 1; if (b(12)) dy = -1; if (b(13)) dy = 1;
+    const slid = (hit(14) && padSlide(-1)) || (hit(15) && padSlide(1));
+    if (!slid) { PAD.cx = clamp(PAD.cx + dx * sp, 2, innerWidth - 2); PAD.cy = clamp(PAD.cy + dy * sp, 2, innerHeight - 2); }
+    padCursor(true);
+    if (ry) { const t = document.elementFromPoint(PAD.cx, PAD.cy); let n = t; while (n && n !== document.body && !(n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; if (n && n !== document.body) n.scrollTop += ry * 700 * dt; }
+    if (hit(0)) padClick(0); if (hit(2)) padClick(2);
+    if (hit(1) || hit(3)) { if (st === 'ui') closeInv(); else if (st === 'pause') $('bResume').click(); }
+    if (hit(9) && st === 'pause') $('bResume').click();
+  }
+  PAD.prev = g.buttons.map(x => !!(x && (x.pressed || x.value > .5)));
+}

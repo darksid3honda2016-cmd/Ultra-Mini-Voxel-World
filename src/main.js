@@ -6,7 +6,7 @@ const MODES = {
   adventure: { name: 'Adventure', desc: 'A map with objectives, puzzles and its own building rules.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: true, canBuild: true, canBreak: 'natural' } },
 };
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -152,7 +152,8 @@ function saveGame(quiet) {
   const w = game.w, m = game.meta;
   const data = { v: 2, ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave(), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, fly: P.fly, spectator: P.spectator },
-    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines] };
+    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
+    pets: mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type]).map(e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null]) };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
@@ -204,10 +205,12 @@ function startWorld(cfg, save) {
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
+    w.crops = new Map(); for (const c of save.crops || []) w.crops.set(pk(c.x, c.y, c.z), c);
     const p = save.player; P.pos.fromArray(p.pos); P.yaw = p.yaw; P.pitch = p.pitch; P.hp = p.hp; P.hunger = p.hunger; P.stamina = p.stamina; P.water = p.water ?? 20; P.temp = p.temp ?? 37; P.inv = p.inv; P.armor = p.armor; P.off = p.off; P.fx = p.fx; P.known = new Set(p.known); P.spawn = p.spawn; P.fly = p.fly; P.spectator = p.spectator;
     if (P.spectator) P.dead = true;
     if (save.savedAt) catchUp((Date.now() - save.savedAt) / 1000);
     game.pendingDrops = save.drops;
+    game.pendingPets = save.pets || null;
   } else {
     P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
     if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
@@ -227,6 +230,8 @@ function loadAround() {
       if (game.needDrop) { game.needDrop = false; const x = Math.floor(P.pos.x), z = Math.floor(P.pos.z); let y = game.w.topAt(x, z) + 1; while (y < WH - 2 && (isOpq(game.w.get(x, y, z)) || isOpq(game.w.get(x, y + 1, z)))) y++; P.pos.y = y + .01; P.spawnPt = [P.pos.x, P.pos.y, P.pos.z]; }
       if (!P.spawnPt) P.spawnPt = [game.spawnXZ[0] + .5, game.w.topAt(game.spawnXZ[0], game.spawnXZ[1]) + 1.1, game.spawnXZ[1] + .5];
       for (const mm of game.pendingMobs || []) spawnMob(mm[0], mm[1] + .5, mm[2], mm[3] + .5, { persist: true, home: [mm[1], mm[2], mm[3]] }); game.pendingMobs = null;
+      // tame animals come back where you left them, waiting or following as before
+      for (const p of game.pendingPets || []) if (MOBDEF[p[0]]) { const e = spawnMob(p[0], p[1], p[2] + .1, p[3], { persist: true, tame: true }); e.hp = Math.min(p[4] || MOBDEF[p[0]].hp, MOBDEF[p[0]].hp); e.stay = !!p[5]; e.home = p[6]; e.flee = e.aggro = 0; } game.pendingPets = null;
       if (game.pendingDrops) { dropLoad(game.pendingDrops); game.pendingDrops = null; }
       startObj(curObj());
       $('loading').classList.add('hide'); $('hud').classList.remove('hide');
@@ -355,6 +360,8 @@ function setupMenus() {
   });
   $('bResume').onclick = resume; $('bSave').onclick = () => saveGame(false); $('bQuit').onclick = () => toTitle(true);
   $('sVol').value = settings.vol; AU.vol = settings.vol;
+  $('sMus').value = settings.mus; AU.musVol = settings.mus;
+  $('sMus').oninput = () => { settings.mus = +$('sMus').value; AU.musVol = settings.mus; if (AU.mus) AU.mus.gain.value = settings.mus; saveSettings(); };
   $('sVol').oninput = () => { settings.vol = +$('sVol').value; AU.vol = settings.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSettings(); };
   if (PCQ && $('sDist').insertAdjacentHTML) $('sDist').insertAdjacentHTML('beforeend', '<option value="8">Extreme</option><option value="10">Maximum</option>');
   $('sDist').onchange = () => { game.R = +$('sDist').value; settings.dist = game.R; saveSettings(); buildRing(game.R); };
@@ -402,6 +409,7 @@ function updateHUD(dt) {
 }
 
 // ---------- main loop ----------
+const AMB = { t: 0, fire: 99, bio: 'plains' };
 let last = performance.now(), fluidT = 0, regrowT = 0, saveT = 0;
 const camPos = new THREE.Vector3();
 const tCtl = document.getElementById('touch');
@@ -427,6 +435,7 @@ function frame(now) {
   FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   autoRes(dt);
+  try { pollPad(dt); } catch (e) { }
   const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
   if (!game.w) return;
   const w = game.w, st = game.state;
@@ -476,7 +485,8 @@ function frame(now) {
   const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
   updateParticles(dt); updateFlames(dt); updateComics(dt);
-  ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day });
+  AMB.t -= dt; if (AMB.t <= 0) { AMB.t = .5; AMB.fire = 99; AMB.bio = w.biomeAt(P.pos.x, P.pos.z); for (const l of w.lights.values()) { const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id === B.campfire || id === B.brazier_lit || id === B.torch) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - 1, l.z - P.pos.z) * (id === B.torch ? 2.2 : 1); if (d < AMB.fire) AMB.fire = d; } } }
+  ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day, bio: AMB.bio, fire: AMB.fire });
   if (st === 'play' || st === 'ui') updateHUD(dt);
   const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
   renderer.render(scene, camera);

@@ -291,6 +291,8 @@ function audioInit() {
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; AU.noise = nb;
     const loop = (type, f, q) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(AU.master); s.start(); return { g, fl }; };
     AU.wind = loop('lowpass', 380, .7); AU.rain = loop('bandpass', 1800, .5); AU.water = loop('lowpass', 700, 1);
+    AU.gust = loop('bandpass', 520, 2.2); AU.fire = loop('lowpass', 260, .8);
+    AU.mus = ctx.createGain(); AU.mus.gain.value = AU.musVol ?? .5; AU.mus.connect(AU.master);
   } catch (e) { AU.ctx = null; }
 }
 function tone(f, dur, type = 'sine', vol = .2, f2, delay = 0) {
@@ -303,6 +305,7 @@ function noiseHit(dur, f, vol = .3, type = 'lowpass', delay = 0) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl).connect(g).connect(AU.master); s.start(t, Math.random()); s.stop(t + dur + .05);
 }
 function sfx(n, mat) {
+  if (typeof padRumble === 'function') { if (n === 'hurt') padRumble(.8, .4, 220); else if (n === 'boom') padRumble(1, 1, 500); else if (n === 'hit') padRumble(.35, .5, 90); else if (n === 'break') padRumble(.15, .35, 70); }
   if (!AU.ctx) return;
   const soft = mat === 'shovel' || mat === null, wood = mat === 'axe';
   switch (n) {
@@ -323,9 +326,38 @@ function sfx(n, mat) {
   }
 }
 let ambT = 0;
+// windy places: wind is louder on peaks, tundra and the shore, and gusts follow the weather's wind strength
+const WINDY = { mountain: 1.6, tundra: 1.5, beach: 1.3, taiga: 1.15, desert: 1.1 };
+// music by biome: a soft phrase every so often from a scale that suits the place (semitones from the root)
+const MUSIC = {
+  plains: { root: 261.6, sc: [0, 2, 4, 7, 9, 12, 14] }, forest: { root: 293.7, sc: [0, 2, 3, 5, 7, 9, 10, 12] },
+  taiga: { root: 220, sc: [0, 2, 3, 5, 7, 8, 10, 12] }, tundra: { root: 196, sc: [0, 3, 5, 7, 10, 12], slow: 1 },
+  desert: { root: 329.6, sc: [0, 1, 4, 5, 7, 8, 10, 12] }, beach: { root: 349.2, sc: [0, 2, 4, 6, 7, 9, 11, 12] },
+  mountain: { root: 196, sc: [0, 2, 5, 7, 9, 12, 14], slow: 1 }, cave: { root: 110, sc: [0, 1, 3, 7, 8, 12], slow: 2 }
+};
+function mtone(f, dur, vol, delay, type = 'sine') {
+  const ctx = AU.ctx, t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.6, dur * .25)); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(g).connect(AU.mus); o.start(t); o.stop(t + dur + .1);
+}
+const MUS = { t: 4, bio: '' };
+function musicTick(dt, s) {
+  if (!AU.mus || (AU.musVol ?? .5) <= 0) return; MUS.t -= dt; if (MUS.t > 0) return;
+  const key = s.under ? 'cave' : MUSIC[s.bio] ? s.bio : 'plains', m = MUSIC[key], night = s.day < .3, slow = (m.slow || 0) + (night ? 1 : 0);
+  const root = m.root * (night ? .5 : 1), step = .55 + slow * .3, n = 3 + Math.floor(Math.random() * 4) - (s.rain > .5 ? 1 : 0);
+  mtone(root * .5, step * (n + 3), .05, 0, 'triangle'); mtone(root * .75, step * (n + 3), .025, .2, 'sine'); // a quiet drone under the phrase
+  let i = Math.floor(Math.random() * m.sc.length);
+  for (let k = 0; k < n; k++) { i = clamp(i + Math.floor(Math.random() * 5) - 2, 0, m.sc.length - 1); const f = root * Math.pow(2, m.sc[i] / 12); mtone(f, step * 2.6, .06, .4 + k * step * (Math.random() < .25 ? 2 : 1)); if (Math.random() < .3) mtone(f * 2, step * 2, .018, .4 + k * step + .02); }
+  MUS.t = 9 + n * step + Math.random() * (10 + slow * 6); MUS.bio = key;
+}
 function ambience(dt, s) {
   if (!AU.ctx) return; const t = AU.ctx.currentTime;
-  AU.wind.g.gain.setTargetAtTime(s.under ? .01 : .025 + clamp((s.y - SEA) / 40, 0, 1) * .06 + s.rain * .03, t, .5);
+  const wf = s.under ? 0 : (WINDY[s.bio] || 1) * (.55 + (typeof WX !== 'undefined' ? WX.wind : .4)), gust = .5 + .5 * Math.sin(t * .37) * Math.sin(t * .13 + 1.7);
+  AU.wind.g.gain.setTargetAtTime(s.under ? .01 : (.022 + clamp((s.y - SEA) / 40, 0, 1) * .05 + s.rain * .03) * wf, t, .5);
+  AU.gust.g.gain.setTargetAtTime(s.under ? 0 : .02 * wf * gust * gust, t, .3); AU.gust.fl.frequency.setTargetAtTime(380 + gust * 520, t, .4);
+  const fv = s.fire < 12 ? 1 / (1 + s.fire * s.fire * .12) : 0; AU.fire.g.gain.setTargetAtTime(fv * .06, t, .3);
+  if (fv > .02 && Math.random() < dt * 14 * fv) noiseHit(.015 + Math.random() * .04, 2500 + Math.random() * 4000, (.06 + Math.random() * .12) * fv, 'bandpass'); // crackle and pops
+  musicTick(dt, s);
   AU.rain.g.gain.setTargetAtTime(s.under ? 0 : s.rain * .07, t, .5); AU.water.g.gain.setTargetAtTime(s.inWater ? .12 : 0, t, .2);
   ambT -= dt; if (ambT > 0) return; ambT = .6 + Math.random() * 1.4;
   if (s.under) { if (Math.random() < .3) tone(1200 + Math.random() * 900, .25, 'sine', .04, 700); }
