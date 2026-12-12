@@ -306,7 +306,8 @@ body.pad #touch{display:none}
       <label class="f" for="tGrass">Grass density</label><select id="tGrass"><option value="0">Off</option><option value="1">Low (phones)</option><option value="2">Medium</option><option value="3">High</option><option value="4">Ultra (strong PC)</option></select>
       <label class="f" for="tDay">One full day and night lasts</label><select id="tDay"></select>
       <label class="f" for="tSeason">Each season lasts</label><select id="tSeason"></select>
-      <p class="note">Spring, summer, fall and winter follow each other. Time keeps going while you're away, up to 8 in-game days. View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
+      <label class="f" for="tAway">While you're away</label><select id="tAway"><option value="1">The world keeps living (up to 8 days)</option><option value="0">The world freezes</option></select>
+      <p class="note">Spring, summer, fall and winter follow each other. While you're away, furnaces finish their fuel, animals and berries come back and time moves on, up to 8 in-game days (you never starve meanwhile). You can switch this off. View distance applies to the next world you open. Lower it if the game feels slow on your phone.</p>
       <button class="btn" id="bSetBack">Back</button>
     </div>
   </div>
@@ -426,6 +427,7 @@ body.pad #touch{display:none}
       <label class="f" for="sGrass">Grass density</label><select id="sGrass"><option value="0">Off</option><option value="1">Low (phones)</option><option value="2">Medium</option><option value="3">High</option><option value="4">Ultra (strong PC)</option></select>
       <label class="f" for="sDay">One full day and night lasts</label><select id="sDay"></select>
       <label class="f" for="sSeason">Each season lasts</label><select id="sSeason"></select>
+      <label class="f" for="sAway">While you're away</label><select id="sAway"><option value="1">The world keeps living (up to 8 days)</option><option value="0">The world freezes</option></select>
       <label class="f" for="sDist">View distance</label><select id="sDist"><option value="2">Short</option><option value="3">Medium</option><option value="4">Far</option><option value="6">Very far</option></select>
       <button class="btn" id="bQuit">Save and quit to title</button>
     </div>

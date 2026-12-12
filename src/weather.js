@@ -112,24 +112,33 @@ const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
 const DAY_OPTS = [[1440, '24 minutes'], [7200, '2 hours'], [43200, '12 hours']], SEASON_OPTS = [2, 4, 6, 12], CATCHUP_DAYS = 8;
 const SZN = { len: 6, phase: 0, idx: 0, cold: 0, cover: 0, daylight: .5, tilt: .35, snap: true };
 // key points at the middle of each season: plant tint colour and strength, share of the day that is daylight, sun tilt
-const SZK = [{ c: [1.02, 1.22, .72], a: .3, dl: .5, tl: .35 }, { c: [1, 1, 1], a: 0, dl: .58, tl: .15 }, { c: [1.95, .98, .34], a: .85, dl: .5, tl: .35 }, { c: [1, .93, .8], a: .6, dl: .42, tl: .62 }];
+const SZK = [{ c: [1.02, 1.22, .72], a: .3, dl: .5, tl: .35, dr: 0 }, { c: [1, 1, 1], a: 0, dl: .6, tl: .15, dr: .5 }, { c: [1.95, .98, .34], a: .85, dl: .5, tl: .35, dr: .12 }, { c: [1.15, .78, .48], a: .78, dl: .4, tl: .62, dr: 0 }];
+// 34 F and below, rain falls as snow; snow on the ground melts above 36 F; still water skins over below 32 F
+const SNOW_C = 1.11, MELT_C = 2.22;
+function seasonAir() { return game.state === 'play' && game.w && typeof airTemp === 'function' ? airTemp(P.pos.x, P.pos.y, P.pos.z) : 15; }
 function seasonPhase() { return (((game.day - 1 + game.time) / SZN.len) % 4 + 4) % 4; }
 function updateSeason(dt) {
   const ph = SZN.phase = seasonPhase(); SZN.idx = Math.floor(ph) % 4;
   const f = ph - .5, fl = Math.floor(f), A = SZK[(fl % 4 + 4) % 4], Bk = SZK[((fl + 1) % 4 + 4) % 4], t = f - fl, k = t * t * (3 - 2 * t);
   UNI.uSeaCol.value.setRGB(lerp(A.c[0], Bk.c[0], k), lerp(A.c[1], Bk.c[1], k), lerp(A.c[2], Bk.c[2], k)); UNI.uSeaAmt.value = lerp(A.a, Bk.a, k);
-  SZN.daylight = lerp(A.dl, Bk.dl, k); SZN.tilt = lerp(A.tl, Bk.tl, k);
-  // cold from late fall to early spring; snow builds while it is cold and melts as spring comes
-  SZN.cold = ph >= 3 ? 1 : ph >= 2.75 ? (ph - 2.75) * 4 : ph < .15 && game.day > SZN.len ? 1 - ph / .15 : 0;
-  const target = SZN.cold * (.72 + (game.rain > .3 ? .28 : 0));
-  SZN.cover = SZN.snap ? target : SZN.cover + (target - SZN.cover) * Math.min(1, dt * .03); SZN.snap = false; UNI.uSnow.value = SZN.cover;
+  SZN.daylight = lerp(A.dl, Bk.dl, k); SZN.tilt = lerp(A.tl, Bk.tl, k); UNI.uDry.value = lerp(A.dr, Bk.dr, k);
+  // the air where you stand decides snow: at 34 F and below it snows (cold > .5), snow builds up on the ground while
+  // it falls and melts away above 36 F; between the two it stays as it is
+  const T = SZN.air = seasonAir(); SZN.cold = clamp((3 - T) / 3.78, 0, 1);
+  const tgt = T <= SNOW_C ? Math.max(SZN.cover, game.rain > .3 ? 1 : .45) : T > MELT_C ? 0 : SZN.cover;
+  SZN.cover = SZN.snap ? (T <= SNOW_C ? .8 : 0) : SZN.cover + (tgt - SZN.cover) * Math.min(1, dt * (tgt > SZN.cover ? .03 : .008)); SZN.snap = false; UNI.uSnow.value = SZN.cover;
+  UNI.uIce.value += (clamp(-T / 3, 0, 1) - UNI.uIce.value) * Math.min(1, dt * .05);
+  // a berry season change shows on the bushes, so the world is drawn again once
+  const bs = berrySeason(); if (SZN.bs !== undefined && SZN.bs !== bs && game.w) for (const c of game.w.chunks.values()) c.dirty = true; SZN.bs = bs;
 }
 // Maps the clock (0 = 06:00 sunrise) to the sun's place, so summer days run long and winter days short.
 function skyTime(t) { const D = SZN.daylight; return t < D ? .5 * t / D : .5 + .5 * (t - D) / (1 - D); }
-function seasonsOff() { UNI.uSeaAmt.value = 0; UNI.uSnow.value = 0; SZN.cold = 0; SZN.daylight = .5; SZN.tilt = .35; SZN.snap = true; }
+function berrySeason() { return SZN.idx === 1 || SZN.idx === 2; }
+function seasonsOff() { UNI.uSeaAmt.value = 0; UNI.uSnow.value = 0; UNI.uDry.value = 0; UNI.uIce.value = 0; SZN.cold = 0; SZN.daylight = .5; SZN.tilt = .35; SZN.snap = true; }
 // Moves the world clock on by time spent away, capped at 8 in-game days.
 function catchUp(sec) {
-  if (!(sec > 0)) return; const days = Math.min(sec / game.dayLen, CATCHUP_DAYS); if (days < 1e-4) return;
+  if (!(sec > 0) || !settings.away) return; const days = Math.min(sec / game.dayLen, CATCHUP_DAYS); if (days < 1e-4) return;
+  game.awayDays = (game.awayDays || 0) + days; game.settleT = Math.min(400, 40 + days * 60); // animals refill on the next tick; water and lava settle over the first frames
   updateMachines(days * game.dayLen);
   const t = game.time + days, whole = Math.floor(t); game.time = t - whole; game.day += whole; SZN.snap = true;
   for (const [k2, v] of game.w.regrow) game.w.regrow.set(k2, v - days * game.dayLen);

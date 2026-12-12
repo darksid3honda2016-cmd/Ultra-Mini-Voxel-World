@@ -186,6 +186,8 @@ defB('cosmic_wood', 'Cosmic wood', { hard: 2.8, tool: 'axe', tex: 'cosmic_bark' 
 defB('cosmic_moss', 'Cosmic moss', { hard: 1, tool: 'shovel', drop: 'dirt', tex: ['cosmic_moss', 'dirt', 'cosmic_moss_side'] }); defB('cosmic_vine', 'Glowvine', Object.assign({}, plant, { drop: null }));
 defB('cosmic_bloom', 'Starbloom', Object.assign({}, plant, { light: 10, lightHue: 6 })); defB('cosmic_fern', 'Nebula fern', Object.assign({}, plant));
 defB('astral_crystal', 'Astral crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 5 }); defB('void_crystal', 'Void crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 6 });
+// a young oak from fallen leaves; it grows into a tree over half a day (faster while you're away)
+defB('sapling', 'Oak sapling', Object.assign({}, plant, { hard: .1 }));
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]
@@ -465,6 +467,7 @@ function buildArt() {
   glowTile('magma', (x, y) => crackAt(41, x, y, 6) || crackAt(42, x, y, 4) ? [255, 110, 30] : null);
   drawTile('jungle_leaves', leafHi('#2f8a28', 73, false), true);
   drawTile('fern', cross((x, y, r) => { const yy = 15 - y; for (const [bx, lean] of [[4, -1], [8, 0], [12, 1]]) { const cx = bx + Math.round(yy * lean * .25); if (yy > 1 && yy < 14 && Math.abs(x - cx) <= (yy % 3 === 0 ? 2 : 0)) return jit(hexRGB(yy % 3 ? '#3f8f34' : '#5aae46'), r, .15); } }));
+  drawTile('sapling', cross((x, y, r) => { const yy = 15 - y; if (Math.abs(x - 8) < 1 && yy < 9) return jit(hexRGB('#6a4a2a'), r, .12); const dx = x - 8, dy = yy - 10; if (dx * dx + dy * dy * 1.6 < 18 + (r * 8 | 0)) return jit(hexRGB(dy > 0 ? '#5aae46' : '#3f8f34'), r, .18); }));
   drawTile('reeds', cross((x, y, r) => { for (const bx of [3, 7, 10, 13]) if (x === bx) { if (y < 5 && bx % 2) return jit(hexRGB('#6b4a2a'), r, .15); if (y > 2) return jit(hexRGB('#7a9a46'), r, .18); } }));
   drawTile('vine', cross((x, y, r) => { const c = 7 + Math.round(Math.sin(y * .7) * 2); if (Math.abs(x - c) < 1 || ((y % 4 === 1) && Math.abs(x - c) < 3)) return jit(hexRGB('#3c7a2a'), r, .2); }));
   drawTile('wildfire', cross((x, y, r) => { const yy = 15 - y, w = Math.max(0, 7 - yy * .45 + Math.sin(x * 1.3 + yy) * 1.2); if (Math.abs(x - 7.5) < w) return hexRGB(yy < 4 ? '#ffe27a' : yy < 9 ? '#ff9a2a' : '#e2471a').concat(255); }));

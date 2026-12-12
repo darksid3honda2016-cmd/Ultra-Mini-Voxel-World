@@ -115,7 +115,7 @@ function shelterCheck(x, y, z) { // roof overhead and walls around: 8 directions
 function airTemp(x, y, z) { // degrees C, like real places: deserts hot by day and cold at night, tundra below freezing, mountains colder with height
   const w = game.w; if (!w || !w.loaded(Math.floor(x), Math.floor(z))) return 18;
   const c = w.column(Math.floor(x), Math.floor(z)), ph = SZN.phase || 0;
-  return (BIO_T[c.bio] ?? 13) + c.temp * 5 + 11 * Math.sin((ph - .5) / 4 * Math.PI * 2) + ((game.dayF ?? .5) - .5) * 2 * (BIO_SWING[c.bio] || 6) - Math.max(0, y - SEA - 10) * .3 - game.rain * 4;
+  return (BIO_T[c.bio] ?? 13) + c.temp * 5 + ((s) => s > 0 ? 7.2 * s : 11 * s)(Math.sin((ph - .5) / 4 * Math.PI * 2)) + ((game.dayF ?? .5) - .5) * 2 * (BIO_SWING[c.bio] || 6) - Math.max(0, y - SEA - 10) * .3 - game.rain * 4;
 }
 function bodyTick(dt, bx, bz) {
   const w = game.w, air = BODY.air = airTemp(P.pos.x, P.pos.y, P.pos.z), sky = w.skyAt(bx, Math.floor(P.pos.y + 1), bz);
@@ -232,11 +232,11 @@ function blockDrops(id, x, y, z) {
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
   else if (BLOCKS[id].leafy && heldItem() && heldItem().tool && heldItem().tool.type === 'shears') out.push([k, 1]); // shears keep the leaves whole
-  else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
+  else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .06) out.push(['sapling', 1]); if (k === 'leaves' && berrySeason() && Math.random() < .04) out.push(['berries', 1]); }
   else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
   else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
   else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
-  else if (k === 'berry_bush') out.push(['berries', 2], ['berry_bush', 1]);
+  else if (k === 'berry_bush') { if (berrySeason()) out.push(['berries', 2]); out.push(['berry_bush', 1]); }
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'campfire') out.push(['stick', 2], ['log', 1]);
@@ -305,6 +305,7 @@ function place(h) {
     w.set(x, y, z, bid); placed++; useHeld();
     if (bid === B.campfire) { P.spawn = [x, y + 1, z]; P.spawnL = game.w.layer; toast('Campfire lit. You will return here if you fall'); }
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);
+    if (bid === B.sapling) w.regrow.set(pk(x, y, z), Math.min(game.dayLen * .5, 900));
     objEvent('place', it.id);
   }
   if (placed) { sfx('place', null, bd); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
@@ -366,6 +367,7 @@ function useAction() {
     if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
     if (id === B.bed || id === B.bedroll) return trySleep(h);
     if (farmUse(h, it)) return;
+    if (id === B.berry_bush && !berrySeason()) { toast('No berries yet. Bushes bear fruit in summer and fall'); return; }
     if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); spawnDrop(h.x + .5, h.y + .7, h.z + .5, I.berries, 2, 0, true); sfx('pick'); return; }
     if (id === B.brazier) { if (it && (it.key === 'torch' || it.key === 'lantern')) { w.set(h.x, h.y, h.z, B.brazier_lit); useHeld(); sfx('fire'); objEvent('brazier', 1); } else toast('A cold brazier. Light it with a torch'); return; }
     if (it && it.key === 'moss_clump' && [B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone, B.stone_bricks, B.cracked_bricks].includes(id)) { if (!canEdit(h.x, h.y, h.z, true)) return; w.set(h.x, h.y, h.z, id === B.stone_bricks || id === B.cracked_bricks ? B.mossy_bricks : B.moss_stone); useHeld(); sfx('place', 'shovel'); return; }

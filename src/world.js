@@ -728,7 +728,7 @@ function meshChunk(w, c, lod = 0) {
       }
     } else if (b.shape === 'cross') {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
-      cross(x, y, z, b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
+      cross(x, y, z, id === B.berry_bush && game.state === 'play' && !berrySeason() ? BLOCKS[B.bush_empty].faces[0] : b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
       const m = w.getMicro(ox + x, y, oz + z); if (m) octMesh(x, y, z, m);
     } else {

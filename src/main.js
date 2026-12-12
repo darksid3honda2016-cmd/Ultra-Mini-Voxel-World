@@ -9,7 +9,7 @@ const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return
 // grass density: Off, Low, Medium, High, Ultra (blade tufts per grass block)
 const GRASS_N = [0, 1, 3, 5, 8], grassLvl = () => { const v = settings.grass; return v >= 0 && v <= 4 ? v : MOBILE ? 1 : PCQ ? 3 : 2; };
 function setGrass(v) { settings.grass = +v; saveSettings(); for (const id of ['tGrass', 'sGrass']) if ($(id)) $(id).value = settings.grass; if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, away: 1, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -117,6 +117,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- world streaming + meshes ----------
 const meshes = new Map(); let RING = [];
+function growSapling(w, x, y, z) {
+  for (let k = 1; k < 7; k++) { const id = w.get(x, y + k, z); if (id !== B.air && !BLOCKS[id].leafy) return; } // needs open sky room to grow
+  w.set(x, y, z, B.air);
+  w.oakTree.call(Object.assign(Object.create(w), { gv: 0 }), (a, b, c, id, soft) => { const t = w.get(a, b, c); if (t === B.air || (!soft && BLOCKS[t].shape === 'cross')) w.set(a, b, c, id); }, x, y, z, hash3(x, y, z, 21));
+}
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
 function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
 function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
@@ -432,6 +437,7 @@ function setupMenus() {
     $(d).onchange = () => { settings.dayLen = +$(d).value; game.dayLen = settings.dayLen; saveSettings(); };
     $(sl).onchange = () => { settings.seasonLen = +$(sl).value; SZN.len = settings.seasonLen; SZN.snap = true; saveSettings(); }; };
   fillTime('tDay', 'tSeason'); fillTime('sDay', 'sSeason');
+  for (const a of ['tAway', 'sAway']) { $(a).value = String(settings.away); $(a).onchange = () => { settings.away = +$(a).value; for (const b of ['tAway', 'sAway']) $(b).value = String(settings.away); saveSettings(); }; }
 }
 
 // ---------- HUD ----------
@@ -452,7 +458,8 @@ function updateHUD(dt) {
   $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%'; $('wa').querySelector('i').style.width = P.water / 20 * 100 + '%'; $('wa').classList.toggle('low', P.water <= 4); bodyHUD();
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
-  const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
+  const wxw = WEV.kind === 'blizzard' ? 'Blizzard' : game.rain > .3 ? (SZN.cold > .5 ? 'Snow' : game.rain > .75 ? 'Storm' : 'Rain') : '';
+  const pills = [`${SEASONS[SZN.idx]} ${(game.day - 1) % SZN.len + 1}/${SZN.len} · Day ${game.day} · ${(hh + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}${wxw ? ' · ' + wxw : ''}`, MODES[game.mode].name];
   if (w.layer) pills.push(`Deep layer ${w.layer} · ${w.layer * WH + SEA - Math.floor(P.pos.y)} blocks down`);
   if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
@@ -520,8 +527,8 @@ function frame(now) {
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
     updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
-    fluidT += dt; if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
-    regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); if (w.get(x, y, z) === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
+    fluidT += dt; if (game.settleT > 0) { game.settleT--; w.fluidTick(300); } else if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
+    regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); const id = w.get(x, y, z); if (id === B.sapling) { if (w.loaded(x, z)) { growSapling(w, x, y, z); w.regrow.delete(k); } continue; } if (!berrySeason()) continue; if (id === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
     saveT += dt; if (saveT > 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
     if (game.map) { const o = curObj(); if (o && o.type === 'survive') { game.objState.t = (game.objState.t || 0) + dt; } }
   }

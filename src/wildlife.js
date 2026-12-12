@@ -14,6 +14,8 @@ MOBDEF.elk = { name: 'Elk', hp: 18, hw: .45, h: 1.75, speed: 2.6, run: 7.2, kind
 MOBDEF.boar.tameWith = 'berries'; MOBDEF.boar.pack = true;
 HERD.elk = [2, 4];
 CALLS.elk = { every: 28, play: v => { tone(380, .5, 'sawtooth', v * .35, 900); tone(900, .7, 'triangle', v * .5, 1400, .45); } };
+const SZ_MUL = { deer: [1.5, 1.15, .9, .5], elk: [1.5, 1.15, .9, .5], boar: [1.2, 1.1, 1, .8], wolf: [.7, .8, 1, 1.4] };
+const wlCap = (p, t) => Math.max(1, Math.round(p[t] * (SZ_MUL[t] ? SZ_MUL[t][SZN.idx | 0] : 1)));
 const wlRegion = (x, z) => Math.floor(x / 64) + ',' + Math.floor(z / 64);
 function wlPop(key) {
   let p = WL.pop.get(key); if (p) return p;
@@ -44,7 +46,7 @@ spawnMob = function (type, x, y, z, opt = {}) {
   if (opt.tame || e.tame || game.map || WL.quiet) return e;
   if (WILD[type] && game.w) {
     const key = wlRegion(x, z), p = wlPop(key);
-    if (mobs.filter(m => m.type === type && !m.tame && m.region === key && m !== e).length >= p[type]) { removeMob(e); e.gone = true; return e; }
+    if (mobs.filter(m => m.type === type && !m.tame && m.region === key && m !== e).length >= wlCap(p, type)) { removeMob(e); e.gone = true; return e; }
     e.region = key; if (p.b[type] > 0) { p.b[type]--; wlBaby(e, Math.random() * .4); }
   }
   if (VAR_OK[type] && Math.random() < .025) {
@@ -113,6 +115,8 @@ spawnTick = function (dt) {
 // young grow up, areas breed back toward their usual numbers, saved pets get their variant and saddlebags back
 function wlTick(dt) {
   const w = game.w; if (!w || game.map) return;
+  // time away: each area's herds and packs come back toward their usual numbers (about 1.5 animals a day), even a cleared area
+  if (game.awayDays) { const d = game.awayDays; game.awayDays = 0; for (const [, p] of WL.pop) for (const t in WILD) if (p[t] < p.c[t]) { const add = Math.min(p.c[t] - p[t], Math.ceil(d * 1.5)); p[t] += add; p.b[t] = (p.b[t] || 0) + Math.floor(add / 2); } }
   for (const e of mobs) if (e.baby) { e.age += dt / 900; if (e.age >= 1) { e.baby = false; wlSize(e, 1); } else if (Math.random() < dt) wlSize(e, .5 + .5 * e.age); }
   if (WL.pend.length) { WL.pendT += dt; for (const e of mobs) if (e.tame && !e._wl) { const i = WL.pend.findIndex(p => p[0] === e.type && Math.hypot(p[1] - e.pos.x, p[2] - e.pos.z) < 2); if (i >= 0) { const p = WL.pend.splice(i, 1)[0]; e._wl = 1; if (p[3]) wlVariant(e, p[3]); if (p[4]) e.packId = p[4]; } } if (WL.pendT > 90) WL.pend = []; }
   WL.breedT += dt; if (WL.breedT < 30) return; WL.breedT = 0;
