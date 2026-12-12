@@ -477,7 +477,7 @@ function bodyHUD() {
   const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
   if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
 }
-let hudNums = '', hudDay = -1;
+let hudNums = '', hudDay = -1, hudXYZ = '';
 function updateHUD(dt) {
   if (_invDirty) { _invDirty = false; renderHotbar(); }
   mapTick(dt);
@@ -488,6 +488,11 @@ function updateHUD(dt) {
   const nums = [Math.ceil(P.hp), Math.round(P.hunger), Math.round(P.water), armorPct()];
   if (nums.join() !== hudNums) { hudNums = nums.join(); ['hp', 'hu', 'wa', 'ar'].forEach((k, i) => $(k).querySelector('.n').textContent = nums[i]); $('ar').querySelector('i').style.width = Math.min(100, nums[3] / .8) + '%'; }
   if (game.day !== hudDay || !$('dayTag')) { hudDay = game.day; let d = $('dayTag'); if (!d) { d = document.createElement('div'); d.id = 'dayTag'; $('toasts').appendChild(d); } d.textContent = 'DAY ' + game.day; }
+  { // always-on coordinates and facing, so a spot can be written down and found again
+    const a = ((-P.yaw / (Math.PI / 4)) % 8 + 8.5) % 8 | 0, f = ['North', 'North-east', 'East', 'South-east', 'South', 'South-west', 'West', 'North-west'][a];
+    const t = Math.floor(P.pos.x) + '|' + Math.floor(P.pos.y) + '|' + Math.floor(P.pos.z) + '|' + f;
+    if (t !== hudXYZ || !$('coords')) { hudXYZ = t; let e = $('coords'); if (!e) { e = document.createElement('div'); e.id = 'coords'; $('hud').appendChild(e); } const v = t.split('|');
+      e.innerHTML = `<span><b>X</b>${v[0]}</span><span><b>Y</b>${v[1]}</span><span><b>Z</b>${v[2]}</span><em>Facing ${f}</em>`; } }
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
   const wxw = WEV.kind === 'blizzard' ? 'Blizzard' : game.rain > .3 ? (SZN.cold > .5 ? 'Snow' : game.rain > .75 ? 'Storm' : 'Rain') : '';
   const pills = [`${SEASONS[SZN.idx]} ${(game.day - 1) % SZN.len + 1}/${SZN.len} · Day ${game.day} · ${(hh + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}${wxw ? ' · ' + wxw : ''}`, MODES[game.mode].name];

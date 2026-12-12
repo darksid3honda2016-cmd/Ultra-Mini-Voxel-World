@@ -76,6 +76,9 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 #hotbar .slot.sel{transform:translateY(-3px);box-shadow:0 0 10px rgba(90,150,255,.6),0 0 22px rgba(255,70,210,.35);background:transparent}
 #hotbar .slot.sel::before{opacity:1;animation-duration:2.2s}#hotbar .slot.sel::after{inset:3px;background:linear-gradient(#34304a,#1a1826)}
 #hotbar .slot:nth-child(2)::before{animation-delay:-.4s}#hotbar .slot:nth-child(3)::before{animation-delay:-.8s}#hotbar .slot:nth-child(4)::before{animation-delay:-1.2s}#hotbar .slot:nth-child(5)::before{animation-delay:-1.6s}#hotbar .slot:nth-child(6)::before{animation-delay:-2s}#hotbar .slot:nth-child(7)::before{animation-delay:-2.4s}#hotbar .slot:nth-child(8)::before{animation-delay:-2.8s}#hotbar .slot:nth-child(9)::before{animation-delay:-3.2s}
+#coords{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 232px);display:grid;grid-template-columns:repeat(3,auto);gap:2px 10px;width:max-content;padding:6px 10px;border-radius:10px;background:rgba(14,13,20,.62);border:1px solid rgba(120,170,255,.28);box-shadow:0 4px 14px rgba(0,0,0,.35);font:700 13px/1.25 ui-monospace,Menlo,Consolas,monospace;color:#f4f0e0;pointer-events:none;-webkit-user-select:none;user-select:none}
+#coords b{color:#5fe6ff;margin-right:4px;font-weight:800}#coords em{grid-column:1/-1;font:600 11px/1.2 system-ui,sans-serif;font-style:normal;color:#c9c2e8;letter-spacing:.3px}
+@media(max-height:500px){#coords{left:calc(max(12px,env(safe-area-inset-left)) + 102px);top:calc(max(8px,env(safe-area-inset-top)) + 66px);font-size:11px;padding:4px 8px}#coords em{font-size:10px}}
 #mmap{--mms:150px;--mmr:calc(var(--mms) / -2 + 9px);position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);width:var(--mms);height:var(--mms);border-radius:50%;padding:3px;background:conic-gradient(#22e6ff,#3a6bff,#ff3fd0,#ffb347,#22e6ff);box-shadow:0 6px 20px rgba(0,0,0,.5),0 0 14px rgba(90,150,255,.35);pointer-events:auto;cursor:pointer}
 #mmap .mm-in{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#1a1814;will-change:transform}
 #mmap canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
@@ -13823,6 +13826,18 @@ function mmDraw() {
   const d = MAP.dx; d.clearRect(0, 0, 96, 96);
   for (const m of mobs) { if (!m.pos || m.hp <= 0) continue; const x = m.pos.x - px + R, z = m.pos.z - pz + R; if (x < 1 || z < 1 || x > 95 || z > 95) continue;
     const def = MOBDEF[m.type] || {}; d.fillStyle = def.boss ? '#ff3fd0' : def.kind === 'hostile' ? '#ff5040' : '#f4f0e0'; const s = def.boss ? 4 : 2.4; d.fillRect(x - s / 2, z - s / 2, s, s); }
+  mapMarksDraw(d, px - R, pz - R, 1, 96, 4);
+}
+// map markers: other systems pin blinking dots (e.g. Santa's gifts) on the mini map and the world map
+// mapMarkAdd(id, x, z, colour = '#ffd400'), mapMarkRemove(id), mapMarkClear(idPrefix)
+MAP.marks = new Map();
+function mapMarkAdd(id, x, z, color) { MAP.marks.set(id, { x, z, color: color || '#ffd400', layer: game.w ? game.w.layer || 0 : 0 }); }
+function mapMarkRemove(id) { MAP.marks.delete(id); }
+function mapMarkClear(pre) { if (!pre) MAP.marks.clear(); else for (const k of [...MAP.marks.keys()]) if (String(k).startsWith(pre)) MAP.marks.delete(k); }
+function mapMarksDraw(d, x0, z0, sc, n, s) {
+  if (!MAP.marks.size || (performance.now() / 350 | 0) % 2) return; const L = game.w.layer || 0;
+  for (const m of MAP.marks.values()) { if (m.layer !== L) continue; const x = (m.x - x0) / sc, z = (m.z - z0) / sc; if (x < 0 || z < 0 || x > n || z > n) continue;
+    d.fillStyle = 'rgba(0,0,0,.6)'; d.fillRect(x - s / 2 - 1, z - s / 2 - 1, s + 2, s + 2); d.fillStyle = m.color; d.fillRect(x - s / 2, z - s / 2, s, s); }
 }
 function mapTick(dt) {
   if (!game.w || game.state !== 'play') return; mapInit();
@@ -13871,7 +13886,9 @@ function bigMapDraw() {
       const lx = wx - cx * CS, lz = wz - ccz * CS;
       u[j * 128 + i] = !(fm >> ((lz >> 2) * 4 + (lx >> 2)) & 1) ? 0xff000000 : tl ? tl[lx + lz * CS] : pr[(lx >> 2) + (lz >> 2) * 4];
     } }
-  x.putImageData(img, 0, 0);
+  x.putImageData(img, 0, 0); mapMarksDraw(x, BIG.cx - 64 * z, BIG.cz - 64 * z, z, 128, 3);
+  clearTimeout(BIG.blink); const blink = () => { if ($('bigmap').classList.contains('hide') || !MAP.marks.size) return; x.putImageData(img, 0, 0); mapMarksDraw(x, BIG.cx - 64 * z, BIG.cz - 64 * z, z, 128, 3); BIG.blink = setTimeout(blink, 350); };
+  if (MAP.marks.size) BIG.blink = setTimeout(blink, 350);
   const me = $('bmMe'), mx = (P.pos.x - BIG.cx) / z + 64, mz = (P.pos.z - BIG.cz) / z + 64;
   me.style.display = mx < 0 || mz < 0 || mx > 128 || mz > 128 ? 'none' : ''; me.style.left = mx / 1.28 + '%'; me.style.top = mz / 1.28 + '%'; me.style.transform = `translate(-50%,-50%) rotate(${-P.yaw * 57.2958}deg)`;
   $('bmInfo').textContent = (128 * z) + ' blocks across · 1 pixel = ' + z + ' block' + (z > 1 ? 's' : '') + ' · centre ' + BIG.cx + ', ' + BIG.cz;
@@ -14367,7 +14384,7 @@ function bodyHUD() {
   const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
   if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
 }
-let hudNums = '', hudDay = -1;
+let hudNums = '', hudDay = -1, hudXYZ = '';
 function updateHUD(dt) {
   if (_invDirty) { _invDirty = false; renderHotbar(); }
   mapTick(dt);
@@ -14378,6 +14395,11 @@ function updateHUD(dt) {
   const nums = [Math.ceil(P.hp), Math.round(P.hunger), Math.round(P.water), armorPct()];
   if (nums.join() !== hudNums) { hudNums = nums.join(); ['hp', 'hu', 'wa', 'ar'].forEach((k, i) => $(k).querySelector('.n').textContent = nums[i]); $('ar').querySelector('i').style.width = Math.min(100, nums[3] / .8) + '%'; }
   if (game.day !== hudDay || !$('dayTag')) { hudDay = game.day; let d = $('dayTag'); if (!d) { d = document.createElement('div'); d.id = 'dayTag'; $('toasts').appendChild(d); } d.textContent = 'DAY ' + game.day; }
+  { // always-on coordinates and facing, so a spot can be written down and found again
+    const a = ((-P.yaw / (Math.PI / 4)) % 8 + 8.5) % 8 | 0, f = ['North', 'North-east', 'East', 'South-east', 'South', 'South-west', 'West', 'North-west'][a];
+    const t = Math.floor(P.pos.x) + '|' + Math.floor(P.pos.y) + '|' + Math.floor(P.pos.z) + '|' + f;
+    if (t !== hudXYZ || !$('coords')) { hudXYZ = t; let e = $('coords'); if (!e) { e = document.createElement('div'); e.id = 'coords'; $('hud').appendChild(e); } const v = t.split('|');
+      e.innerHTML = `<span><b>X</b>${v[0]}</span><span><b>Y</b>${v[1]}</span><span><b>Z</b>${v[2]}</span><em>Facing ${f}</em>`; } }
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
   const wxw = WEV.kind === 'blizzard' ? 'Blizzard' : game.rain > .3 ? (SZN.cold > .5 ? 'Snow' : game.rain > .75 ? 'Storm' : 'Rain') : '';
   const pills = [`${SEASONS[SZN.idx]} ${(game.day - 1) % SZN.len + 1}/${SZN.len} · Day ${game.day} · ${(hh + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}${wxw ? ' · ' + wxw : ''}`, MODES[game.mode].name];

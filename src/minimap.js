@@ -52,6 +52,18 @@ function mmDraw() {
   const d = MAP.dx; d.clearRect(0, 0, 96, 96);
   for (const m of mobs) { if (!m.pos || m.hp <= 0) continue; const x = m.pos.x - px + R, z = m.pos.z - pz + R; if (x < 1 || z < 1 || x > 95 || z > 95) continue;
     const def = MOBDEF[m.type] || {}; d.fillStyle = def.boss ? '#ff3fd0' : def.kind === 'hostile' ? '#ff5040' : '#f4f0e0'; const s = def.boss ? 4 : 2.4; d.fillRect(x - s / 2, z - s / 2, s, s); }
+  mapMarksDraw(d, px - R, pz - R, 1, 96, 4);
+}
+// map markers: other systems pin blinking dots (e.g. Santa's gifts) on the mini map and the world map
+// mapMarkAdd(id, x, z, colour = '#ffd400'), mapMarkRemove(id), mapMarkClear(idPrefix)
+MAP.marks = new Map();
+function mapMarkAdd(id, x, z, color) { MAP.marks.set(id, { x, z, color: color || '#ffd400', layer: game.w ? game.w.layer || 0 : 0 }); }
+function mapMarkRemove(id) { MAP.marks.delete(id); }
+function mapMarkClear(pre) { if (!pre) MAP.marks.clear(); else for (const k of [...MAP.marks.keys()]) if (String(k).startsWith(pre)) MAP.marks.delete(k); }
+function mapMarksDraw(d, x0, z0, sc, n, s) {
+  if (!MAP.marks.size || (performance.now() / 350 | 0) % 2) return; const L = game.w.layer || 0;
+  for (const m of MAP.marks.values()) { if (m.layer !== L) continue; const x = (m.x - x0) / sc, z = (m.z - z0) / sc; if (x < 0 || z < 0 || x > n || z > n) continue;
+    d.fillStyle = 'rgba(0,0,0,.6)'; d.fillRect(x - s / 2 - 1, z - s / 2 - 1, s + 2, s + 2); d.fillStyle = m.color; d.fillRect(x - s / 2, z - s / 2, s, s); }
 }
 function mapTick(dt) {
   if (!game.w || game.state !== 'play') return; mapInit();
@@ -100,7 +112,9 @@ function bigMapDraw() {
       const lx = wx - cx * CS, lz = wz - ccz * CS;
       u[j * 128 + i] = !(fm >> ((lz >> 2) * 4 + (lx >> 2)) & 1) ? 0xff000000 : tl ? tl[lx + lz * CS] : pr[(lx >> 2) + (lz >> 2) * 4];
     } }
-  x.putImageData(img, 0, 0);
+  x.putImageData(img, 0, 0); mapMarksDraw(x, BIG.cx - 64 * z, BIG.cz - 64 * z, z, 128, 3);
+  clearTimeout(BIG.blink); const blink = () => { if ($('bigmap').classList.contains('hide') || !MAP.marks.size) return; x.putImageData(img, 0, 0); mapMarksDraw(x, BIG.cx - 64 * z, BIG.cz - 64 * z, z, 128, 3); BIG.blink = setTimeout(blink, 350); };
+  if (MAP.marks.size) BIG.blink = setTimeout(blink, 350);
   const me = $('bmMe'), mx = (P.pos.x - BIG.cx) / z + 64, mz = (P.pos.z - BIG.cz) / z + 64;
   me.style.display = mx < 0 || mz < 0 || mx > 128 || mz > 128 ? 'none' : ''; me.style.left = mx / 1.28 + '%'; me.style.top = mz / 1.28 + '%'; me.style.transform = `translate(-50%,-50%) rotate(${-P.yaw * 57.2958}deg)`;
   $('bmInfo').textContent = (128 * z) + ' blocks across · 1 pixel = ' + z + ' block' + (z > 1 ? 's' : '') + ' · centre ' + BIG.cx + ', ' + BIG.cz;
