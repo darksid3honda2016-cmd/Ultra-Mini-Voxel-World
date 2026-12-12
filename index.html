@@ -6183,15 +6183,20 @@ const SG_TILE = new Set(BLOCKS.filter(b => b.glassTint).map(b => b.faces[0]));
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
 const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
-const GF_T = new Int16Array(CS * CS * WH * 6), GF_L = new Float32Array(CS * CS * WH * 6 * 12), GF_F = new Uint8Array(CS * CS * WH * 6);
+// scratch for one build; the frame-spread builder has its own set so a build done at once can't spoil one that is paused
+const mkScratch = () => ({ T: new Int16Array(CS * CS * WH * 6), L: new Float32Array(CS * CS * WH * 6 * 12), F: new Uint8Array(CS * CS * WH * 6), LC: null });
+const SCR0 = mkScratch(); let SCR1 = null;
 const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [0, 1, 2].filter(i => i !== n); return { n, u: o[0], v: o[1] }; });
 const DIM = [CS, WH, CS];
-function meshChunk(w, c, lod = 0) {
+function meshChunk(w, c, lod = 0) { const it = meshGen(w, c, lod, SCR0); let r; do r = it.next(); while (!r.done); return r.value; }
+// the mesher as a generator: it pauses between slices so a chunk can be built over several frames
+function* meshGen(w, c, lod, S) {
+  const GF_T = S.T, GF_L = S.L, GF_F = S.F;
   const ox = c.cx * CS, oz = c.cz * CS, d = c.d;
   const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [], GP = [], GU = [], GL = [], GT = [], GX = [], CP = [], CU = [], CL = [], CT = [], CX = [];
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
-  const LW = CS + 2, LH = WH + 2, lc = (meshChunk.LC || (meshChunk.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
+  const LW = CS + 2, LH = WH + 2, lc = (S.LC || (S.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
@@ -6281,7 +6286,7 @@ function meshChunk(w, c, lod = 0) {
   // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
   GF_T.fill(-1);
   const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
-  for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+  for (let y = 0; y < WH; y++) for (let z = (yield, 0); z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
     if (b.leafy && !lod) { leafBack(x, y, z, id); if (MVN) { mLeaf(x, y, z, b); continue; } }
     if (b.shape === 'cube') {
@@ -6385,7 +6390,7 @@ function meshChunk(w, c, lod = 0) {
     const F = FACES[f], A = AXES[f], nU = DIM[A.u], nV = DIM[A.v], nN = DIM[A.n], used = new Uint8Array(nU * nV);
     const key = (a, iu, iv) => { cell[A.n] = a; cell[A.u] = iu; cell[A.v] = iv; return fi(f, cell[0], cell[1], cell[2]); };
     for (let a = 0; a < nN; a++) {
-      used.fill(0);
+      yield; used.fill(0);
       for (let iv = 0; iv < nV; iv++) for (let iu = 0; iu < nU; iu++) {
         if (used[iu + iv * nU]) continue; const k0 = key(a, iu, iv); if (GF_T[k0] < 0) continue;
         let wd = 1; while (iu + wd < nU && !used[iu + wd + iv * nU]) { const k = key(a, iu + wd, iv); if (GF_T[k] < 0 || !sameFace(k0, k)) break; wd++; }
@@ -6424,7 +6429,7 @@ function meshChunk(w, c, lod = 0) {
           if (k > 0 && h3 < .3) continue; const a = (h1 - .5) * .62, b = (h2 - .5) * .62, f = .5 - .01;
           const o = [wx + .5 + D[0] * f + U[0] * a + V[0] * b, y + .5 + D[1] * f + U[1] * a + V[1] * b, wz + .5 + D[2] * f + U[2] * a + V[2] * b], tl = .35 + h3 * .2;
           spike(o, nz([D[0] + (U[0] * a + V[0] * b) * tl * 2, D[1] + (U[1] * a + V[1] * b) * tl * 2, D[2] + (U[2] * a + V[2] * b) * tl * 2]), (k ? .45 : .75) * gemL * (.6 + h3 * .6), (k ? .05 : .08) + h1 * .03, h2 * 1.05, ls, t); } } };
-    for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
+    for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = (yield, WH - 2); y > 0; y--) {
       const id = d[cidx(x, y, z)]; if (id === B.air) continue;
       const bb = BLOCKS[id];
       if (bb.bark && BRN) { const wx = ox + x, wz = oz + z, t = bb.faces[4];
@@ -6452,7 +6457,8 @@ function meshChunk(w, c, lod = 0) {
     }
   }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
-  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), cut: geo(CP, CU, CL, CT, CX), tris: (X.length + WX.length + GX.length + CX.length) / 3 };
+  yield; const go = geo(P, U, L, T, X); yield;
+  return { opaque: go, water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), cut: geo(CP, CU, CL, CT, CX), tris: (X.length + WX.length + GX.length + CX.length) / 3 };
 }
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -7370,14 +7376,16 @@ function farTick(w, cp, day) {
   }
   if (j.row < j.N) return;
   // all rows sampled: build the blocky mesh (top of every cell, walls down to lower neighbours)
-  const P = [], C = [], A = [], I = [], N = j.N, S2 = j.S;
+  // the mesh is built a few rows per frame too, so crossing into a new far-land square doesn't stall a frame
+  const P = j.P || (j.P = []), C = j.C2 || (j.C2 = []), A = j.A || (j.A = []), I = j.I || (j.I = []), N = j.N, S2 = j.S, lim = MOBILE ? 2.5 : 4;
   const quad = (a, b2, c2, d, cr, cg, cb, wt) => { const n = P.length / 3; P.push(...a, ...b2, ...c2, ...d); for (let q = 0; q < 4; q++) { C.push(cr, cg, cb); A.push(wt ? 1 : 0); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
+  for (let k = j.mk || 0; k < N && performance.now() - t0 < lim; j.mk = ++k) for (let i = 0; i < N; i++) {
     const o = i + k * N, h = j.H[o] + 1, xa = x0 + i * S2, za = z0 + k * S2, xb = xa + S2, zb = za + S2, cr = j.C[o * 3] / 255, cg = j.C[o * 3 + 1] / 255, cb = j.C[o * 3 + 2] / 255;
     quad([xa, h, za], [xa, h, zb], [xb, h, zb], [xb, h, za], cr, cg, cb, j.W[o]);
     if (i + 1 < N) { const h2 = j.H[o + 1] + 1; if (h2 < h) quad([xb, h, za], [xb, h, zb], [xb, h2, zb], [xb, h2, za], cr * .78, cg * .78, cb * .78); else if (h2 > h) { const p = (o + 1) * 3, s = .72; quad([xb, h2, zb], [xb, h2, za], [xb, h, za], [xb, h, zb], j.C[p] / 255 * s, j.C[p + 1] / 255 * s, j.C[p + 2] / 255 * s); } }
     if (k + 1 < N) { const h2 = j.H[o + N] + 1; if (h2 < h) quad([xb, h, zb], [xa, h, zb], [xa, h2, zb], [xb, h2, zb], cr * .66, cg * .66, cb * .66); else if (h2 > h) { const p = (o + N) * 3, s = .84; quad([xa, h2, zb], [xb, h2, zb], [xb, h, zb], [xa, h, zb], j.C[p] / 255 * s, j.C[p + 1] / 255 * s, j.C[p + 2] / 255 * s); } }
   }
+  if ((j.mk || 0) < N) return;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1));
   FARL.mesh.geometry.dispose(); FARL.mesh.geometry = g; FARL.mesh.visible = true; FARL.cx = j.gx; FARL.cz = j.gz; FARL.job = null;
 }
@@ -13844,9 +13852,18 @@ function growSapling(w, x, y, z) {
 }
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
 function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.c, m.w, m.g]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
-function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
-function meshOne(c, lod = 0) {
-  const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
+function clearMeshes() { MJ = null; for (const k of [...meshes.keys()]) dropMesh(k); }
+function meshOne(c, lod = 0) { if (MJ && MJ.c === c) MJ = null; c.mseq = (c.mseq || 0) + 1; c.dirty = false; meshPut(c, lod, meshChunk(game.w, c, lod)); }
+// background build: one chunk at a time, advanced a slice at a time until the frame's time budget is used
+let MJ = null;
+function meshStart(c, lod) { c.mseq = (c.mseq || 0) + 1; c.dirty = false; const w = game.w; MJ = { c, lod, w, key: ck(c.cx, c.cz), seq: c.mseq, it: meshGen(w, c, lod, SCR1 || (SCR1 = mkScratch())) }; }
+function meshStep(t0, budget) { // true when the build finished this frame
+  while (MJ) { const r = MJ.it.next(); if (r.done) { const j = MJ; MJ = null; if (j.w === game.w && j.w.chunks.get(j.key) === j.c && j.c.mseq === j.seq) meshPut(j.c, j.lod, r.value); return true; }
+    if (performance.now() - t0 > budget) return false; }
+  return false;
+}
+function meshPut(c, lod, r) {
+  const key = ck(c.cx, c.cz); dropMesh(key);
   const m = { o: null, c: null, w: null, g: null, tris: r.tris, lod, x0: c.cx * CS, z0: c.cz * CS };
   if (r.opaque) { m.o = new THREE.Mesh(r.opaque, PCQ ? matO : matS); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
   if (r.cut) { m.c = new THREE.Mesh(r.cut, matO); m.c.matrixAutoUpdate = false; m.c.updateMatrix(); m.c.layers.enable(1); scene.add(m.c); }
@@ -13860,13 +13877,19 @@ function stream(px, pz, budget) {
   for (const [key, c] of w.chunks) if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > R + 2) { w.unload(key); dropMesh(key); }
   // chunks next to the player are built at once; the rest come from the background builder
   let gen = genCollect(w, pcx, pcz, R), msh = 0;
+  if (MJ && (MJ.w !== w || Math.max(Math.abs(MJ.c.cx - pcx), Math.abs(MJ.c.cz - pcz)) > R)) { MJ.c.dirty = true; MJ = null; } // the player moved away from it
   for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { if (Math.max(Math.abs(a), Math.abs(b)) <= 1 || !genRequest(w, cx, cz)) { w.generate(cx, cz); gen++; } } }
   for (const [a, b, d2] of RING) {
     const ring = Math.max(Math.abs(a), Math.abs(b)); if (ring > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
     if (ring > 1 && FT.heavy && FT.alt && game.state === 'play') break; // far chunks wait a frame while the game is running slow
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
     const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
-    if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
+    if (!((c.dirty || !m || (m.lod !== lod && msh < 1) || (MJ && MJ.c === c)) && neighborsReady(cx, cz))) continue;
+    // chunks next to the player and edited chunks are built at once; new and far chunks are spread over frames
+    if (ring <= 1 || (c.dirty && m)) { meshOne(c, lod); msh++; continue; }
+    if (MJ && MJ.c !== c) { if (!meshStep(t0, budget)) break; msh++; }
+    if (!MJ) { if (performance.now() - t0 > budget) break; meshStart(c, lod); }
+    if (!meshStep(t0, budget)) break; msh++;
   }
   return { gen, msh };
 }

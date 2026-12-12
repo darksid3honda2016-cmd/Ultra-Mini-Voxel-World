@@ -592,15 +592,20 @@ const SG_TILE = new Set(BLOCKS.filter(b => b.glassTint).map(b => b.faces[0]));
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
 const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
-const GF_T = new Int16Array(CS * CS * WH * 6), GF_L = new Float32Array(CS * CS * WH * 6 * 12), GF_F = new Uint8Array(CS * CS * WH * 6);
+// scratch for one build; the frame-spread builder has its own set so a build done at once can't spoil one that is paused
+const mkScratch = () => ({ T: new Int16Array(CS * CS * WH * 6), L: new Float32Array(CS * CS * WH * 6 * 12), F: new Uint8Array(CS * CS * WH * 6), LC: null });
+const SCR0 = mkScratch(); let SCR1 = null;
 const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [0, 1, 2].filter(i => i !== n); return { n, u: o[0], v: o[1] }; });
 const DIM = [CS, WH, CS];
-function meshChunk(w, c, lod = 0) {
+function meshChunk(w, c, lod = 0) { const it = meshGen(w, c, lod, SCR0); let r; do r = it.next(); while (!r.done); return r.value; }
+// the mesher as a generator: it pauses between slices so a chunk can be built over several frames
+function* meshGen(w, c, lod, S) {
+  const GF_T = S.T, GF_L = S.L, GF_F = S.F;
   const ox = c.cx * CS, oz = c.cz * CS, d = c.d;
   const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [], GP = [], GU = [], GL = [], GT = [], GX = [], CP = [], CU = [], CL = [], CT = [], CX = [];
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
-  const LW = CS + 2, LH = WH + 2, lc = (meshChunk.LC || (meshChunk.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
+  const LW = CS + 2, LH = WH + 2, lc = (S.LC || (S.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
@@ -690,7 +695,7 @@ function meshChunk(w, c, lod = 0) {
   // pass 1: per-face lighting for cubes into scratch, everything else emitted directly
   GF_T.fill(-1);
   const fi = (f, x, y, z) => ((x + z * CS + y * CS * CS) * 6 + f);
-  for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+  for (let y = 0; y < WH; y++) for (let z = (yield, 0); z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = d[cidx(x, y, z)]; if (id === B.air) continue; const b = BLOCKS[id];
     if (b.leafy && !lod) { leafBack(x, y, z, id); if (MVN) { mLeaf(x, y, z, b); continue; } }
     if (b.shape === 'cube') {
@@ -794,7 +799,7 @@ function meshChunk(w, c, lod = 0) {
     const F = FACES[f], A = AXES[f], nU = DIM[A.u], nV = DIM[A.v], nN = DIM[A.n], used = new Uint8Array(nU * nV);
     const key = (a, iu, iv) => { cell[A.n] = a; cell[A.u] = iu; cell[A.v] = iv; return fi(f, cell[0], cell[1], cell[2]); };
     for (let a = 0; a < nN; a++) {
-      used.fill(0);
+      yield; used.fill(0);
       for (let iv = 0; iv < nV; iv++) for (let iu = 0; iu < nU; iu++) {
         if (used[iu + iv * nU]) continue; const k0 = key(a, iu, iv); if (GF_T[k0] < 0) continue;
         let wd = 1; while (iu + wd < nU && !used[iu + wd + iv * nU]) { const k = key(a, iu + wd, iv); if (GF_T[k] < 0 || !sameFace(k0, k)) break; wd++; }
@@ -833,7 +838,7 @@ function meshChunk(w, c, lod = 0) {
           if (k > 0 && h3 < .3) continue; const a = (h1 - .5) * .62, b = (h2 - .5) * .62, f = .5 - .01;
           const o = [wx + .5 + D[0] * f + U[0] * a + V[0] * b, y + .5 + D[1] * f + U[1] * a + V[1] * b, wz + .5 + D[2] * f + U[2] * a + V[2] * b], tl = .35 + h3 * .2;
           spike(o, nz([D[0] + (U[0] * a + V[0] * b) * tl * 2, D[1] + (U[1] * a + V[1] * b) * tl * 2, D[2] + (U[2] * a + V[2] * b) * tl * 2]), (k ? .45 : .75) * gemL * (.6 + h3 * .6), (k ? .05 : .08) + h1 * .03, h2 * 1.05, ls, t); } } };
-    for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = WH - 2; y > 0; y--) {
+    for (let x = 0; x < CS; x++) for (let z = 0; z < CS; z++) for (let y = (yield, WH - 2); y > 0; y--) {
       const id = d[cidx(x, y, z)]; if (id === B.air) continue;
       const bb = BLOCKS[id];
       if (bb.bark && BRN) { const wx = ox + x, wz = oz + z, t = bb.faces[4];
@@ -861,5 +866,6 @@ function meshChunk(w, c, lod = 0) {
     }
   }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
-  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), cut: geo(CP, CU, CL, CT, CX), tris: (X.length + WX.length + GX.length + CX.length) / 3 };
+  yield; const go = geo(P, U, L, T, X); yield;
+  return { opaque: go, water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), cut: geo(CP, CU, CL, CT, CX), tris: (X.length + WX.length + GX.length + CX.length) / 3 };
 }

@@ -124,9 +124,18 @@ function growSapling(w, x, y, z) {
 }
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
 function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.c, m.w, m.g]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
-function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
-function meshOne(c, lod = 0) {
-  const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
+function clearMeshes() { MJ = null; for (const k of [...meshes.keys()]) dropMesh(k); }
+function meshOne(c, lod = 0) { if (MJ && MJ.c === c) MJ = null; c.mseq = (c.mseq || 0) + 1; c.dirty = false; meshPut(c, lod, meshChunk(game.w, c, lod)); }
+// background build: one chunk at a time, advanced a slice at a time until the frame's time budget is used
+let MJ = null;
+function meshStart(c, lod) { c.mseq = (c.mseq || 0) + 1; c.dirty = false; const w = game.w; MJ = { c, lod, w, key: ck(c.cx, c.cz), seq: c.mseq, it: meshGen(w, c, lod, SCR1 || (SCR1 = mkScratch())) }; }
+function meshStep(t0, budget) { // true when the build finished this frame
+  while (MJ) { const r = MJ.it.next(); if (r.done) { const j = MJ; MJ = null; if (j.w === game.w && j.w.chunks.get(j.key) === j.c && j.c.mseq === j.seq) meshPut(j.c, j.lod, r.value); return true; }
+    if (performance.now() - t0 > budget) return false; }
+  return false;
+}
+function meshPut(c, lod, r) {
+  const key = ck(c.cx, c.cz); dropMesh(key);
   const m = { o: null, c: null, w: null, g: null, tris: r.tris, lod, x0: c.cx * CS, z0: c.cz * CS };
   if (r.opaque) { m.o = new THREE.Mesh(r.opaque, PCQ ? matO : matS); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
   if (r.cut) { m.c = new THREE.Mesh(r.cut, matO); m.c.matrixAutoUpdate = false; m.c.updateMatrix(); m.c.layers.enable(1); scene.add(m.c); }
@@ -140,13 +149,19 @@ function stream(px, pz, budget) {
   for (const [key, c] of w.chunks) if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > R + 2) { w.unload(key); dropMesh(key); }
   // chunks next to the player are built at once; the rest come from the background builder
   let gen = genCollect(w, pcx, pcz, R), msh = 0;
+  if (MJ && (MJ.w !== w || Math.max(Math.abs(MJ.c.cx - pcx), Math.abs(MJ.c.cz - pcz)) > R)) { MJ.c.dirty = true; MJ = null; } // the player moved away from it
   for (const [a, b] of RING) { if (performance.now() - t0 > budget && gen) break; const cx = pcx + a, cz = pcz + b; if (!w.chunks.has(ck(cx, cz))) { if (Math.max(Math.abs(a), Math.abs(b)) <= 1 || !genRequest(w, cx, cz)) { w.generate(cx, cz); gen++; } } }
   for (const [a, b, d2] of RING) {
     const ring = Math.max(Math.abs(a), Math.abs(b)); if (ring > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
     if (ring > 1 && FT.heavy && FT.alt && game.state === 'play') break; // far chunks wait a frame while the game is running slow
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
     const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
-    if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
+    if (!((c.dirty || !m || (m.lod !== lod && msh < 1) || (MJ && MJ.c === c)) && neighborsReady(cx, cz))) continue;
+    // chunks next to the player and edited chunks are built at once; new and far chunks are spread over frames
+    if (ring <= 1 || (c.dirty && m)) { meshOne(c, lod); msh++; continue; }
+    if (MJ && MJ.c !== c) { if (!meshStep(t0, budget)) break; msh++; }
+    if (!MJ) { if (performance.now() - t0 > budget) break; meshStart(c, lod); }
+    if (!meshStep(t0, budget)) break; msh++;
   }
   return { gen, msh };
 }

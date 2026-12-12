@@ -253,14 +253,16 @@ function farTick(w, cp, day) {
   }
   if (j.row < j.N) return;
   // all rows sampled: build the blocky mesh (top of every cell, walls down to lower neighbours)
-  const P = [], C = [], A = [], I = [], N = j.N, S2 = j.S;
+  // the mesh is built a few rows per frame too, so crossing into a new far-land square doesn't stall a frame
+  const P = j.P || (j.P = []), C = j.C2 || (j.C2 = []), A = j.A || (j.A = []), I = j.I || (j.I = []), N = j.N, S2 = j.S, lim = MOBILE ? 2.5 : 4;
   const quad = (a, b2, c2, d, cr, cg, cb, wt) => { const n = P.length / 3; P.push(...a, ...b2, ...c2, ...d); for (let q = 0; q < 4; q++) { C.push(cr, cg, cb); A.push(wt ? 1 : 0); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
+  for (let k = j.mk || 0; k < N && performance.now() - t0 < lim; j.mk = ++k) for (let i = 0; i < N; i++) {
     const o = i + k * N, h = j.H[o] + 1, xa = x0 + i * S2, za = z0 + k * S2, xb = xa + S2, zb = za + S2, cr = j.C[o * 3] / 255, cg = j.C[o * 3 + 1] / 255, cb = j.C[o * 3 + 2] / 255;
     quad([xa, h, za], [xa, h, zb], [xb, h, zb], [xb, h, za], cr, cg, cb, j.W[o]);
     if (i + 1 < N) { const h2 = j.H[o + 1] + 1; if (h2 < h) quad([xb, h, za], [xb, h, zb], [xb, h2, zb], [xb, h2, za], cr * .78, cg * .78, cb * .78); else if (h2 > h) { const p = (o + 1) * 3, s = .72; quad([xb, h2, zb], [xb, h2, za], [xb, h, za], [xb, h, zb], j.C[p] / 255 * s, j.C[p + 1] / 255 * s, j.C[p + 2] / 255 * s); } }
     if (k + 1 < N) { const h2 = j.H[o + N] + 1; if (h2 < h) quad([xb, h, zb], [xa, h, zb], [xa, h2, zb], [xb, h2, zb], cr * .66, cg * .66, cb * .66); else if (h2 > h) { const p = (o + N) * 3, s = .84; quad([xa, h2, zb], [xb, h2, zb], [xb, h, zb], [xa, h, zb], j.C[p] / 255 * s, j.C[p + 1] / 255 * s, j.C[p + 2] / 255 * s); } }
   }
+  if ((j.mk || 0) < N) return;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1));
   FARL.mesh.geometry.dispose(); FARL.mesh.geometry = g; FARL.mesh.visible = true; FARL.cx = j.gx; FARL.cz = j.gz; FARL.job = null;
 }
