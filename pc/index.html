@@ -6456,7 +6456,7 @@ function meshChunk(w, c, lod = 0) {
 }
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-let placeBox, renderer, scene, camera, matO, matW, matG, matS, matSN, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
+let renderer, scene, camera, matO, matW, matG, matS, matSN, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
 const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
@@ -6668,7 +6668,6 @@ function initRenderer() {
   rain.userData.p = Array.from({ length: 600 }, () => [Math.random() * 40 - 20, Math.random() * 30, Math.random() * 40 - 20]);
   // selection + crack
   selBox = glowBox(1); selBox.visible = false; scene.add(selBox);
-  placeBox = glowBox(.6, true); placeBox.visible = false; scene.add(placeBox);
   for (let s = 0; s < 4; s++) { const t = new THREE.CanvasTexture(tileCanvas(tile('crack' + s))); t.magFilter = t.minFilter = THREE.NearestFilter; crackTex.push(t); }
   crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.004, 1.004, 1.004), new THREE.MeshBasicMaterial({ map: crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   crackMesh.visible = false; scene.add(crackMesh);
@@ -7791,10 +7790,7 @@ function interact(dt) {
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
     renderer.getDrawingBufferSize(GLOW_U.res.value); GLOW_U.px.value = 8 * renderer.getPixelRatio(); GLOW_U.t.value = performance.now() / 9000 % 1;
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
-    // where the held block will land: a fainter copy of the outline on that cell
-    const pc = it && it.block !== undefined && !it.brush && h.sub === undefined && [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
-    placeBox.visible = !!pc && !w.get(pc[0], pc[1], pc[2]); if (placeBox.visible) placeBox.position.set(pc[0] + .5, pc[1] + .5, pc[2] + .5), placeBox.scale.setScalar(1.002);
-  } else selBox.visible = placeBox.visible = false;
+  } else selBox.visible = false;
   const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
   if (mine) {
@@ -14258,7 +14254,7 @@ function frame(now) {
     game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
-    if (st === 'play') interact(dt); else { selBox.visible = placeBox.visible = false; crackMesh.visible = false; }
+    if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
     updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (game.settleT > 0) { game.settleT--; w.fluidTick(300); } else if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); const id = w.get(x, y, z); if (id === B.sapling) { if (w.loaded(x, z)) { growSapling(w, x, y, z); w.regrow.delete(k); } continue; } if (!berrySeason()) continue; if (id === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }

@@ -534,7 +534,7 @@ function frame(now) {
     game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
-    if (st === 'play') interact(dt); else { selBox.visible = placeBox.visible = false; crackMesh.visible = false; }
+    if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
     updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (game.settleT > 0) { game.settleT--; w.fluidTick(300); } else if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); const id = w.get(x, y, z); if (id === B.sapling) { if (w.loaded(x, z)) { growSapling(w, x, y, z); w.regrow.delete(k); } continue; } if (!berrySeason()) continue; if (id === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }

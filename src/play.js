@@ -407,10 +407,7 @@ function interact(dt) {
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
     renderer.getDrawingBufferSize(GLOW_U.res.value); GLOW_U.px.value = 8 * renderer.getPixelRatio(); GLOW_U.t.value = performance.now() / 9000 % 1;
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
-    // where the held block will land: a fainter copy of the outline on that cell
-    const pc = it && it.block !== undefined && !it.brush && h.sub === undefined && [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
-    placeBox.visible = !!pc && !w.get(pc[0], pc[1], pc[2]); if (placeBox.visible) placeBox.position.set(pc[0] + .5, pc[1] + .5, pc[2] + .5), placeBox.scale.setScalar(1.002);
-  } else selBox.visible = placeBox.visible = false;
+  } else selBox.visible = false;
   const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
   if (mine) {

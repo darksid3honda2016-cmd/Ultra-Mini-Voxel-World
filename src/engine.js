@@ -1,6 +1,6 @@
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-let placeBox, renderer, scene, camera, matO, matW, matG, matS, matSN, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
+let renderer, scene, camera, matO, matW, matG, matS, matSN, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
 const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
@@ -212,7 +212,6 @@ function initRenderer() {
   rain.userData.p = Array.from({ length: 600 }, () => [Math.random() * 40 - 20, Math.random() * 30, Math.random() * 40 - 20]);
   // selection + crack
   selBox = glowBox(1); selBox.visible = false; scene.add(selBox);
-  placeBox = glowBox(.6, true); placeBox.visible = false; scene.add(placeBox);
   for (let s = 0; s < 4; s++) { const t = new THREE.CanvasTexture(tileCanvas(tile('crack' + s))); t.magFilter = t.minFilter = THREE.NearestFilter; crackTex.push(t); }
   crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.004, 1.004, 1.004), new THREE.MeshBasicMaterial({ map: crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   crackMesh.visible = false; scene.add(crackMesh);
