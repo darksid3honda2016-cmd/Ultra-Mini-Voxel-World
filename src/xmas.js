@@ -414,8 +414,10 @@ startWorld = function (...a) {
 };
 // every world's special places, for checks and maps: the wonderland's heart, the nearest pumpkin patch and crystal fields
 function specialPlaces(w, R = 6) {
-  const out = { xmas: null, pumpkin: null }, near = (a, b) => !a || Math.hypot(b[0], b[1]) < Math.hypot(a[0], a[1]);
+  const out = { xmas: null, pumpkin: null, crystal: null }, near = (a, b) => !a || Math.hypot(b[0], b[1]) < Math.hypot(a[0], a[1]);
   const [ax, az] = xmAnchor(w); out.xmas = w.seed === 24 ? [0, 0] : [ax, az];
   for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const s = pkhSite(w, a, b); if (s && near(out.pumpkin, [s.X, s.Z])) out.pumpkin = [s.X, s.Z]; }
+  // crystal fields (world.js column): the nearest one on rings out from the centre
+  for (let r = 400; r <= 2400 && !out.crystal && w.seed !== 24; r += 48) for (let a = 0, n = Math.ceil(r / 24); a < n; a++) { const x = Math.round(Math.cos(a / n * 6.283) * r), z = Math.round(Math.sin(a / n * 6.283) * r); if (w.column(x, z).bio === 'crystal') { out.crystal = [x, z]; break; } }
   return out;
 }
