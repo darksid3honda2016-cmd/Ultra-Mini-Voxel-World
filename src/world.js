@@ -34,7 +34,7 @@ class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return 
 const NO_SITES = { has: () => true, get: () => null, set() {}, values: () => [] };
 class World {
   constructor(seed) {
-    this.seed = seed; this.gv = 4; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
+    this.seed = seed; this.gv = 5; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202);
     this.chunks = new Map(); this.edits = new Map(); this.micro = new Map(); this.machines = new Map(); this.chests = new Map(); this.lights = new LightMap();
     this.genChests = new Set(); this.struct = new Map(); this.protect = []; this.fluidQ = new Set(); this.regrow = new Map(); this.charges = new Map();
     this.onDirty = null; this.layer = 0; this.stash = new Map();
@@ -47,6 +47,7 @@ class World {
     const rv = Math.abs(n.fbm2(x / 260 + 500, z / 260 - 300, 2));
     let river = false;
     if (rv < .05) { const t = sstep(0, 1, rv / .05); const nh = lerp(SEA - 3, h, t); if (nh < h) { h = nh; river = t < .6; } }
+    if (this.gv >= 5 && mMask < .5) { const lk = n.fbm2(x / 150 + 77, z / 150 - 210, 2); if (lk > .34) { const t = sstep(.34, .46, lk), nh = lerp(h, SEA - 4 - t * 2, t); if (nh < h) { h = nh; river = river || t > .4; } } } // newer worlds: lakes
     let sc = 1, tb = 0, mb = 0; // newer worlds: each seed also sets how big its biomes are and how hot or wet it runs
     if (this.gv !== 1) { const v = this._bv || (this._bv = [.65 + hash3(1, 2, 3, this.seed) * .8, (hash3(4, 5, 6, this.seed) - .5) * .18, (hash3(7, 8, 9, this.seed) - .5) * .18]); sc = v[0]; tb = v[1]; mb = v[2]; }
     const temp = n.fbm2(x / (520 * sc) + 999, z / (520 * sc), 2) + tb, moist = n.fbm2(x / (480 * sc) - 777, z / (480 * sc), 2) + mb;
@@ -222,6 +223,8 @@ class World {
         if (r < g + tc) st(lx, y + 1, lz, B.tallgrass);
         else if (r < g + tc + .03) st(lx, y + 1, lz, [B.flower_red, B.flower_yellow, B.flower_blue][(r2 * 3) | 0]);
         else if (r < g + tc + .036) st(lx, y + 1, lz, B.berry_bush);
+        if (this.gv >= 5 && inner && r2 > .996 && (forest || col.bio === 'plains')) { this.boulder(st, at, lx, y, lz, r); continue; }
+      } else if (this.gv >= 5 && s === B.sand && col.bio !== 'desert' && y >= SEA && y <= SEA + 3 && inner && r < .012) { this.palmTree(st, at, lx, y + 1, lz, r2); continue;
       } else if (s === B.sand && col.bio === 'desert') {
         if (r < .007) { const hh = 1 + ((r2 * 3) | 0); for (let k = 1; k <= hh; k++) st(lx, y + k, lz, B.cactus); }
         else if (r < .025) st(lx, y + 1, lz, B.deadbush);
@@ -532,7 +535,21 @@ class World {
         return [[0, 0, 0, 1, 1, 1]];
     }
   }
-  // ---------- fluids (cellular flow, 4 levels) ----------
+  // a palm: a leaning trunk and drooping fronds
+  palmTree(st, at, x, y, z, r) {
+    const H = 5 + ((r * 3) | 0), dx = r < .25 ? 1 : r < .5 ? -1 : 0, dz = dx ? 0 : r < .75 ? 1 : -1; let tx = x, tz = z, ty = y;
+    for (let k = 0; k < H; k++) { if (k === (H >> 1) + 1) { tx += dx; tz += dz; } if (tx < 0 || tz < 0 || tx >= CS || tz >= CS) return; st(tx, ty, tz, B.log); ty++; }
+    st(tx, ty, tz, B.jungle_leaves);
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const diag = ax && az, L = diag ? 2 : 3;
+      for (let k = 1; k <= L; k++) { const fx = tx + ax * k, fz = tz + az * k, fy = ty - (k >= L ? 1 : 0) - (diag && k === 2 ? 1 : 0); if (fx < 0 || fz < 0 || fx >= CS || fz >= CS) break; if (at(fx, fy, fz) === B.air) st(fx, fy, fz, B.jungle_leaves); } }
+  }
+  // a mossy boulder: a lumpy pile of stone with moss on top
+  boulder(st, at, x, y, z, r) {
+    const R = 1 + (r > .5 ? 1 : 0);
+    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = 0; c <= R + 1; c++) { const d = Math.hypot(a, (c - .4) * 1.2, b) + hash3(x + a, y + c, z + b, 5) * .7; if (d > R + .6) continue; const X = x + a, Z = z + b; if (X < 0 || Z < 0 || X >= CS || Z >= CS) continue;
+      const topC = Math.hypot(a, (c + 1 - .4) * 1.2, b) + hash3(x + a, y + c + 1, z + b, 5) * .7 > R + .6; st(X, y + c, Z, topC ? B.moss_stone : hash3(X, c, Z, 9) < .4 ? B.cobble : B.stone); }
+  }
+  // ---------- fluids (cellular flow, 7 levels for water) ----------
   fluidTick(max = 80) {
     // lava moves on every third tick, so it creeps
     let n = 0; const keys = [...this.fluidQ], lt = (this._ft = (this._ft || 0) + 1) % 3 === 0; this.fluidQ.clear();
@@ -541,11 +558,13 @@ class World {
   flowAt(x, y, z) {
     if (!this.loaded(x, z)) return;
     const id = this.get(x, y, z); if (!isLiquid(id)) return;
-    const lava = !!BLOCKS[id].lava, lvl = BLOCKS[id].lvl || 0, MAX = lava ? 3 : 4;
+    const lava = !!BLOCKS[id].lava, lvl = BLOCKS[id].lvl || 0, MAX = lava ? 3 : 7;
     const same = t => isLiquid(t) && !!BLOCKS[t].lava === lava, open = t => t === B.air || (BLOCKS[t].shape === 'cross' && t !== B.torch && !isLiquid(t));
     const flowId = l => B[(lava ? 'lflow' : 'flow') + l], S4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     // lava touching water hardens: a source into volcanic glass, a flow into cobblestone
     if (lava) for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const t = this.get(x + dx, y + dy, z + dz); if (isLiquid(t) && !BLOCKS[t].lava) { this.set(x, y, z, lvl ? B.cobble : B.obsidian); (this.fizzQ || (this.fizzQ = [])).push([x, y, z]); return; } }
+    // two water sources side by side over solid ground (or water) make a new source between them
+    if (lvl > 0 && !lava) { let src = 0; for (const [dx, dz] of S4) { const t = this.get(x + dx, y, z + dz); if (t === B.water) src++; } const bl = this.get(x, y - 1, z); if (src >= 2 && (isOpq(bl) || bl === B.water)) { this.set(x, y, z, B.water); return; } }
     if (lvl > 0) {
       let best = same(this.get(x, y + 1, z)) ? 1 : 9;
       for (const [dx, dz] of S4) { const t = this.get(x + dx, y, z + dz); if (same(t)) best = Math.min(best, (BLOCKS[t].lvl || 0) + 1); }
@@ -605,7 +624,8 @@ function meshChunk(w, c, lod = 0) {
   // carved block: walk the octree leaves; a face is drawn where the matching cell next to it is not solid.
   // When the neighbour is split finer, the face is split with it, so faces between mixed sizes stay exact.
   const octMesh = (x, y, z, root) => {
-    const lt = light(x, y, z), b0 = [0, 0, 0], b1 = [0, 0, 0];
+    // each face of a carved block takes the light of the open cell it faces, like a whole block's face does (its own cell counts as covered)
+    const lt = light(x, y, z), lts = FACES.map(F => { const n = g(x + F.d[0], y + F.d[1], z + F.d[2]); return isOpq(n) ? lt : light(x + F.d[0], y + F.d[1], z + F.d[2]); }), b0 = [0, 0, 0], b1 = [0, 0, 0];
     const nbNode = (D, cx, cy, cz, s) => { // node of size s next to cell (cx, cy, cz) in direction D
       const nx = cx + D[0] * s, ny = cy + D[1] * s, nz = cz + D[2] * s;
       if (nx >= 0 && nx < 1 && ny >= 0 && ny < 1 && nz >= 0 && nz < 1) return octRegion(root, nx, ny, nz, s);
@@ -614,7 +634,7 @@ function meshChunk(w, c, lod = 0) {
       const nm = w.getMicro(ox + bx, by, oz + bz); return nm ? octRegion(nm, nx - D[0], ny - D[1], nz - D[2], s) : 0;
     };
     const emit = (f, A, D, id, cx, cy, cz, s, nb) => {
-      if (typeof nb === 'number') { if (nb && isOpq(nb)) return; b0[0] = cx; b0[1] = cy; b0[2] = cz; b1[0] = cx + s; b1[1] = cy + s; b1[2] = cz + s; face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lt); return; }
+      if (typeof nb === 'number') { if (nb && isOpq(nb)) return; b0[0] = cx; b0[1] = cy; b0[2] = cz; b1[0] = cx + s; b1[1] = cy + s; b1[2] = cz + s; face(x, y, z, b0, b1, BLOCKS[id].faces[f], f, lts[f]); return; }
       const h = s / 2, near = D[A.n] > 0 ? 0 : 1; // neighbour children on our side
       for (let i = 0; i < 8; i++) {
         const bit = [i & 1, i >> 1 & 1, i >> 2 & 1]; if (bit[A.n] !== near) continue;
@@ -680,7 +700,7 @@ function meshChunk(w, c, lod = 0) {
         GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;
       }
     } else if (b.shape === 'liquid') {
-      const above = isLiquid(g(x, y + 1, z)); const top = above ? 1 : (b.lvl ? .82 - b.lvl * .14 : .88); const lt = light(x, y, z);
+      const above = isLiquid(g(x, y + 1, z)); const top = above ? 1 : (b.lvl ? (b.lava ? .82 - b.lvl * .14 : .86 - b.lvl * .105) : .88); const lt = light(x, y, z);
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nid = g(x + F.d[0], y + F.d[1], z + F.d[2]), nb = BLOCKS[nid];
         if ((nb.liquid && !!nb.lava === !!b.lava) || (nb.opaque && nb.shape === 'cube')) continue;
@@ -732,7 +752,7 @@ function meshChunk(w, c, lod = 0) {
       }
     } else if (b.shape === 'cross') {
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
-      cross(x, y, z, b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
+      cross(x, y, z, id === B.berry_bush && game.state === 'play' && !berrySeason() ? BLOCKS[B.bush_empty].faces[0] : b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
       const m = w.getMicro(ox + x, y, oz + z); if (m) octMesh(x, y, z, m);
     } else {

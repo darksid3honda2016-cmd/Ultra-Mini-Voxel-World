@@ -11,7 +11,7 @@ function genWorkerSource() {
     'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid, opaque: !!b.opaque, shape: b.shape }))) + ';',
     'const isLiquid = id => BLOCKS[id].liquid;', 'const isOpq = ' + isOpq, 'const COSMIC_RG = ' + COSMIC_RG + ';',
     'class World { constructor(seed) { this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202); }',
-    meth('column'), meth('genCore'), meth('genDeep'), meth('oakTree'), meth('bigOak'), meth('pineTree'), meth('jungleTree'), meth('bareTree'), meth('cosmicSite'), meth('cosmicTree'), meth('cosmicCarve'), meth('cosmicCeil'), meth('cosmicFill'), '}',
+    meth('column'), meth('genCore'), meth('genDeep'), meth('oakTree'), meth('bigOak'), meth('pineTree'), meth('jungleTree'), meth('bareTree'), meth('palmTree'), meth('boulder'), meth('cosmicSite'), meth('cosmicTree'), meth('cosmicCarve'), meth('cosmicCeil'), meth('cosmicFill'), '}',
     'const worlds = new Map();',
     'onmessage = e => { const m = e.data; const wk = m.seed + \'/\' + m.gv; let w = worlds.get(wk); if (!w) { if (worlds.size > 3) worlds.clear(); worlds.set(wk, w = new World(m.seed)); w.gv = m.gv; }',
     '  w.layer = m.layer || 0; const r = w.genCore(m.cx, m.cz); postMessage({ gid: m.gid, cx: m.cx, cz: m.cz, d: r.d, chests: r.chests }, [r.d.buffer]); };'].join('\n');

@@ -188,6 +188,10 @@ defB('cosmic_wood', 'Cosmic wood', { hard: 2.8, tool: 'axe', tex: 'cosmic_bark' 
 defB('cosmic_moss', 'Cosmic moss', { hard: 1, tool: 'shovel', drop: 'dirt', tex: ['cosmic_moss', 'dirt', 'cosmic_moss_side'] }); defB('cosmic_vine', 'Glowvine', Object.assign({}, plant, { drop: null }));
 defB('cosmic_bloom', 'Starbloom', Object.assign({}, plant, { light: 10, lightHue: 6 })); defB('cosmic_fern', 'Nebula fern', Object.assign({}, plant));
 defB('astral_crystal', 'Astral crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 5 }); defB('void_crystal', 'Void crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 6 });
+// a young oak from fallen leaves; it grows into a tree over half a day (faster while you're away)
+defB('sapling', 'Oak sapling', Object.assign({}, plant, { hard: .1 }));
+// water now spreads up to 7 blocks from its source, like the classic block games
+for (let i = 5; i <= 7; i++) defB('flow' + i, 'Water', { solid: false, opaque: false, liquid: true, shape: 'liquid', hard: Infinity, drop: null, tex: 'water', lvl: i });
 // a beeswax candle: a small warm light for tables, shelves and sills (the towns and the castle are full of them)
 defB('candle', 'Candle', { solid: false, opaque: false, shape: 'candle', hard: .2, light: 9 });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
@@ -204,7 +208,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('snowball', 'Snowball'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -268,7 +272,7 @@ const armI = (m, si) => { const a = ARMOR_MAT[m], f = ARMOR_SLOTS[si][1]; return
 defI('hide_armor', 'Hide tunic', armI('hide', 1));
 defI('copper_armor', 'Copper chestplate', armI('copper', 1));
 defI('iron_armor', 'Iron chestplate', armI('iron', 1));
-for (const [k, n] of [['raise', 'Raise'], ['dig', 'Dig'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
+for (const [k, n] of [['raise', 'Raise'], ['dig', 'Lower'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss'], ['cracks', 'Cracks'], ['chip', 'Chip']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
 defI('kelp', 'Sea grass');
 defI('jerky', 'Jerky', { food: { hunger: 6, heal: 1 } });
 defI('vial', 'Glass vial'); defI('bucket', 'Iron bucket', { stack: 16 }); defI('lava_bucket', 'Lava bucket', { stack: 1 }); defI('water_bucket', 'Water bucket', { stack: 1 });
@@ -317,7 +321,7 @@ const RECIPES = [
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
   ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['candle', 3, [['torch', 1], ['fiber', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['table', 1, [['planks', 4], ['stick', 2]], 'bench'], ['chair', 2, [['planks', 3], ['stick', 2]], 'bench'], ['bookshelf', 1, [['planks', 4], ['fiber', 3]], 'bench'], ['barrel', 1, [['planks', 5], ['copper_ingot', 1]], 'bench'], ['crate', 1, [['planks', 6], ['iron_ingot', 1]], 'bench'], ['rug', 2, [['hide', 2], ['flower_red', 1]], 'bench'],
   ['spikes', 3, [['flint', 3], ['stick', 2]], 'bench'], ['palisade', 4, [['log', 2], ['flint', 1]], 'bench'], ['dart_turret', 1, [['cobble', 4], ['bronze_ingot', 1], ['flint', 2]], 'bench'], ['alarm_bell', 1, [['copper_ingot', 2], ['tin_ingot', 1], ['stick', 1]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
-  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
+  ['blast_charge', 2, [['coal', 2], ['flint', 1], ['clay', 1], ['fiber', 1]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
   ['vial', 3, [['glass', 1]], 'chem'], ['healing_salve', 1, [['vial', 1], ['flower_red', 1], ['kelp', 1], ['fiber', 1]], 'chem'], ['bandage', 3, [['fiber', 2], ['flower_yellow', 1]], 'chem'],
@@ -474,6 +478,7 @@ function buildArt() {
   glowTile('magma', (x, y) => crackAt(41, x, y, 6) || crackAt(42, x, y, 4) ? [255, 110, 30] : null);
   drawTile('jungle_leaves', leafHi('#2f8a28', 73, false), true);
   drawTile('fern', cross((x, y, r) => { const yy = 15 - y; for (const [bx, lean] of [[4, -1], [8, 0], [12, 1]]) { const cx = bx + Math.round(yy * lean * .25); if (yy > 1 && yy < 14 && Math.abs(x - cx) <= (yy % 3 === 0 ? 2 : 0)) return jit(hexRGB(yy % 3 ? '#3f8f34' : '#5aae46'), r, .15); } }));
+  drawTile('sapling', cross((x, y, r) => { const yy = 15 - y; if (Math.abs(x - 8) < 1 && yy < 9) return jit(hexRGB('#6a4a2a'), r, .12); const dx = x - 8, dy = yy - 10; if (dx * dx + dy * dy * 1.6 < 18 + (r * 8 | 0)) return jit(hexRGB(dy > 0 ? '#5aae46' : '#3f8f34'), r, .18); }));
   drawTile('reeds', cross((x, y, r) => { for (const bx of [3, 7, 10, 13]) if (x === bx) { if (y < 5 && bx % 2) return jit(hexRGB('#6b4a2a'), r, .15); if (y > 2) return jit(hexRGB('#7a9a46'), r, .18); } }));
   drawTile('vine', cross((x, y, r) => { const c = 7 + Math.round(Math.sin(y * .7) * 2); if (Math.abs(x - c) < 1 || ((y % 4 === 1) && Math.abs(x - c) < 3)) return jit(hexRGB('#3c7a2a'), r, .2); }));
   drawTile('wildfire', cross((x, y, r) => { const yy = 15 - y, w = Math.max(0, 7 - yy * .45 + Math.sin(x * 1.3 + yy) * 1.2); if (Math.abs(x - 7.5) < w) return hexRGB(yy < 4 ? '#ffe27a' : yy < 9 ? '#ff9a2a' : '#e2471a').concat(255); }));
@@ -882,7 +887,7 @@ function itemIcon(id) {
         if (k === 'healing_salve') { p('#c9b27a', [3, 5, 10, 8]); p('#8a6a44', [3, 4, 10, 2]); p(col, [5, 7, 6, 4]); p('#fff', [7, 8, 2, 2]); }
         else { p('#d8e8f0', [6, 2, 4, 2], [5, 5, 6, 1], [4, 6, 1, 7], [11, 6, 1, 7], [5, 13, 6, 1]); p('#8a6236', [6, 1, 4, 1]); p(col, [5, 7, 6, 6]); p('rgba(255,255,255,.55)', [6, 8, 1, 3]); } }
       else if (k.endsWith('_dye')) { const col = { red_dye: '#c8233a', yellow_dye: '#e8c030', blue_dye: '#2f5fd0' }[k]; p(col, [4, 6, 8, 7], [5, 5, 6, 9], [6, 3, 3, 2]); p('rgba(255,255,255,.4)', [6, 7, 2, 2]); }
-      else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c' }[it.brush]; p(col, [5, 1, 6, 4]); }
+      else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c', cracks: '#3a3a3a', chip: '#a8a098' }[it.brush]; p(col, [5, 1, 6, 4]); }
       else p('#f0f', [4, 4, 8, 8]);
     });
   }

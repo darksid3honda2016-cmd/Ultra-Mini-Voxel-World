@@ -11,7 +11,7 @@ const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, 
 const OREN = ORE_GLOW.length + CRYS.length + GEMS.length;
 const UNI = { uEdge: { value: 200 }, uTexRes: { value: 32 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 },
-  uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
+  uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uDry: { value: 0 }, uIce: { value: 0 }, uGrT: { value: new THREE.Vector3(tile('grass_top'), tile('grass_side'), tile('tallgrass')) }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
@@ -51,7 +51,7 @@ uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform float uPar;
 #endif
 uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uOreT[${OREN}];uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
-uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uDry;uniform float uIce;uniform vec3 uGrT;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
@@ -70,7 +70,7 @@ vec3 hot=mix(vec3(1.0,.35,.06),vec3(1.0,.74,.28),crack*(.75+.25*sh));
 return mix(crust+vec3(.9,.22,.04)*glow*.45,hot*(1.25+.2*sh),crack);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
 void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;float dep=1.0;vec3 pN=vNb;float pR=.9,pM=0.0,pAO=1.0;
-if(uWater>.5){c=texture2D(map,vUv);}else{
+if(uWater>.5){c=texture2D(map,vUv);if(uIce>.02&&vWt.y>.5){vec2 iq=vWp.xz*.7;float cr=smoothstep(.06,0.0,abs(fract(iq.x+sin(iq.y*1.7)*.35)-.5)-.44)+smoothstep(.06,0.0,abs(fract(iq.y+sin(iq.x*1.3)*.3)-.5)-.45);vec3 ic=mix(vec3(.78,.88,.95),vec3(.92,.97,1.0),.5+.5*sin(vWp.x*.9+vWp.z*.6));c.rgb=mix(c.rgb,ic-cr*.12,uIce*.85);c.a=mix(c.a,.94,uIce);}}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
 float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);vec2 gdx=dFdx(vUv)/16.0,gdy=dFdy(vUv)/16.0;
 bool pOk=vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5;vec3 pT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 pB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);
@@ -96,6 +96,7 @@ if(pOk&&k<.95&&lvF<.5){vec4 pm=TX(pbrMap,(o+fu)/16.0);vec3 nm=TX(nrmMap,(o+fu)/1
 pN=normalize(mix(pT*nm.x+pB*nm.y+vNb*max(nm.z,.05),vNb,k));float n0=max(dot(vNb,uSunDir),0.0)+.25;bmp=clamp((max(dot(pN,uSunDir),0.0)+.25)/n0,.45,1.7);dep*=mix(pAO,1.0,k);}
 #endif
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
+if(uDry>.001&&(abs(t-uGrT.x)<.5||abs(t-uGrT.y)<.5||abs(t-uGrT.z)<.5)){float gr2=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0);float l2=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l2*vec3(1.45,1.22,.55),0.0,1.0),gr2*uDry);}
 if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
 vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L*dep;float a=1.0;
@@ -323,7 +324,7 @@ function updateRain(dt, amt, pos) {
 // ----- particles (grouped debris) -----
 let PT;
 function initParticles() {
-  const N = MOBILE ? 520 : 1100, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+  const N = MOBILE ? 1200 : 3000, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m);
   const col = new THREE.Color(1, 1, 1), z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) { m.setColorAt(i, col); m.setMatrixAt(i, z0); }
   PT = { m, N, p: Array.from({ length: N }, () => ({ life: 0 })), i: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), v: new THREE.Vector3() };

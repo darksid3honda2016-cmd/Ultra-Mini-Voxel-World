@@ -70,7 +70,7 @@ function updatePlayer(dt) {
   moveBody(P.body, dt, P.spectator); P.onGround = P.body.onGround;
   if (P.fly && P.onGround && !jump && cr.fly && down) P.fly = false;
   // fall damage
-  if (!P.onGround && !P.inWater && !P.fly) P.peakY = Math.max(P.peakY, P.pos.y); else { if (P.onGround && !wasGround && cr.damage) { const fall = P.peakY - P.pos.y; if (fall > 3.6) damage(Math.floor(fall - 3), 'fall'); } P.peakY = P.pos.y; }
+  if (!P.onGround && !P.inWater && !P.fly) P.peakY = Math.max(P.peakY, P.pos.y); else { if (P.onGround && !wasGround && cr.damage) { const fall = P.peakY - P.pos.y; if (fall > 3.8) damage(Math.max(1, Math.floor(fall - 3)), 'fall'); } P.peakY = P.pos.y; }
   depthCheck();
   if (P.pos.y < -20) { P.pos.y = WH + 5; P.vel.set(0, 0, 0); if (cr.damage) damage(99, 'void'); }
   // stats
@@ -79,13 +79,13 @@ function updatePlayer(dt) {
   if (cr.hunger) {
     const gs = gearStats();
     if (sprint && moving) P.stamina = Math.max(0, P.stamina - 17 * dt * (1 + gs.weight / 50)); else P.stamina = Math.min(100, P.stamina + (P.hunger > 3 && P.water > 3 ? 16 : 5) * dt * (P.cold > .5 ? .6 : 1) * (P.temp > 38.5 ? .4 : 1) * (1 + gs.stam / 100));
-    const drain = (1 / 30) * (sprint && moving ? 2.4 : 1) * (P.cold > .5 ? 1.8 : 1) * (game.mode === 'hardcore' ? 1.3 : 1);
+    const drain = (1 / 90) * (sprint && moving ? 2.4 : 1) * (P.cold > .5 ? 1.8 : 1) * (game.mode === 'hardcore' ? 1.3 : 1);
     P.hunger = Math.max(0, P.hunger - drain * dt);
-    if (P.hunger <= 0) { P.starveT += dt; if (P.starveT > 4) { P.starveT = 0; damage(1, 'starve'); } }
-    const thirst = (1 / 45) * (sprint && moving ? 2 : 1) * (P.temp > 37.6 ? 2.2 : 1) * (BODY.air > 30 ? 1.4 : 1) * (1 - gs.cool / 100) * (game.mode === 'hardcore' ? 1.3 : 1);
+    if (P.hunger <= 0) { P.starveT += dt; if (P.starveT > 8) { P.starveT = 0; damage(1, 'starve'); } }
+    const thirst = (1 / 75) * (sprint && moving ? 2 : 1) * (P.temp > 37.6 ? 2.2 : 1) * (BODY.air > 30 ? 1.4 : 1) * (1 - gs.cool / 100) * (game.mode === 'hardcore' ? 1.3 : 1);
     P.water = Math.max(0, P.water - thirst * dt);
-    if (P.water <= 0) { P.thirstT += dt; if (P.thirstT > 4) { P.thirstT = 0; damage(1, 'thirst'); } }
-    if (P.hunger >= 12 && P.water >= 6 && P.hp < 20) { P.regenT += dt; if (P.regenT > 3.5) { P.regenT = 0; P.hp = Math.min(20, P.hp + 1); P.hunger = Math.max(0, P.hunger - .4); } }
+    if (P.water <= 0) { P.thirstT += dt; if (P.thirstT > 8) { P.thirstT = 0; damage(1, 'thirst'); } }
+    if (P.hunger >= 8 && P.water >= 6 && P.hp < 20 && performance.now() - (P.hurtAt || 0) > 5000) { P.regenT += dt; if (P.regenT > 3.5) { P.regenT = 0; P.hp = Math.min(20, P.hp + 1); P.hunger = Math.max(0, P.hunger - .4); } }
   } else { P.stamina = 100; P.hunger = 20; P.water = 20; }
   // body temperature: the air around you (biome, height, season, time of day, weather) against shelter, fire, clothes and water
   if (cr.hunger && !P.spectator) bodyTick(dt, bx, bz);
@@ -115,7 +115,7 @@ function shelterCheck(x, y, z) { // roof overhead and walls around: 8 directions
 function airTemp(x, y, z) { // degrees C, like real places: deserts hot by day and cold at night, tundra below freezing, mountains colder with height
   const w = game.w; if (!w || !w.loaded(Math.floor(x), Math.floor(z))) return 18;
   const c = w.column(Math.floor(x), Math.floor(z)), ph = SZN.phase || 0;
-  return (BIO_T[c.bio] ?? 13) + c.temp * 5 + 11 * Math.sin((ph - .5) / 4 * Math.PI * 2) + ((game.dayF ?? .5) - .5) * 2 * (BIO_SWING[c.bio] || 6) - Math.max(0, y - SEA - 10) * .3 - game.rain * 4;
+  return (BIO_T[c.bio] ?? 13) + c.temp * 5 + ((s) => s > 0 ? 7.2 * s : 11 * s)(Math.sin((ph - .5) / 4 * Math.PI * 2)) + ((game.dayF ?? .5) - .5) * 2 * (BIO_SWING[c.bio] || 6) - Math.max(0, y - SEA - 10) * .3 - game.rain * 4;
 }
 function bodyTick(dt, bx, bz) {
   const w = game.w, air = BODY.air = airTemp(P.pos.x, P.pos.y, P.pos.z), sky = w.skyAt(bx, Math.floor(P.pos.y + 1), bz);
@@ -132,14 +132,14 @@ function bodyTick(dt, bx, bz) {
   if (P.inWater) felt -= 7;
   BODY.felt = felt;
   const t0 = P.temp;
-  if (felt < 11) P.temp -= (11 - felt) * .0008 * dt * (P.inWater ? 1.8 : 1);
-  else if (felt > 28) P.temp += (felt - 28) * .0008 * dt * (sky < .6 ? .5 : 1);
+  if (felt < 11) P.temp -= (11 - felt) * .00048 * dt * (P.inWater ? 1.8 : 1);
+  else if (felt > 28) P.temp += (felt - 28) * .00048 * dt * (sky < .6 ? .5 : 1);
   else P.temp += (37 - P.temp) * Math.min(1, dt * .03);
   P.temp = clamp(P.temp, 30, 43);
   P.cold = clamp((36.6 - P.temp) / 2, 0, 1);
   const st = P.temp < 35 ? -1 : P.temp > 38.5 ? 1 : 0;
   if (st !== BODY.state) { if (st < 0) toast('Hypothermia: get to a fire, shelter or warm clothes'); else if (st > 0) toast('Heat exhaustion: find shade and drink water'); else if (t0 < 36 || t0 > 38) toast('Your body temperature is back to normal'); BODY.state = st; }
-  if (P.temp < 33 || P.temp > 40) { P.tempT += dt; if (P.tempT > 5) { P.tempT = 0; damage(1, P.temp < 33 ? 'cold' : 'heat'); } } else P.tempT = 0;
+  if (P.temp < 33 || P.temp > 40) { P.tempT += dt; if (P.tempT > 8) { P.tempT = 0; damage(1, P.temp < 33 ? 'cold' : 'heat'); } } else P.tempT = 0;
   if (st < 0) P.hunger = Math.max(0, P.hunger - dt / 60); // shivering burns food
 }
 function lookWater() { // water in front of you within reach, or the water you stand in
@@ -150,9 +150,10 @@ function lookWater() { // water in front of you within reach, or the water you s
 function drink(n, cool) { P.water = Math.min(20, P.water + n); if (cool) P.temp = Math.max(37, P.temp - cool); sfx('eat'); }
 function damage(n, src, from) {
   const cr = R(); if (!cr.damage || P.dead || P.spectator) return;
+  if (src === 'mob') { const nw = performance.now(); if (nw - (P.mobHitAt || 0) < 600) return; P.mobHitAt = nw; }
   let dmg = n; if (src === 'mob') { dmg = n * (1 - armorPct() / 100); if (game.mode === 'hardcore') dmg *= 1.5; const worn = P.armor.map((s, i) => s ? i : -1).filter(i => i >= 0); if (worn.length && Math.random() < .6) { const i = worn[Math.floor(Math.random() * worn.length)], s = P.armor[i]; s.dur = (s.dur || ITEMS[s.id].adur || 120) - 1; if (s.dur <= 0) { toast('Your ' + ITEMS[s.id].name.toLowerCase() + ' fell apart'); P.armor[i] = null; } } }
   if (dmg >= 1 && (src === 'mob' || src === 'fall' || src === 'blast')) { comicScreen(['OUCH!', 'OOF!', 'ARGH!', 'YOWCH!'][Math.floor(Math.random() * 4)], 'hurt'); comicScreen('-' + Math.round(dmg), 'dmg'); }
-  P.hp = Math.max(0, P.hp - dmg); P.hurtT = .5; sfx('hurt'); $('hurt').style.boxShadow = 'inset 0 0 160px 40px rgba(200,30,20,.55)'; setTimeout(() => $('hurt').style.boxShadow = '', 220);
+  P.hp = Math.max(0, P.hp - dmg); P.hurtT = .5; P.hurtAt = performance.now(); sfx('hurt'); $('hurt').style.boxShadow = 'inset 0 0 160px 40px rgba(200,30,20,.55)'; setTimeout(() => $('hurt').style.boxShadow = '', 220);
   if (from) { const d = new THREE.Vector3().subVectors(P.pos, from).setY(0).normalize(); P.vel.x += d.x * 6; P.vel.z += d.z * 6; P.vel.y = Math.max(P.vel.y, 4.5); }
   if (P.hp <= 0) onDeath(src);
 }
@@ -232,11 +233,11 @@ function blockDrops(id, x, y, z) {
   const r = Math.random();
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
   else if (BLOCKS[id].leafy && heldItem() && heldItem().tool && heldItem().tool.type === 'shears') out.push([k, 1]); // shears keep the leaves whole
-  else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .04) out.push(['berries', 1]); }
+  else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .06) out.push(['sapling', 1]); if (k === 'leaves' && berrySeason() && Math.random() < .04) out.push(['berries', 1]); }
   else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
   else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
   else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
-  else if (k === 'berry_bush') out.push(['berries', 2], ['berry_bush', 1]);
+  else if (k === 'berry_bush') { if (berrySeason()) out.push(['berries', 2]); out.push(['berry_bush', 1]); }
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'campfire') out.push(['stick', 2], ['log', 1]);
@@ -305,6 +306,7 @@ function place(h) {
     w.set(x, y, z, bid); placed++; useHeld();
     if (bid === B.campfire) { P.spawn = [x, y + 1, z]; P.spawnL = game.w.layer; toast('Campfire lit. You will return here if you fall'); }
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);
+    if (bid === B.sapling) w.regrow.set(pk(x, y, z), Math.min(game.dayLen * .5, 900));
     objEvent('place', it.id);
   }
   if (placed) { sfx('place', null, bd); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
@@ -366,6 +368,7 @@ function useAction() {
     if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
     if (id === B.bed || id === B.bedroll) return trySleep(h);
     if (farmUse(h, it)) return;
+    if (id === B.berry_bush && !berrySeason()) { toast('No berries yet. Bushes bear fruit in summer and fall'); return; }
     if (id === B.berry_bush) { w.set(h.x, h.y, h.z, B.bush_empty); w.regrow.set(pk(h.x, h.y, h.z), 150); spawnDrop(h.x + .5, h.y + .7, h.z + .5, I.berries, 2, 0, true); sfx('pick'); return; }
     if (id === B.brazier) { if (it && (it.key === 'torch' || it.key === 'lantern')) { w.set(h.x, h.y, h.z, B.brazier_lit); useHeld(); sfx('fire'); objEvent('brazier', 1); } else toast('A cold brazier. Light it with a torch'); return; }
     if (it && it.key === 'moss_clump' && [B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone, B.stone_bricks, B.cracked_bricks].includes(id)) { if (!canEdit(h.x, h.y, h.z, true)) return; w.set(h.x, h.y, h.z, id === B.stone_bricks || id === B.cracked_bricks ? B.mossy_bricks : B.moss_stone); useHeld(); sfx('place', 'shovel'); return; }
@@ -386,7 +389,7 @@ function useAction() {
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
-  if (it && it.brush && game.mode === 'creative') return;
+  if (it && it.brush && game.mode === 'creative') { brushOpposite(h, it); return; }
   if (place(h)) vm.userData.swing = 1;
 }
 function interact(dt) {
@@ -400,8 +403,9 @@ function interact(dt) {
   if (h && !ix.ent) {
     let b = [0, 0, 0, 1, 1, 1]; const bx = w.boxes(h.x, h.y, h.z, true);
     if (it && it.tool && it.tool.type === 'chisel') { const c = carveCell(h, false, carveSize(it)); b = [c.b[0] + c.cx - h.x, c.b[1] + c.cy - h.y, c.b[2] + c.cz - h.z, c.b[3] + c.cx - h.x, c.b[4] + c.cy - h.y, c.b[5] + c.cz - h.z]; }
-    else if (it && it.brush) { const r = P.brush * 2 + 1; b = [.5 - r / 2, .5 - r / 2, .5 - r / 2, .5 + r / 2, .5 + r / 2, .5 + r / 2]; }
+    else if (it && it.brush) { const s = (it.brush === 'raise' || it.brush === 'dig') ? DETAIL[P.det] || 1 : 1, r = (P.brush * 2 + 1) * s, o = s < 1 ? eye.clone().addScaledVector(dir, h.t).sub(new THREE.Vector3(h.x, h.y, h.z)) : new THREE.Vector3(.5, .5, .5); b = [o.x - r / 2, o.y - r / 2, o.z - r / 2, o.x + r / 2, o.y + r / 2, o.z + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
+    selBox.material.color.setHSL(it && it.brush ? (performance.now() / 1600) % 1 : 0, it && it.brush ? 1 : 0, it && it.brush ? .6 : .07); selBox.material.opacity = it && it.brush ? .95 : .6;
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
   } else selBox.visible = false;
   const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
@@ -446,6 +450,9 @@ function setupInput() {
     keys[e.code] = true;
     if (game.state === 'play') {
       if (/^Digit[1-9]$/.test(e.code)) { P.sel = +e.code[5] - 1; invDirty(); }
+      const hb = heldItem() && heldItem().brush;
+      if (hb && e.code === 'Tab') { e.preventDefault(); nextBrush(e.shiftKey ? -1 : 1); return; }
+      if (hb && (e.code === 'KeyZ' || e.code === 'KeyX')) { brushDetail(e.code === 'KeyX' ? 1 : -1); return; }
       if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); openInv({}); }
       if (e.code === 'KeyF') { if (R().fly && !e.shiftKey) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } else swapHands(); }
       if (e.code === 'KeyG') swapHands();
@@ -472,7 +479,7 @@ function setupInput() {
   addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === cv; if (was && !locked && game.state === 'play') pauseGame(); });
-  addEventListener('mousemove', e => { if (game.state !== 'play') return; if (locked || game.noLock) { P.yaw -= e.movementX * .0024 * settings.sens; P.pitch = clamp(P.pitch - e.movementY * .0024 * settings.sens, -1.55, 1.55); } });
+  addEventListener('mousemove', e => { if (game.state !== 'play') return; if (locked || game.noLock) { P.yaw -= e.movementX * .0024 * settings.sens; P.pitch = clamp(P.pitch - e.movementY * .0024 * settings.sens * (settings.inv ? -1 : 1), -1.55, 1.55); } });
   addEventListener('wheel', e => { if (game.state !== 'play') return; P.sel = (P.sel + (e.deltaY > 0 ? 1 : 8)) % 9; invDirty(); }, { passive: true });
   if (MOBILE) setupTouch();
 }
@@ -481,7 +488,7 @@ function setupTouch() {
   const joy = $('joy'), knob = joy.firstChild; let jid = null, jc = null, lid = null, lx = 0, ly = 0;
   joy.addEventListener('touchstart', e => { e.preventDefault(); audioInit(); const t = e.changedTouches[0]; jid = t.identifier; const r = joy.getBoundingClientRect(); jc = [r.left + r.width / 2, r.top + r.height / 2]; }, { passive: false });
   const jmove = t => { let dx = t.clientX - jc[0], dy = t.clientY - jc[1]; const d = Math.hypot(dx, dy), m = 46; if (d > m) { dx *= m / d; dy *= m / d; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.mx = dx / m; touch.mz = -dy / m; };
-  addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (t.identifier === jid) jmove(t); if (t.identifier === lid && game.state === 'play') { P.yaw -= (t.clientX - lx) * .0058 * settings.sens; P.pitch = clamp(P.pitch - (t.clientY - ly) * settings.sens * .0058, -1.55, 1.55); lx = t.clientX; ly = t.clientY; } } }, { passive: false });
+  addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (t.identifier === jid) jmove(t); if (t.identifier === lid && game.state === 'play') { P.yaw -= (t.clientX - lx) * .0058 * settings.sens; P.pitch = clamp(P.pitch - (settings.inv ? -1 : 1) * (t.clientY - ly) * settings.sens * .0058, -1.55, 1.55); lx = t.clientX; ly = t.clientY; } } }, { passive: false });
   const end = e => { for (const t of e.changedTouches) { if (t.identifier === jid) { jid = null; touch.mx = touch.mz = 0; knob.style.transform = ''; } if (t.identifier === lid) lid = null; } };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   $('gl').addEventListener('touchstart', e => { e.preventDefault(); audioInit(); const t = e.changedTouches[0]; if (lid === null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; } }, { passive: false });
@@ -493,6 +500,7 @@ function setupTouch() {
   tap('tInv', () => game.state === 'play' ? openInv({}) : closeInv());
   tap('tFly', () => { if (R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } });
   tap('tPause', () => pauseGame());
+  tap('tBrush', () => nextBrush(1)); tap('tBSize', () => P.brush >= 6 ? brushSize(-5) : brushSize(1)); tap('tBDet', () => P.det >= DETAIL.length - 1 ? brushDetail(-9) : brushDetail(1));
   tap('tShape', () => { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); });
 }
 
@@ -636,7 +644,7 @@ function openInv(ctx) {
 // Q drops one of what you hold (Ctrl+Q the whole stack), thrown a little ahead so it isn't picked straight back up.
 function dropHeld(all) {
   const s = held(); if (!s) return; const n = all ? s.n : 1, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
-  spawnDrop(P.pos.x + fx * .6, P.pos.y + 1.4, P.pos.z + fz * .6, s.id, n, s.dur, false);
+  spawnDrop(P.pos.x + fx * .6, P.pos.y + 1.4, P.pos.z + fz * .6, s.id, n, s.dur, false); { const d = DROPS.list[DROPS.list.length - 1]; if (d && d.id === s.id) { d.thr = 1; d.age = 0; } }
   const d = DROPS.list[DROPS.list.length - 1]; if (d && d.id === s.id && d.age === 0) { d.vx = fx * 4.5; d.vz = fz * 4.5; d.vy = 2.6; d.full = 1.2; }
   s.n -= n; if (s.n <= 0) P.inv[P.sel] = null; invDirty(); sfx('pick');
 }
@@ -901,7 +909,7 @@ function padLabel(i) { return PAD_LBL[PAD.ps ? 'ps' : 'xb'][i]; }
 function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
 function padHelp() {
   const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
-  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak, fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak, fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
   el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
 }
 function padRumble(strong, weak, ms) {
@@ -948,16 +956,18 @@ function pollPad(dt) {
     padCursor(false);
     PAD.mx = lx; PAD.mz = -ly; PAD.jump = b(0); PAD.down = b(1); PAD.mine = b(7);
     if (hit(10)) PAD.sprintOn = !PAD.sprintOn; if (ly > -.3) PAD.sprintOn = false; PAD.sprint = !!PAD.sprintOn;
-    const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6), sp = 3.2 * settings.sens;
-    P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - curve(ry) * sp * .75 * dt, -1.55, 1.55);
+    const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6), sp = 3.2 * (settings.padSens || 1);
+    P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - (settings.inv ? -1 : 1) * curve(ry) * sp * .75 * dt, -1.55, 1.55);
     if (b(6)) { PAD.useT -= dt; if (hit(6) || PAD.useT <= 0) { mouse.rPress = true; PAD.useT = .28; } } else PAD.useT = 0;
     if (hit(11)) mouse.mPress = true;
-    if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); }
+    const hb = heldItem() && heldItem().brush;
+    if (hb) { if (hit(15)) nextBrush(1); if (hit(12)) brushSize(1); if (hit(13)) brushSize(-1); if (hit(4)) brushDetail(-1); if (hit(5)) brushDetail(1); }
+    else { if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); } }
     if (hit(3)) openInv({}); if (hit(2)) dropHeld(false);
-    if (hit(12)) swapHands();
+    if (hit(12) && !hb) swapHands();
     if (hit(14)) { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
-    if (hit(15)) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
-    if (hit(13) && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
+    if (hit(15) && !hb) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
+    if (hit(13) && !hb && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
     if (hit(9)) pauseGame();
   } else if (any || (PAD.el && PAD.el.style.display !== 'none')) {
     // menus, the bag and other screens: a pointer you steer with the stick

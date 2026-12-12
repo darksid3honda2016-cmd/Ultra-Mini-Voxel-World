@@ -9,7 +9,7 @@ const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return
 // grass density: Off, Low, Medium, High, Ultra (blade tufts per grass block)
 const GRASS_N = [0, 1, 3, 5, 8], grassLvl = () => { const v = settings.grass; return v >= 0 && v <= 4 ? v : MOBILE ? 1 : PCQ ? 3 : 2; };
 function setGrass(v) { settings.grass = +v; saveSettings(); for (const id of ['tGrass', 'sGrass']) if ($(id)) $(id).value = settings.grass; if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }
-const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, dayLen: 43200, seasonLen: 6, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
+const settings = Object.assign({ vol: .6, dist: MOBILE ? 3 : PCQ ? 6 : 4, sens: 1, padSens: 1, inv: 0, fov: 72, units: 'f', shatter: 2, dayLen: 43200, seasonLen: 6, away: 1, comics: true, mus: .5 }, JSON.parse(LS.get('umv_settings') || '{}'));
 const saveSettings = () => LS.set('umv_settings', JSON.stringify(settings));
 
 // ---------- adventure maps ----------
@@ -117,6 +117,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- world streaming + meshes ----------
 const meshes = new Map(); let RING = [];
+function growSapling(w, x, y, z) {
+  for (let k = 1; k < 7; k++) { const id = w.get(x, y + k, z); if (id !== B.air && !BLOCKS[id].leafy) return; } // needs open sky room to grow
+  w.set(x, y, z, B.air);
+  w.oakTree.call(Object.assign(Object.create(w), { gv: 0 }), (a, b, c, id, soft) => { const t = w.get(a, b, c); if (t === B.air || (!soft && BLOCKS[t].shape === 'cross')) w.set(a, b, c, id); }, x, y, z, hash3(x, y, z, 21));
+}
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
 function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
 function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
@@ -240,7 +245,7 @@ function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
-  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 4;
+  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 5;
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
   let spawn;
@@ -432,16 +437,17 @@ function setupMenus() {
     $(d).onchange = () => { settings.dayLen = +$(d).value; game.dayLen = settings.dayLen; saveSettings(); };
     $(sl).onchange = () => { settings.seasonLen = +$(sl).value; SZN.len = settings.seasonLen; SZN.snap = true; saveSettings(); }; };
   fillTime('tDay', 'tSeason'); fillTime('sDay', 'sSeason');
+  for (const a of ['tAway', 'sAway']) { $(a).value = String(settings.away); $(a).onchange = () => { settings.away = +$(a).value; for (const b of ['tAway', 'sAway']) $(b).value = String(settings.away); saveSettings(); }; }
 }
 
 // ---------- HUD ----------
 let capT = 0, hudT = 0, fpsN = 0, fpsT = 0, fps = 0;
-const fF = c => Math.round(c * 9 / 5 + 32);
+const fF = c => settings.units === 'c' ? Math.round(c) : Math.round(c * 9 / 5 + 32), uT = () => settings.units === 'c' ? '°C' : '°F';
 let bodyFx = '';
 function bodyHUD() {
   const on = R().hunger && !P.spectator, tp = $('tp'); tp.classList.toggle('hide', !on); if (!on) return;
   const t = P.temp, cls = t < 35 ? 'cold' : t < 36.3 ? 'cool' : t > 38.5 ? 'hot' : t > 37.6 ? 'warm' : '';
-  tp.className = 'tp ' + cls; tp.innerHTML = `<b>${(t * 9 / 5 + 32).toFixed(1)}°F</b> body · air ${fF(BODY.air)}°F${BODY.roof && BODY.walls > .75 ? ' · indoors' : BODY.roof ? ' · under a roof' : ''}${cls === 'cold' ? ' · Hypothermia' : cls === 'hot' ? ' · Heat exhaustion' : cls === 'cool' ? ' · Chilly' : cls === 'warm' ? ' · Overheating' : ''}`;
+  tp.className = 'tp ' + cls; tp.innerHTML = `<b>${(settings.units === 'c' ? t : t * 9 / 5 + 32).toFixed(1)}${uT()}</b> body · air ${fF(BODY.air)}${uT()}${BODY.roof && BODY.walls > .75 ? ' · indoors' : BODY.roof ? ' · under a roof' : ''}${cls === 'cold' ? ' · Hypothermia' : cls === 'hot' ? ' · Heat exhaustion' : cls === 'cool' ? ' · Chilly' : cls === 'warm' ? ' · Overheating' : ''}`;
   const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
   if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
 }
@@ -452,12 +458,14 @@ function updateHUD(dt) {
   $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%'; $('wa').querySelector('i').style.width = P.water / 20 * 100 + '%'; $('wa').classList.toggle('low', P.water <= 4); bodyHUD();
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
-  const pills = [`${SEASONS[SZN.idx]} · Day ${game.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, MODES[game.mode].name];
+  const wxw = WEV.kind === 'blizzard' ? 'Blizzard' : game.rain > .3 ? (SZN.cold > .5 ? 'Snow' : game.rain > .75 ? 'Storm' : 'Rain') : '';
+  const pills = [`${SEASONS[SZN.idx]} ${(game.day - 1) % SZN.len + 1}/${SZN.len} · Day ${game.day} · ${(hh + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}${wxw ? ' · ' + wxw : ''}`, MODES[game.mode].name];
   if (w.layer) pills.push(`Deep layer ${w.layer} · ${w.layer * WH + SEA - Math.floor(P.pos.y)} blocks down`);
   if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (P.chiselMat ? ' · builds ' + BLOCKS[P.chiselMat].name : '') + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
-  if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
+  const hbr = !!(heldItem() && heldItem().brush); if (hbr !== game.hbr) { game.hbr = hbr; for (const el of document.querySelectorAll('.bru')) el.style.display = hbr && MOBILE ? '' : 'none'; }
+  if (hbr) pills.push(ITEMS[heldItem().id].name + ' · size ' + P.brush + ((heldItem().brush === 'raise' || heldItem().brush === 'dig') ? ' · detail ' + detailName(DETAIL[P.det]) : '') + ' · ' + BLOCKS[P.brushMat || B.dirt].name);
   $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
   // compass
   const o = curObj(); let tgt = null; if (o) { if (o.at) tgt = o.at; else if (o.spawn) tgt = o.spawn; else if (o.type === 'brazier') tgt = game.map.braziers[0]; }
@@ -520,9 +528,9 @@ function frame(now) {
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
     updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
-    fluidT += dt; if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
-    regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); if (w.get(x, y, z) === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
-    saveT += dt; if (saveT > 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
+    fluidT += dt; if (game.settleT > 0) { game.settleT--; w.fluidTick(300); } else if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
+    regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); const id = w.get(x, y, z); if (id === B.sapling) { if (w.loaded(x, z)) { growSapling(w, x, y, z); w.regrow.delete(k); } continue; } if (!berrySeason()) continue; if (id === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
+    saveT += dt; if (saveT > 120) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
     if (game.map) { const o = curObj(); if (o && o.type === 'survive') { game.objState.t = (game.objState.t || 0) + dt; } }
   }
   stream(P.pos.x, P.pos.z, MOBILE ? 5 : 7);

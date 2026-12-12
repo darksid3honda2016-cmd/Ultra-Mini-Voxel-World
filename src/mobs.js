@@ -71,17 +71,17 @@ function spawnTick(dt) {
   // despawn far
   for (const e of [...mobs]) { const dd = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (dd > game.R * CS + 20 && !e.persist) removeMob(e); else if (!w.loaded(Math.floor(e.pos.x), Math.floor(e.pos.z)) && !e.persist) removeMob(e); }
   if (mobs.filter(e => !e.persist).length >= cap) return;
-  const night = game.dayF < .3, hostOK = cr.hostiles !== false;
-  const ang = Math.random() * 6.283, dist = 16 + Math.random() * 26, x = Math.floor(P.pos.x + Math.cos(ang) * dist), z = Math.floor(P.pos.z + Math.sin(ang) * dist);
+  const night = game.dayF < .3, hostOK = cr.hostiles !== false && !(game.safeT > 0) && mobs.filter(e => MOBDEF[e.type].kind === 'hostile' || MOBDEF[e.type].kind === 'predator').length < 5;
+  const ang = Math.random() * 6.283, dist = 28 + Math.random() * 16, x = Math.floor(P.pos.x + Math.cos(ang) * dist), z = Math.floor(P.pos.z + Math.sin(ang) * dist);
   if (!w.loaded(x, z)) return;
   if (Math.random() < .5) { // surface
     const y = w.topAt(x, z) + 1; if (y < 2 || !canStand(x, y, z)) return; const ground = w.get(x, y - 1, z), bio = w.biomeAt(x, z), lit = w.blockLightAt(x + .5, y + .5, z + .5) > .3;
     const count = t => mobs.filter(e => e.type === t).length;
-    if (night && hostOK && !lit && !nearBase(x, z)) { if ((bio === 'forest' || bio === 'taiga' || bio === 'tundra') && Math.random() < .3 && count('wolf') < 3) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < (game.mode === 'hardcore' ? 7 : 5)) spawnMob('husk', x + .5, y, z + .5); }
+    if (night && hostOK && !lit && !nearBase(x, z)) { if ((bio === 'forest' || bio === 'taiga' || bio === 'tundra') && Math.random() < .3 && count('wolf') < 2) spawnMob('wolf', x + .5, y, z + .5); else if (count('husk') < 3) spawnMob('husk', x + .5, y, z + .5); }
     else if (!night && (ground === B.grass || ground === B.snow) && Math.random() < .55) { const t = bio === 'forest' && Math.random() < .5 ? 'boar' : bio === 'taiga' && Math.random() < .4 && hostOK ? 'wolf' : 'deer'; if (count(t) < 4) { spawnMob(t, x + .5, y, z + .5); if (t === 'deer' && Math.random() < .5 && canStand(x + 1, y, z)) spawnMob('deer', x + 1.5, y, z + .5); } }
   } else if (hostOK) { // caves
     const yy = Math.floor(P.pos.y) + Math.floor(Math.random() * 16) - 8;
-    for (let y = yy; y > yy - 8 && y > 2; y--) if (canStand(x, y, z) && w.skyAt(x, y, z) < .2 && w.blockLightAt(x + .5, y + .5, z + .5) < .2) { if (mobs.filter(e => e.type === 'crawler').length < 4) spawnMob('crawler', x + .5, y, z + .5); break; }
+    for (let y = yy; y > yy - 8 && y > 2; y--) if (canStand(x, y, z) && w.skyAt(x, y, z) < .2 && w.blockLightAt(x + .5, y + .5, z + .5) < .2) { if (mobs.filter(e => e.type === 'crawler').length < 3) spawnMob('crawler', x + .5, y, z + .5); break; }
   }
 }
 function mobLight(e) { const w = game.w, x = Math.floor(e.pos.x), y = Math.floor(e.pos.y + e.h * .7), z = Math.floor(e.pos.z); return clamp(Math.max(w.skyAt(x, y, z) * (.12 + .88 * game.dayL), w.blockLightAt(e.pos.x, e.pos.y + 1, e.pos.z) * 1.1, .06), 0, 1); }
@@ -92,14 +92,16 @@ function updateMobs(dt) {
     const d = MOBDEF[e.type], bx = Math.floor(e.pos.x), bz = Math.floor(e.pos.z);
     if (!w.loaded(bx, bz)) continue;
     const toP = _v.set(P.pos.x - e.pos.x, 0, P.pos.z - e.pos.z), dist = toP.length() + Math.abs(P.pos.y - e.pos.y) * .5;
-    const targetable = !P.dead && !P.spectator && cr.damage;
+    const targetable = !P.dead && !P.spectator && cr.damage && !(game.safeT > 0);
     let tx = 0, tz = 0, spd = 0;
     e.t -= dt; e.atkCd -= dt; e.flee -= dt; e.aggro -= dt; e.hurtT -= dt;
-    const hostile = (d.kind === 'hostile' || (d.kind === 'predator' && (game.dayF < .3 || e.aggro > 0 || dist < 5)) || (d.kind === 'neutral' && e.aggro > 0)) && targetable;
+    const hostile = (d.kind === 'hostile' || (d.kind === 'predator' && (game.dayF < .3 || e.aggro > 0)) || (d.kind === 'neutral' && e.aggro > 0)) && targetable;
     const sense = d.boss ? 30 : d.kind === 'hostile' ? 20 : 14;
     if (hostile && dist < sense) { e.state = 'chase'; tx = toP.x / (toP.length() || 1); tz = toP.z / (toP.length() || 1); spd = d.run;
       const reach = (d.boss ? 2.2 : 1.45) + e.hw, hd = toP.length();
-      if (hd < reach && e.atkCd <= 0 && Math.abs(P.pos.y - e.pos.y) < 1.9) { e.atkCd = d.boss ? 1.6 : 1.1; damage(d.dmg, 'mob', e.pos); sfx('mob', d.snd); if (d.boss && Math.random() < .5) { sfx('boom'); burst(e.pos.x, e.pos.y + .2, e.pos.z, [255, 150, 40], 26, 5, .14, .8); } }
+      if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.lunge = .18; if (hd < reach + .5 && Math.abs(P.pos.y - e.pos.y) < 1.9) damage(d.dmg, 'mob', e.pos); } }
+      else if (hd < reach && e.atkCd <= 0 && Math.abs(P.pos.y - e.pos.y) < 1.9) { e.atkCd = d.boss ? 1.6 : 1.1; e.wind = .5; sfx('mob', d.snd); }
+      if (e.lunge === .18) { e.lunge = .179; if (d.boss && Math.random() < .5) { sfx('boom'); burst(e.pos.x, e.pos.y + .2, e.pos.z, [255, 150, 40], 26, 5, .14, .8); } }
       if (toP.length() < .7 + e.hw) spd = 0;
     } else if (e.flee > 0 || (d.kind === 'passive' && dist < 5 && Math.hypot(P.vel.x, P.vel.z) > 5)) { e.state = 'flee'; const l = toP.length() || 1; tx = -toP.x / l; tz = -toP.z / l; spd = d.run; if (e.flee <= 0) e.flee = 2; }
     else { if (e.t <= 0) { e.t = 2 + Math.random() * 5; e.state = Math.random() < .55 ? 'wander' : 'idle'; e.wy = Math.random() * 6.283; if (e.home && Math.hypot(e.pos.x - e.home[0], e.pos.z - e.home[2]) > 10) e.wy = Math.atan2(e.home[0] - e.pos.x, e.home[2] - e.pos.z); } if (e.state === 'wander') { tx = Math.sin(e.wy); tz = Math.cos(e.wy); spd = d.speed; } }
@@ -119,7 +121,8 @@ function updateMobs(dt) {
     if (e.anim) c3dAnimate(e, dt, sp, d); else e.parts.legs.forEach((l, i) => { if (e.type === 'husk' || e.type === 'warden') { if (i >= 2) l.rotation.x = Math.sin(e.walk + i * Math.PI) * .7 * Math.min(1, sp / 2); else l.rotation.x = -1.3 + Math.sin(e.walk * .5 + i) * .1 - (e.atkCd > (d.boss ? 1.2 : .8) ? .6 : 0); } else if (e.type === 'crawler') l.rotation.y = Math.sin(e.walk * 1.5 + i) * .4; else l.rotation.x = Math.sin(e.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 * Math.min(1, sp / 2); });
     if (e.parts.head) e.parts.head.rotation.x = e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
     e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw;
-    const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); }
+    if (e.wind > 0 || e.lunge > 0) { const f = e.wind > 0 ? -(1 - e.wind / .5) * .22 : (e.lunge -= dt, .35); e.mesh.position.x -= Math.sin(e.yaw) * f; e.mesh.position.z -= Math.cos(e.yaw) * f; e.mesh.rotation.x = e.wind > 0 ? -.18 * (1 - e.wind / .5) : .12; } else e.mesh.rotation.x = 0;
+    const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); else if (e.wind > 0 && (e.wind * 10 | 0) % 2) m.color.lerp(tmpC.setRGB(1, .55, .1), .45); }
   }
 }
 
@@ -133,12 +136,14 @@ function chargesTick(dt) {
     if (nt <= 0) { w.charges.delete(k); explode(x + .5, y + .5, z + .5, 3); } else w.charges.set(k, nt);
   }
 }
+const BLAST_PROOF = id => { const k = BLOCKS[id].key; return /metal|iron_block|gold_block|steel|bronze_block|crys|crystal|gem|astral|amethyst/.test(k); };
 function explode(cx, cy, cz, r) {
   const w = game.w; sfx('boom'); const drops = {}; let shown = 0;
-  for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) {
-    const dd = Math.hypot(x, y, z) + hash3(x, y, z, 9) * .8; if (dd > r) continue;
+  const R1 = r + 1; for (let x = -R1; x <= R1; x++) for (let y = -R1; y <= R1; y++) for (let z = -R1; z <= R1; z++) {
+    const dd = Math.hypot(x, y, z) + hash3(x, y, z, 9) * .8; if (dd > R1) continue;
     const X = Math.floor(cx + x), Y = Math.floor(cy + y), Z = Math.floor(cz + z), id = w.get(X, Y, Z); const b = BLOCKS[id];
-    if (id === B.air || isLiquid(id) || !isFinite(b.hard) || id === B.gate) continue;
+    if (id === B.air || isLiquid(id) || !isFinite(b.hard) || id === B.gate || BLAST_PROOF(id)) continue;
+    if (dd > r * (1.25 - Math.min(.55, b.hard * .15))) continue; // hard rock gives a smaller crater than sand or dirt
     if (!canEdit(X, Y, Z)) continue;
     if (id === B.charge && !(X === Math.floor(cx) && Y === Math.floor(cy) && Z === Math.floor(cz))) { w.charges.set(pk(X, Y, Z), .25); continue; }
     w.set(X, Y, Z, B.air, { onSpill: it => it.forEach(s => s && spawnDrop(X + .5, Y + .5, Z + .5, s.id, s.n, s.dur, true)) });
@@ -153,5 +158,5 @@ function explode(cx, cy, cz, r) {
   for (const e of [...mobs]) { const md = Math.hypot(e.pos.x - cx, e.pos.y - cy, e.pos.z - cz); if (md < r * 2.2) hurtMob(e, Math.round((1 - md / (r * 2.2)) * 24), new THREE.Vector3(cx, cy, cz)); }
   for (const k in drops) spawnDrop(cx, cy, cz, I[k], Math.min(drops[k], 16), 0, true);
   if (Object.keys(drops).length) toast('Picked up blast debris');
-  game.shake = .6;
+  game.shake = .6; if (pd < r * 6) padRumble(Math.max(.3, 1 - pd / (r * 6)), .8, 450);
 }
