@@ -13,6 +13,8 @@ const UNI = { uEdge: { value: 200 }, uTexRes: { value: 32 }, uOreT: { value: ORE
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 }, uReal: { value: 0 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uDry: { value: 0 }, uIce: { value: 0 }, uGrT: { value: new THREE.Vector3(tile('grass_top'), tile('grass_side'), tile('tallgrass')) }, uSwayOn: { value: 1 },
   uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066', '#ff5a4a', '#ffa03a', '#ffe25a', '#6cf07a', '#5a8cff', '#b46cff'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
+// up to four moving coloured lights (pumpkin.js fills them): xyz + reach in uDP, colour times strength in uDC; a reach of 0 is off
+UNI.uDP = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, .001)) }; UNI.uDC = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
 const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;';
@@ -23,7 +25,7 @@ float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float rw=sin(dot(p.xz,uWindDir)
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;vec3 dp=p-uPlayer;float pd=length(dp.xz);if(pd<1.5&&dp.y>-.6&&dp.y<1.8){float pf=(1.5-pd)/1.5;o.xz+=dp.xz/max(pd,.05)*pf*.5*h;o.y-=pf*.22*h;}o.y-=length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
-const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[16];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[16];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform vec4 uDP[4];uniform vec3 uDC[4];uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
@@ -33,7 +35,7 @@ float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float lhu=floo
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
 vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
 float hemi=mix(.62+.38*(n.y*.5+.5)+.08*abs(n.x),.9,plant);float sv=smoothstep(.5,.95,aL.x);
-vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=ltc*bl*1.12*ao;
+vAmb=uSky*aL.x*hemi*ao;vSun=uSunCol*ndl*sv*mix(1.0,ao,.55);vTorch=ltc*bl*1.12*ao;for(int i=0;i<4;i++){vec3 dv=uDP[i].xyz-wp.xyz;float dd=length(dv);float fa=clamp(1.0-dd/uDP[i].w,0.0,1.0);vTorch+=uDC[i]*fa*fa*mix(max(dot(n,dv/max(dd,.001)),0.0)*.8+.2,1.0,plant)*mix(1.0,ao,.5);}
 vNb=n*(1.0-plant);vec3 sw=wp.xyz+n*(1.6*${(SHQ.half * 2 / SHQ.size).toFixed(4)})*(1.0+2.0*(1.0-abs(dot(n,uSunDir))));vSP=uShadowMat*vec4(sw,1.0);vWp=wp.xyz;
 vec3 vd=normalize(wp.xyz-cameraPosition);vScat=pow(max(dot(vd,uSunDir),0.0),6.0)*smoothstep(-.05,.2,uSunDir.y);
 vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;

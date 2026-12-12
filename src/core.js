@@ -198,6 +198,15 @@ defB('sapling', 'Oak sapling', Object.assign({}, plant, { hard: .1 }));
 for (let i = 5; i <= 7; i++) defB('flow' + i, 'Water', { solid: false, opaque: false, liquid: true, shape: 'liquid', hard: Infinity, drop: null, tex: 'water', lvl: i });
 // a beeswax candle: a small warm light for tables, shelves and sills (the towns and the castle are full of them)
 defB('candle', 'Candle', { solid: false, opaque: false, shape: 'candle', hard: .2, light: 9 });
+// Halloween pumpkin patches (pumpkin.js): pumpkins, jack-o'-lanterns, hay bales, pumpkin vines, cobwebs, weathered fences and gravestones
+defB('pumpkin', 'Pumpkin', { opaque: false, shape: 'boxes', hard: .9, tool: 'axe', tex: ['pumpkin_top', 'pumpkin_bot', 'pumpkin_side'], boxes: [[.07, 0, .07, .93, .8, .93]] });
+defB('jack_o_lantern', "Jack-o'-lantern", { opaque: false, shape: 'boxes', hard: .9, tool: 'axe', light: 11, lightHue: 2, tex: ['pumpkin_top', 'pumpkin_bot', 'jack_face'], boxes: [[.07, 0, .07, .93, .8, .93]] });
+defB('hay_bale', 'Hay bale', { hard: .8, tool: 'axe', tex: ['hay_top', 'hay_top', 'hay_side'] });
+defB('pumpkin_vine', 'Pumpkin vine', Object.assign({}, plant, { drop: null }));
+defB('cobweb', 'Cobweb', Object.assign({}, plant, { hard: .4, drop: 'fiber' }));
+defB('old_fence', 'Old fence', { opaque: false, shape: 'boxes', hard: 1.4, tool: 'axe', tex: 'old_wood', boxes: [[.4, 0, .4, .6, 1.05, .6], [0, .58, .44, 1, .72, .56], [0, .2, .44, 1, .34, .56]] });
+defB('old_fence_z', 'Old fence', { opaque: false, shape: 'boxes', hard: 1.4, tool: 'axe', drop: 'old_fence', tex: 'old_wood', boxes: [[.4, 0, .4, .6, 1.05, .6], [.44, .58, 0, .56, .72, 1], [.44, .2, 0, .56, .34, 1]] });
+defB('gravestone', 'Gravestone', { opaque: false, shape: 'boxes', hard: 3, tool: 'pick', tier: 1, tex: 'grave_stone', boxes: [[.08, 0, .28, .92, .14, .72], [.18, .14, .38, .82, .82, .62], [.3, .82, .38, .7, .96, .62]] });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]
