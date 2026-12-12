@@ -68,6 +68,8 @@ class World {
     h = Math.floor(clamp(h, 3, WH - 6));
     if (bio !== 'plains') { if (bio === 'swamp' && h <= SEA - 3) bio = 'beach'; return { h, bio, temp, moist, river, vol }; }
     if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
+    // giant crystal fields: wide patches of dark shardrock far from spawn (the land keeps its shape, only the cover changes)
+    if (this.gv >= 5 && !river && h > SEA + 1 && h <= SEA + 14 && bio !== 'beach' && bio !== 'desert' && x * x + z * z > 160000 && n.n2(x / (480 * sc) - 1234, z / (480 * sc) + 4321) > GIANT_F) bio = 'crystal';
     return { h, bio, temp, moist, river };
   }
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).bio; }
@@ -153,7 +155,8 @@ class World {
         if (y <= 1) id = B.deepstone; // no unbreakable floor: digging through it opens the next layer down
         else if (y <= h) {
           const dp = h - y;
-          if (col.bio === 'xmas') id = dp === 0 ? (h >= SEA ? B.snow : B.gravel) : dp < 4 ? B.dirt : B.stone;
+          if (col.bio === 'crystal') id = dp < 4 ? (dp === 0 && hash3(wx, 2, wz, S + 31) < .22 ? B.basalt : B.shardrock) : B.stone;
+          else if (col.bio === 'xmas') id = dp === 0 ? (h >= SEA ? B.snow : B.gravel) : dp < 4 ? B.dirt : B.stone;
           else if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
           else if (col.bio === 'volcanic') id = dp === 0 ? (col.vol > .86 ? B.magma : hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
           else if (col.bio === 'swamp') id = dp < 2 ? (h >= SEA ? (o.n2(wx / 5, wz / 5) > .15 ? B.mud : B.grass) : B.mud) : dp < 4 ? B.clay : dp < 6 ? B.dirt : B.stone;
@@ -213,6 +216,7 @@ class World {
       if (at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && (s === B.sand || s === B.gravel || s === B.clay || s === B.dirt)) { if (r < .14) { st(lx, y + 1, lz, B.seagrass); if (r < .04 && at(lx, y + 3, lz) === B.water) st(lx, y + 2, lz, B.seagrass); } continue; }
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
+      if (col.bio === 'crystal') { if (s === B.shardrock && r < .022) st(lx, y + 1, lz, r < .01 ? B.crystal_void : B.crystal_frost); continue; }
       if (col.bio === 'jungle' && s === B.grass) {
         if (lx >= 3 && lx <= 12 && lz >= 3 && lz <= 12 && r < .05) { this.jungleTree(st, at, lx, y + 1, lz, r2); st(lx, y, lz, B.roots); continue; }
         if (inner && r < .09) { this.oakTree(st, lx, y + 1, lz, r2, B.jungle_leaves); continue; }
@@ -281,6 +285,7 @@ class World {
         else if (r < .018 && tp > 12) { for (let y = 3 + ((hashQ(wx, wz, S + 92) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
       }
     }
+    this.giantFill(cx, cz, d);
     this.cosmicCarve(cx, cz, d);
     return { d, chests };
   }
@@ -290,6 +295,56 @@ class World {
   // ruined halls turn up in the dark. The top and bottom rows stay solid so layers never leak into each other.
   // ---------- the cosmic well: a rare sky-lit shaft that opens into a glowing cavern around the Cosmic Tree ----------
   // One chance per 448 m square, never near spawn. Everything is worked out from the seed, so any chunk can build its part.
+  // ---------- giant crystal formations: a huge central spire, leaning satellite spires and a dark rock mound ----------
+  // One chance per 44 m cell inside the crystal fields. Worked out from the seed, so any chunk can build its part.
+  giantSite(rx, rz) {
+    const m = this._gsc || (this._gsc = new Map()), key = rx * 65536 + rz; if (m.has(key)) return m.get(key);
+    const S = this.seed, G = 36, r = mulberry32((hash3(rx, 41, rz, S + 951) * 4294967296) >>> 0); let s = null;
+    const X = rx * G + 9 + ((r() * (G - 18)) | 0), Z = rz * G + 9 + ((r() * (G - 18)) | 0);
+    if (r() < .85) { const c = this.column(X, Z); let ok = c.bio === 'crystal';
+      for (let a = 0; a < 6 && ok; a++) { const q = this.column(Math.round(X + Math.cos(a * 1.047) * 7), Math.round(Z + Math.sin(a * 1.047) * 7)); if (q.bio !== 'crystal' || Math.abs(q.h - c.h) > 4) ok = false; }
+      if (ok) {
+        const PAL = [['azure', 'sapphire', 'violet'], ['violet', 'rose', 'sapphire'], ['emerald', 'azure', 'amber'], ['rose', 'amber', 'violet'], ['sapphire', 'azure', 'emerald'], ['amber', 'rose', 'emerald'], ['azure', 'violet', 'sapphire']];
+        const pal = PAL[(r() * PAL.length) | 0], y0 = c.h + 1, sp = [], big = .75 + r() * .25;
+        const MH = Math.min(WH - 3 - y0, 28 + r() * 14) * big, MR = 3 + r() * 2.5 * big, lx = (r() - .5) * .22, lz = (r() - .5) * .22;
+        sp.push([X + .5, y0 - 2, Z + .5, lx, 1, lz, MH + 2, MR, 0]);
+        const n = 6 + ((r() * 5) | 0);
+        for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r() * .6, d = MR * (.7 + r() * .7), tilt = .35 + r() * .5, L = (6 + r() * 12) * big, R = 1 + r() * 1.7;
+          sp.push([X + .5 + Math.cos(a) * d, y0 - 1, Z + .5 + Math.sin(a) * d, Math.cos(a) * tilt, 1, Math.sin(a) * tilt, L, R, r() < .55 ? 0 : 1 + ((r() * 2) | 0)]); }
+        for (let i = 0, k = 5 + ((r() * 4) | 0); i < k; i++) { const a = r() * 6.283, d = MR + 4 + r() * 10; sp.push([X + .5 + Math.cos(a) * d, y0 - 1, Z + .5 + Math.sin(a) * d, (r() - .5) * .8, 1, (r() - .5) * .8, (3 + r() * 8) * big, .8 + r() * 1.1, 1 + ((r() * 2) | 0)]); }
+        for (const q of sp) { const l = Math.hypot(q[3], q[4], q[5]); q[3] /= l; q[4] /= l; q[5] /= l; }
+        s = { X, Z, y0, pal: pal.map(k => B['giant_' + k]), sp, MR, RB: MR + 3.5 + r() * 2, ext: MR + 27 };
+      } }
+    m.set(key, s); return s;
+  }
+  giantFill(cx, cz, d) {
+    if ((this.gv || 1) < 5 || this.layer) return;
+    const G = 36, ox = cx * CS, oz = cz * CS, rx = Math.floor((ox + 8) / G), rz = Math.floor((oz + 8) / G), o = this.no;
+    const at = (x, y, z) => d[cidx(x, y, z)], put = (x, y, z, id) => { if (y > 0 && y < WH - 1) d[cidx(x, y, z)] = id; };
+    // hexagonal spires that taper to a point
+    const spire = (q, id) => { const [px, py, pz, dx, dy, dz, L, R] = q;
+        const ex = px + dx * L, ez = pz + dz * L, x0 = Math.max(ox, Math.floor(Math.min(px, ex) - R - 1)), x1 = Math.min(ox + CS - 1, Math.ceil(Math.max(px, ex) + R + 1)), z0 = Math.max(oz, Math.floor(Math.min(pz, ez) - R - 1)), z1 = Math.min(oz + CS - 1, Math.ceil(Math.max(pz, ez) + R + 1));
+        if (x0 > x1 || z0 > z1) return;
+        let ux = -dz, uz = dx, uy = 0, ul = Math.hypot(ux, uz); if (ul < 1e-3) { ux = 1; uz = 0; ul = 1; } ux /= ul; uz /= ul; const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+        const y0 = Math.max(1, Math.floor(py - 1)), y1 = Math.min(WH - 2, Math.ceil(py + dy * L + 1));
+        for (let wz = z0; wz <= z1; wz++) for (let wx = x0; wx <= x1; wx++) for (let y = y0; y <= y1; y++) {
+          const qx = wx + .5 - px, qy = y + .5 - py, qz = wz + .5 - pz, t = qx * dx + qy * dy + qz * dz; if (t < 0 || t > L) continue;
+          const rx2 = qx - dx * t, ry2 = qy - dy * t, rz2 = qz - dz * t, a1 = rx2 * ux + rz2 * uz, b1 = rx2 * vx + ry2 * vy + rz2 * vz, f = t / L;
+          const rr = R * (f < .72 ? 1 - f * .12 : .91 * (1 - f) / .28), hx = Math.max(Math.abs(a1), Math.abs(a1 * .5 + b1 * .866), Math.abs(a1 * .5 - b1 * .866));
+          if (hx <= rr + .25) put(wx - ox, y, wz - oz, id);
+        } };
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const s = this.giantSite(rx + a, rz + b); if (!s || Math.abs(s.X - ox - 8) > s.ext + 8 || Math.abs(s.Z - oz - 8) > s.ext + 8) continue;
+      // the dark rock mound the spires grow out of
+      for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const wx = ox + lx, wz = oz + lz, dr = Math.hypot(wx + .5 - s.X - .5, wz + .5 - s.Z - .5), RB = s.RB * (1 + .18 * o.n2(wx / 5 + 30, wz / 5 - 11));
+        if (dr > RB) continue; const top = s.y0 - 1 + Math.round(Math.sqrt(1 - (dr / RB) * (dr / RB)) * 3.2 + o.n2(wx / 3, wz / 3) * .8);
+        for (let y = s.y0 - 3; y <= top; y++) if (y > 0 && y < WH - 1 && (at(lx, y, lz) === B.air || BLOCKS[at(lx, y, lz)].cutout || y < s.y0)) put(lx, y, lz, hash3(wx, y, wz, 77) < .2 ? B.basalt : B.shardrock); }
+      for (const q of s.sp) spire(q, s.pal[q[8]]); }
+    // small lone crystal spires scattered across the field, kept inside this chunk
+    for (let i = 0; i < 3; i++) { const S = this.seed + 960 + i, lx = 3 + ((hash3(cx, i, cz, S) * 10) | 0), lz = 3 + ((hash3(cz, i, cx, S + 1) * 10) | 0); if (hash3(cx, 7, cz, S + 2) > .55) continue;
+      const c = this.column(ox + lx, oz + lz); if (c.bio !== 'crystal' || at(lx, c.h + 1, lz) !== B.air) continue;
+      const L = 4 + hash3(lx, 1, lz, S + 3) * 6, tx = (hash3(lx, 3, lz, S + 5) - .5) * .5, tz = (hash3(lx, 4, lz, S + 6) - .5) * .5, l = Math.hypot(tx, 1, tz);
+      spire([ox + lx + .5, c.h, oz + lz + .5, tx / l, 1 / l, tz / l, L, .8 + hash3(lx, 2, lz, S + 4) * .6], B['giant_' + GIANT[(hash3(cx, 5, cz, S + 7) * GIANT.length) | 0][0]]); }
+  }
   cosmicSite(rx, rz) {
     const m = this._cos || (this._cos = new Map()), key = rx * 65536 + rz; if (m.has(key)) return m.get(key);
     let s = null; const S = this.seed, RG = COSMIC_RG;
@@ -483,7 +538,7 @@ class World {
     // ores open to a cave or the surface glow (a capped number per chunk keeps meshing quick)
     { let n = 0; for (let i = 0; i < d.length && n < 28; i++) { if (!BLOCKS[d[i]].oreLight) continue; const lx = i % CS, lz = ((i / CS) | 0) % CS, y = (i / (CS * CS)) | 0;
       let open = false; for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = lx + dx, Y = y + dy, Z = lz + dz; if (X < 0 || Z < 0 || X >= CS || Z >= CS || Y < 0 || Y >= WH) continue; if (!isOpq(d[cidx(X, Y, Z)])) { open = true; break; } }
-      if (open && hash3(ox + lx, y, oz + lz, 61) < .75) { this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); n++; } } }
+      if (open && hash3(ox + lx, y, oz + lz, 61) < (BLOCKS[d[i]].giant ? .09 : .75)) { this.lights.set(pk(ox + lx, y, oz + lz), mkLight(ox + lx, y, oz + lz, d[i])); n++; } } }
     this.chunks.set(ck(cx, cz), c);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nb = this.chunks.get(ck(cx + a, cz + b)); if (nb) nb.dirty = true; }
     return c;

@@ -218,6 +218,13 @@ defB('ice', 'Ice', { hard: .8, tool: 'pick', drop: null, tex: 'ice' });
 defB('gingerbread', 'Gingerbread', { hard: 1.2, tool: 'axe', tex: 'gingerbread' });
 defB('icing', 'Icing', { hard: .6, tool: 'shovel', tex: 'icing' });
 defB('xmas_glow', 'Glowing pine log', { hard: 2.6, tool: 'axe', drop: 'log', light: 14, lightHue: 2, tex: ['log_top', 'log_top', 'pine_side'] });
+// Giant crystal fields (crystals.js): towering glowing crystal formations on dark shardrock. Only a Tier III pick (iron) or better breaks them.
+// [key, name, body, tip, root, glow rgb, light hue]
+const GIANT = [['azure', 'Azure', '#3ad8ff', '#e8fcff', '#0a3a5a', [80, 215, 255], 5], ['sapphire', 'Sapphire', '#3a66ff', '#dfe6ff', '#0a1460', [70, 115, 255], 14], ['violet', 'Violet', '#9a52ff', '#f0deff', '#2a0c5a', [175, 95, 255], 6],
+  ['rose', 'Rose', '#ff5aa8', '#ffe0f0', '#5a0a30', [255, 95, 175], 10], ['emerald', 'Emerald', '#2fe070', '#dcffe8', '#064a22', [60, 255, 125], 8], ['amber', 'Amber', '#ffb02a', '#fff2c8', '#5a2a04', [255, 175, 55], 11]];
+const GIANT_F = .42; // crystal field noise threshold (higher: rarer fields)
+defB('shardrock', 'Shardrock', { hard: 6, tool: 'pick', tier: 1 });
+for (const g of GIANT) defB('giant_' + g[0], g[1] + ' giant crystal', { hard: 16, tool: 'pick', tier: 4, giant: g[0], oreLight: { s: 10, h: g[6] }, drop: g[0] + '_prism', tex: 'giant_' + g[0] });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]
@@ -910,7 +917,7 @@ function itemIcon(id) {
       else if (k === 'bandage') p('#efe6d2', [3, 4, 10, 8]), p('#c9b27a', [3, 7, 10, 2]), p('#c8372d', [7, 5, 2, 6]);
       else if (k === 'door') p('#9c7040', [4, 1, 8, 14]), p('#6a4a2a', [4, 1, 8, 1], [4, 14, 8, 1], [7, 2, 1, 12]), p('#222', [10, 8, 1, 1]);
       else if (k === 'blast_charge') p('#c8372d', [4, 5, 8, 9]), p('#6a2a1a', [4, 8, 8, 2]), p('#ddd', [7, 1, 2, 4]);
-      else if (it.armor) { const col = { fiber: '#d8c07a', hide: '#a8774a', copper: '#d0773a', iron: '#c8ced4' }[it.mat], dk = 'rgba(0,0,0,.28)';
+      else if (it.armor) { const col = { fiber: '#d8c07a', hide: '#a8774a', copper: '#d0773a', iron: '#c8ced4', voidsteel: '#8a5cf0' }[it.mat] || '#999', dk = 'rgba(0,0,0,.28)';
         if (it.slot === 0) { p(col, [3, 4, 10, 4], [3, 8, 3, 4], [10, 8, 3, 4], [4, 3, 8, 1]); p(dk, [3, 7, 10, 1]); }
         else if (it.slot === 1) { p(col, [3, 2, 3, 3], [10, 2, 3, 3], [3, 4, 10, 10]); p('#000', [6, 2, 4, 2]); p(dk, [7, 6, 2, 7]); }
         else if (it.slot === 2) { p(col, [4, 2, 8, 3], [4, 5, 3, 9], [9, 5, 3, 9]); p(dk, [4, 4, 8, 1]); }

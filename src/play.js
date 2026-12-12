@@ -424,7 +424,7 @@ function interact(dt) {
         ix.prog += dt / bt.t; showProg = ix.prog; if (vm.userData.swing <= 0) vm.userData.swing = 1;
         if (Math.random() < dt * 6) sfx('dig', BLOCKS[h.id].tool, BLOCKS[h.id]);
         if (cr.hunger) P.hunger = Math.max(0, P.hunger - dt * .004);
-        if (ix.prog >= 1) { breakBlock(h, bt.ok); ix.prog = 0; ix.key = ''; if (!bt.ok && BLOCKS[h.id].tier) toast('You need a better pick for ' + BLOCKS[h.id].name.toLowerCase()); }
+        if (ix.prog >= 1) { breakBlock(h, bt.ok); ix.prog = 0; ix.key = ''; if (!bt.ok && BLOCKS[h.id].tier) toast('You need a Tier ' + TIER_N[blockTierN(BLOCKS[h.id].tier)] + ' pick or better for ' + BLOCKS[h.id].name.toLowerCase()); }
       }
     }
   } else { ix.prog = 0; ix.key = ''; }
