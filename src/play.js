@@ -517,10 +517,15 @@ function renderHotbar() {
   if (!hb.children.length) {
     for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i; const pick = () => { if (P.sel === i && heldItem() && heldItem().precise) cycleCarve(1); P.sel = i; invDirty(); }; d.addEventListener('click', pick); d.addEventListener('touchstart', e => { e.preventDefault(); pick(); }, { passive: false }); hb.appendChild(d); }
     const o = document.createElement('div'); o.className = 'slot offh'; o.id = 'offHud'; o.title = 'Off hand'; hb.appendChild(o);
+    const sd = (id, svg, lab) => { const e = document.createElement('div'); e.className = 'side'; e.id = id; e.innerHTML = svg + '<b></b><small>' + lab + '</small>'; hb.appendChild(e); };
+    sd('sideL', '<svg viewBox="0 0 16 16"><path fill="#cfd6e6" d="M3 13 9 7l1 1-6 6z"/><path fill="#9aa6c0" d="M8 2c3 0 6 2 6 5l-2-1-3 3-2-2 3-3z"/></svg>', 'WEAR');
+    sd('sideR', '<svg viewBox="0 0 16 16"><path fill="#c8874a" d="M3 5h10l-1 9H4z"/><path fill="none" stroke="#e8b070" stroke-width="1.5" d="M6 5V3.5a2 2 0 0 1 4 0V5"/><path fill="#9a5f2e" d="M5 8h6v2H5z"/></svg>', 'BAG');
   }
   for (let i = 0; i < 9; i++) { const d = hb.children[i]; d.innerHTML = slotHTML(P.inv[i]); d.classList.toggle('sel', i === P.sel); d.title = P.inv[i] ? ITEMS[P.inv[i].id].name : ''; }
-  const oh = $('offHud'); oh.innerHTML = slotHTML(P.off); oh.style.display = P.off ? '' : 'none';
+  const oh = $('offHud'); oh.innerHTML = slotHTML(P.off);
   const it = heldItem(); setViewModel(it ? it.id : -1); showHeldInfo();
+  const hs = held(), md = hs && maxDur(ITEMS[hs.id]); $('sideL').querySelector('b').textContent = md ? Math.round((hs.dur !== undefined ? hs.dur : md) / md * 100) + '%' : '-';
+  let used = 0; for (let i = 0; i < 36; i++) if (P.inv[i]) used++; $('sideR').querySelector('b').textContent = used + '/36';
 }
 // Held item info: name and a few useful lines just above the hotbar whenever the held item changes; fades after a few seconds.
 let _hiKey = null;
@@ -541,7 +546,7 @@ function heldLines(s) {
 }
 function showHeldInfo() {
   const s = held(), key = P.sel + ':' + (s ? s.id : -1); if (key === _hiKey) return; _hiKey = key;
-  let el = $('heldInfo'); if (!el) { el = document.createElement('div'); el.id = 'heldInfo'; $('toasts').appendChild(el); }
+  let el = $('heldInfo'); if (!el) { el = document.createElement('div'); el.id = 'heldInfo'; el.addEventListener('animationend', () => el.className = ''); $('toasts').appendChild(el); }
   if (!s) { el.className = ''; el.innerHTML = ''; return; }
   el.innerHTML = '<b>' + ITEMS[s.id].name + '</b>' + heldLines(s).map(l => '<span>' + l + '</span>').join('');
   el.className = ''; void el.offsetWidth; el.className = 'on';

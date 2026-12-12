@@ -187,6 +187,7 @@ function saveGame(quiet) {
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) if (!(w.genMicro && w.genMicro.has(k))) data.micro[k] = b64(octEncode(u));
   for (const [k, c] of w.chests) data.chests[k] = c;
+  if (game.surfFog) data.fog = Object.fromEntries(game.surfFog);
   const ok = LS.set('umv_w_' + m.id, JSON.stringify(data));
   const idx = worldIndex().filter(x => x.id !== m.id); idx.unshift({ id: m.id, name: m.name, mode: game.mode, day: game.day, played: Date.now(), dead: !!m.dead, map: game.map ? game.map.name : '', seed: game.map ? '' : m.seedText }); setIndex(idx);
   if (!quiet) toast(ok ? 'World saved' : 'Could not save: this browser blocked storage or is full');
@@ -268,6 +269,7 @@ function startWorld(cfg, save) {
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
   const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 5;
+  w.fog = game.surfFog = new Map(save && save.fog ? Object.entries(save.fog) : []);
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
   let spawn;
@@ -427,6 +429,7 @@ function setupMenus() {
   $('bNew').onclick = () => { audioInit(); showMenu('newworld'); $('wName').value = 'World ' + (worldIndex().length + 1); $('wDist').value = settings.dist; $('nwErr').textContent = ''; sync(); };
   $('bBack').onclick = () => showMenu('title');
   $('bHelp').onclick = () => { showMenu('help'); game.helpFrom = 'title'; };
+  $('bMap').onclick = bigMapOpen; setupBigMap();
   $('bPHelp').onclick = () => { $('pause').classList.add('hide'); $('help').classList.remove('hide'); game.helpFrom = 'pause'; };
   $('bHelpBack').onclick = () => { $('help').classList.add('hide'); $(game.helpFrom === 'pause' ? 'pause' : 'title').classList.remove('hide'); };
   $('bCreate').onclick = async () => {
@@ -474,12 +477,17 @@ function bodyHUD() {
   const c = clamp((36.4 - t) / 3, 0, 1), h = clamp((t - 37.8) / 2.5, 0, 1), fx = c > .02 ? `inset 0 0 ${120 + c * 80}px ${20 + c * 40}px rgba(150,210,255,${(c * .6).toFixed(2)})` : h > .02 ? `inset 0 0 ${120 + h * 80}px ${20 + h * 40}px rgba(255,140,40,${(h * .45).toFixed(2)})` : '';
   if (fx !== bodyFx) { bodyFx = fx; $('bodyfx').style.boxShadow = fx; }
 }
+let hudNums = '', hudDay = -1;
 function updateHUD(dt) {
   if (_invDirty) { _invDirty = false; renderHotbar(); }
+  mapTick(dt);
   hudT -= dt; if (hudT > 0) return; hudT = .12;
   const w = game.w;
   $('hp').querySelector('i').style.width = P.hp / 20 * 100 + '%'; $('hu').querySelector('i').style.width = P.hunger / 20 * 100 + '%'; $('st').querySelector('i').style.width = P.stamina + '%'; $('wa').querySelector('i').style.width = P.water / 20 * 100 + '%'; $('wa').classList.toggle('low', P.water <= 4); bodyHUD();
   $('hp').classList.toggle('low', P.hp <= 6); $('hu').classList.toggle('low', P.hunger <= 4);
+  const nums = [Math.ceil(P.hp), Math.round(P.hunger), Math.round(P.water), armorPct()];
+  if (nums.join() !== hudNums) { hudNums = nums.join(); ['hp', 'hu', 'wa', 'ar'].forEach((k, i) => $(k).querySelector('.n').textContent = nums[i]); $('ar').querySelector('i').style.width = Math.min(100, nums[3] / .8) + '%'; }
+  if (game.day !== hudDay || !$('dayTag')) { hudDay = game.day; let d = $('dayTag'); if (!d) { d = document.createElement('div'); d.id = 'dayTag'; $('toasts').appendChild(d); } d.textContent = 'DAY ' + game.day; }
   const hr = (6 + game.time * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
   const wxw = WEV.kind === 'blizzard' ? 'Blizzard' : game.rain > .3 ? (SZN.cold > .5 ? 'Snow' : game.rain > .75 ? 'Storm' : 'Rain') : '';
   const pills = [`${SEASONS[SZN.idx]} ${(game.day - 1) % SZN.len + 1}/${SZN.len} · Day ${game.day} · ${(hh + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}${wxw ? ' · ' + wxw : ''}`, MODES[game.mode].name];
