@@ -935,6 +935,37 @@ const DEAD = .16;
 const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k]; };
 const PAD_LBL = { ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'], xb: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'] };
 function padLabel(i) { return PAD_LBL[PAD.ps ? 'ps' : 'xb'][i]; }
+// ----- controllers that the browser can't map: a PS5 DualSense or PS4 pad over Bluetooth can come through with mapping ""
+// and its raw layout (face buttons in another order, triggers and right stick on other axes, the d-pad as a hat axis).
+// navigator.getGamepads is wrapped once so every part of the game sees the standard layout. PAD.err keeps the last pad error.
+const PADRAW = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : null;
+function padStd(p) {
+  if (!p || p.mapping === 'standard') return p;
+  const B = p.buttons || [], A = p.axes || [], btn = i => B[i] || { pressed: false, value: 0 }, mk = (on, v) => ({ pressed: !!on, touched: !!on, value: v == null ? (on ? 1 : 0) : v });
+  const ps = padIsPS(p.id), out = new Array(17);
+  if (ps && A.length >= 6) {
+    // raw PlayStation HID: 0 Square 1 Cross 2 Circle 3 Triangle 4 L1 5 R1 6 L2 7 R2 8 Create 9 Options 10 L3 11 R3 12 PS 13 Touchpad
+    const t = i => (A[i] + 1) / 2, ord = [1, 2, 0, 3, 4, 5];
+    ord.forEach((r, k) => out[k] = btn(r));
+    out[6] = mk(B[6] && B[6].pressed || t(3) > .5, Math.max(B[6] ? B[6].value : 0, t(3))); out[7] = mk(B[7] && B[7].pressed || t(4) > .5, Math.max(B[7] ? B[7].value : 0, t(4)));
+    out[8] = btn(8); out[9] = btn(9); out[10] = btn(10); out[11] = btn(11); out[16] = btn(12);
+    const h = A.length > 9 ? A[9] : 9, dir = h > 1.1 ? -1 : Math.round((h + 1) * 3.5) % 8; // hat: 0 up, then clockwise; out of range when released
+    out[12] = mk(dir === 7 || dir === 0 || dir === 1); out[15] = mk(dir >= 1 && dir <= 3); out[13] = mk(dir >= 3 && dir <= 5); out[14] = mk(dir >= 5 && dir <= 7);
+    return { id: p.id, index: p.index, connected: p.connected !== false, mapping: 'standard', timestamp: p.timestamp, axes: [A[0] || 0, A[1] || 0, A[2] || 0, A[5] || 0], buttons: out, vibrationActuator: p.vibrationActuator, raw: true };
+  }
+  for (let i = 0; i < 17; i++) out[i] = btn(i); // any other unmapped pad: keep its order and fill the gaps so nothing reads past the end
+  return { id: p.id, index: p.index, connected: p.connected !== false, mapping: 'standard', timestamp: p.timestamp, axes: [A[0] || 0, A[1] || 0, A[2] || 0, A[3] || 0], buttons: out, vibrationActuator: p.vibrationActuator, raw: true };
+}
+if (PADRAW) try { Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => Array.from(PADRAW(), p => p ? padStd(p) : null) }); } catch (e) { console.warn('pad shim', e); }
+function padErr(e) { const m = String(e && e.message || e); if (PAD.err !== m) { PAD.err = m; console.error('controller:', e); } }
+// Settings > Controller check: every controller the browser sees, with its name and layout, refreshed while Settings is open
+function padCheck() {
+  const el = document.getElementById('padCheck'); if (!el) return;
+  const list = PADRAW ? Array.from(PADRAW()).filter(Boolean) : [];
+  el.innerHTML = '<b>Controller check</b><br>' + (PAD.on ? '<b style="color:#7dff9a">Connected to the game: ' + PAD.name + '</b><br>' : '<b style="color:#ffb36a">No controller connected to the game</b><br>') + (list.length ? list.map(p => '#' + p.index + ' ' + String(p.id).replace(/[<>&]/g, '').slice(0, 80) + '<br>layout: ' + (p.mapping || 'not mapped (fixed by the game)') + ', ' + p.buttons.length + ' buttons, ' + p.axes.length + ' axes' + (p.index === PAD.idx && PAD.on ? ', in use' : '')).join('<br>')
+    : 'No controller seen yet. Press a button on it while this window is in front.') + (PAD.err ? '<br>Last controller error: ' + PAD.err.replace(/[<>&]/g, '').slice(0, 120) : '');
+}
+setInterval(() => { const s = document.getElementById('settings'); if (s && !s.classList.contains('hide')) padCheck(); }, 500);
 function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
 function padHelp() {
   const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }

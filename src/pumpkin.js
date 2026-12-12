@@ -8,7 +8,6 @@
 // Patches: about half of every 144 x 144 area holds one (from the world seed, nothing extra saved): a fenced field of
 // pumpkins and vines, jack-o'-lanterns on the posts, hay bales with candles, a scarecrow, a dead tree hung with cobwebs,
 // a little graveyard and low fog at night. Pumpkins break off for keeps; jack-o'-lanterns are crafted from a pumpkin and a torch.
-// The title screen has "Meet Pumpkin Head", which starts a world at a patch at midnight.
 const PKH = { size: 144, R: 9, show: false, u: .05, told: new Set(), t: 0, proj: [], flash: [], snare: null, fog: new Map(), bar: null, halo: null, fogTex: null, ember: 0 };
 MOBDEF.pumpkinhead = { name: 'Pumpkin Head', hp: 130, hw: .45, h: 2.35, speed: 1.5, run: 4.3, kind: 'neutral', dmg: 6, drops: [['pumpkin', 2, 4], ['jack_o_lantern', 1, 1], ['fiber', 2, 4], ['stick', 1, 3]], col: [0xe8701a, 0x4a3426, 0x6a9a2a], snd: 120 };
 for (const k of ['pumpkin', 'jack_o_lantern', 'hay_bale', 'pumpkin_vine', 'cobweb', 'old_fence', 'old_fence_z', 'gravestone']) NEW_KEYS.add(k);
@@ -376,10 +375,4 @@ startWorld = function (...a) {
     give(I.iron_sword, 1, true); give(I.torch, 8, true); give(I.cooked_meat, 6, true); toast('Pumpkin Head guards the patch ahead. Walk in, or take a pumpkin, to wake him'); };
   const r = _pkhStart(...a); if (r && r.then) return r.then(v => { after(); return v; }, er => { PKH.show = false; throw er; }); after(); return r;
 };
-{ const ref = document.getElementById('bBuild');
-  if (ref) { const b = document.createElement('button'); b.className = 'mbtn'; b.id = 'bPumpkin';
-    b.innerHTML = '<span class="mi"><svg viewBox="0 0 24 24"><path d="M12 6.5c-1-2.3.3-4 2.2-4.2" stroke="#6a4a1c" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="12" cy="14" rx="9.5" ry="7.5" fill="#e8741c" stroke="#5a2a08" stroke-width="1.3"/><path d="M8.5 7.5c-1.5 3-1.5 10 0 13M15.5 7.5c1.5 3 1.5 10 0 13" stroke="#b4500e" stroke-width="1.1" fill="none"/><path d="M6.5 11.5l3 1.2-2.4 1.6zM17.5 11.5l-3 1.2 2.4 1.6zM6.8 16.2c2 2.6 8.4 2.6 10.4 0l-1.6.6-1-1-1.3 1-1.3-1-1.3 1-1-1z" fill="#ffd25a"/></svg></span><span class="ml">Meet Pumpkin Head<small>Start at his Halloween patch at midnight</small></span>';
-    ref.after(b);
-    b.onclick = async () => { audioInit(); PKH.show = true; const seedText = normSeed('pumpkin hollow ' + (worldIndex().length + 1));
-      const cfg = { id: 'w' + Date.now().toString(36), name: 'Pumpkin Hollow', mode: 'survival', R: settings.dist, hc: 'spectate', seedText, seed: seedOf(seedText) };
-      try { await startWorld(cfg); } catch (er) { console.error(er); PKH.show = false; $('loading').classList.add('hide'); showMenu('title'); toast('Could not start: ' + er.message); } }; } }
+// (the title screen's "Meet Pumpkin Head" test button was removed on Dec 12 once the test passed; the patches stay in the world)

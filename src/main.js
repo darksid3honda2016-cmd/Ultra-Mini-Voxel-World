@@ -540,7 +540,7 @@ function frame(now) {
   FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   autoRes(dt);
-  try { pollPad(dt); } catch (e) { }
+  try { pollPad(dt); } catch (e) { padErr(e); }
   const tv = game.state === 'play' || game.state === 'spectate' ? '' : 'none'; if (tCtl.style.display !== tv) tCtl.style.display = tv;
   if (!game.w) return;
   const w = game.w, st = game.state;
