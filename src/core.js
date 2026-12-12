@@ -86,6 +86,10 @@ defB('copper_ore', 'Copper ore', { hard: 6, tool: 'pick', tier: 2 });
 defB('iron_ore', 'Iron ore', { hard: 7, tool: 'pick', tier: 3 });
 defB('brick', 'Brick', { hard: 5, tool: 'pick', tier: 1 });
 defB('glass', 'Glass', { opaque: false, cutout: true, hard: .5, drop: null });
+// stained glass: see-through coloured panes in lead frames; torch, lava and lamp light that passes through takes the pane's colour (light slot glassTint)
+const SGLASS = [['red', [222, 58, 52], 10, [['red_dye', 1]]], ['amber', [238, 150, 48], 11, [['red_dye', 1], ['yellow_dye', 1]]], ['yellow', [242, 214, 66], 12, [['yellow_dye', 1]]],
+  ['green', [78, 190, 88], 13, [['yellow_dye', 1], ['blue_dye', 1]]], ['blue', [66, 118, 232], 14, [['blue_dye', 1]]], ['purple', [162, 88, 222], 15, [['red_dye', 1], ['blue_dye', 1]]]];
+for (const [c, , h] of SGLASS) defB('stained_glass_' + c, c[0].toUpperCase() + c.slice(1) + ' stained glass', { opaque: false, cutout: true, hard: .5, drop: null, glassTint: h, tex: 'sglass_' + c });
 defB('concrete', 'Concrete', { hard: 6, tool: 'pick', tier: 1 });
 defB('metal_block', 'Iron block', { hard: 8, tool: 'pick', tier: 3 });
 defB('thatch', 'Thatch', { hard: .7 });
@@ -332,6 +336,7 @@ const RECIPES = [
   ['bucket', 1, [['iron_ingot', 3]], 'bench'],
   ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']), ['lamp_void', 2, [['amethyst', 2], ['glass', 2]], 'bench'], ['gold_block', 1, [['gold_ingot', 4]], 'bench'], ['dense_leaves', 4, [['fiber', 4]], 'hand'], ['pine_foliage', 2, [['dense_leaves', 2], ['stick', 1]], 'hand'], ['autumn_red', 2, [['dense_leaves', 2], ['red_dye', 1]], 'hand'], ['autumn_gold', 2, [['dense_leaves', 2], ['yellow_dye', 1]], 'hand'], ['autumn_orange', 2, [['dense_leaves', 2], ['red_dye', 1], ['yellow_dye', 1]], 'hand'], ['snowy_foliage', 2, [['pine_foliage', 2], ['snowball', 1]], 'hand'], ['packed_snow', 1, [['snowball', 4]], 'hand'], ['moss_block', 1, [['moss_clump', 4]], 'hand'], ['bark_block', 4, [['log', 1]], 'hand'], ['cosmic_compass', 1, [['gold_ingot', 2], ['stardust', 1], ['glass', 1], ['amethyst', 1]], 'bench'], ...CRYS.map(c => ['xmas_tree', 1, [['log', 2], ['pine_leaves', 4], ['gold_ingot', 1], [c[0] + '_crystal', 2]], 'bench']), ['silver_block', 1, [['silver_ingot', 4]], 'bench'], ['star_lamp', 4, [['stardust', 1], ['glass', 4]], 'bench'], ['pearl_lamp', 2, [['cosmic_pearl', 1], ['silver_ingot', 2], ['glass', 1]], 'bench'], ['voidheart_pick', 1, [['voidheart', 2], ['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidheart_sword', 1, [['voidheart', 2], ['voidsteel_ingot', 2], ['stick', 1]], 'bench'],
   ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
+  ...SGLASS.map(([c, , , d]) => ['stained_glass_' + c, 4, [['glass', 4], ...d], 'bench']),
 ].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
 // forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
@@ -452,6 +457,8 @@ function buildArt() {
   drawTile('farmland_wet', furrow('#4e3824', true));
   for (let i = 0; i < 4; i++) drawTile('wheat' + i, (x, y, r) => { const top = 15 - (4 + i * 3.5); for (const bx of [2, 5, 8, 11, 14]) { if (x === bx && y > top) return jit(hexRGB(i === 3 ? '#c9a63a' : i === 2 ? '#a7b048' : '#6fae3e'), r, .15); if (i >= 2 && Math.abs(x - bx) <= 1 && y > top - 3 && y <= top + 1) return jit(hexRGB(i === 3 ? '#e2c25a' : '#b9c25c'), r, .18); } return [0, 0, 0, 0]; });
   drawTile('brick', (x, y, r) => { const row = y >> 2, off = row % 2 ? 4 : 0; if (y % 4 === 3 || (x + off) % 8 === 7) return jit(hexRGB('#c8c0b2'), r, .05); return jit(hexRGB('#a24a32'), r, .12); });
+  for (const [c, k] of SGLASS) drawTile('sglass_' + c, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 || (x === 7 && y > 0) || (y === 8 && x < 7)) ? [56, 56, 62, 255]
+    : (x - y === 3 || x - y === 5) && x > 8 && x < 14 && y < 8 ? [Math.min(255, k[0] + 70), Math.min(255, k[1] + 70), Math.min(255, k[2] + 70), 215] : [k[0] * (.9 + ((x * 7 + y * 13) % 5) * .03) | 0, k[1] * (.9 + ((x * 5 + y * 11) % 5) * .03) | 0, k[2], 128]);
   drawTile('glass', (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15) ? [210, 228, 235, 255] : (x - y === 3 || x - y === 5) && x > 3 && x < 12 ? [255, 255, 255, 200] : [200, 230, 240, 45]);
   drawTile('concrete', (x, y, r) => jit(hexRGB('#b8b6b0'), r, .04));
   drawTile('metal_block', (x, y, r) => { let c = jit(hexRGB('#b9c0c6'), r, .04); if (x === 0 || y === 0) c = sh(c, 1.15); if (x === 15 || y === 15) c = sh(c, .7); if ((x === 2 || x === 13) && (y === 2 || y === 13)) c = hexRGB('#6d757c'); return c; });

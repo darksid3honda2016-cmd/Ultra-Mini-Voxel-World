@@ -580,6 +580,7 @@ class World {
 
 // ===== Mesher =====
 const PLANT_BOX = [[.15, .15, .85, .85], [.85, .15, .15, .85]];
+const SG_TILE = new Set(BLOCKS.filter(b => b.glassTint).map(b => b.faces[0]));
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
 const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
@@ -588,21 +589,23 @@ const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [
 const DIM = [CS, WH, CS];
 function meshChunk(w, c, lod = 0) {
   const ox = c.cx * CS, oz = c.cz * CS, d = c.d;
-  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [];
+  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [], GP = [], GU = [], GL = [], GT = [], GX = [];
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
   const LW = CS + 2, LH = WH + 2, lc = new Float32Array(LW * LW * LH * 2).fill(-1);
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
-    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0, hu = 0;
-    for (const e of ems) { const ax = e.x - wx - .5, ay = e.y - y - .5, az = e.z - wz - .5; if (ax > e.s || ax < -e.s || az > e.s || az < -e.s || ay > e.s || ay < -e.s) continue; const dd = Math.hypot(ax, ay, az); if (dd < e.s && 1 - dd / e.s > bl) { bl = 1 - dd / e.s; hu = e.h || 0; } }
+    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0, hu = 0, be = null;
+    for (const e of ems) { const ax = e.x - wx - .5, ay = e.y - y - .5, az = e.z - wz - .5; if (ax > e.s || ax < -e.s || az > e.s || az < -e.s || ay > e.s || ay < -e.s) continue; const dd = Math.hypot(ax, ay, az); if (dd < e.s && 1 - dd / e.s > bl) { bl = 1 - dd / e.s; hu = e.h || 0; be = e; } }
+    if (be && bl > .04) { const cx = wx + .5, cy = y + .5, cz = wz + .5, dx = be.x - cx, dy = be.y - cy, dz = be.z - cz, n = Math.ceil(Math.hypot(dx, dy, dz) / .6); // stained glass between the light and this spot tints it
+      for (let k = 1; k < n; k++) { const f = k / n, gb = BLOCKS[w.get(Math.floor(cx + dx * f), Math.floor(cy + dy * f), Math.floor(cz + dz * f))]; if (gb && gb.glassTint) { hu = gb.glassTint; bl *= .85; break; } } }
     bl = Math.min(bl, .99) + hu;
     if (i >= 0 && i < lc.length) { lc[i] = sk; lc[i + 1] = bl; }
     return [sk, bl];
   };
   const quad = (pos, uv, lt, flip, water, t, n) => {
-    const p = water ? WP : P, u = water ? WU : U, l = water ? WL : L, tt = water ? WT : T, ix = water ? WX : X, b = p.length / 3;
+    const gl = !water && SG_TILE.has(t), p = water ? WP : gl ? GP : P, u = water ? WU : gl ? GU : U, l = water ? WL : gl ? GL : L, tt = water ? WT : gl ? GT : T, ix = water ? WX : gl ? GX : X, b = p.length / 3;
     for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); tt.push((t || 0) + 256 * n); }
     if (flip) ix.push(b + 1, b + 2, b + 3, b + 1, b + 3, b); else ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
@@ -850,5 +853,5 @@ function meshChunk(w, c, lod = 0) {
     }
   }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
-  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), tris: (X.length + WX.length) / 3 };
+  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), tris: (X.length + WX.length + GX.length) / 3 };
 }

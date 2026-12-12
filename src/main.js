@@ -123,13 +123,14 @@ function growSapling(w, x, y, z) {
   w.oakTree.call(Object.assign(Object.create(w), { gv: 0 }), (a, b, c, id, soft) => { const t = w.get(a, b, c); if (t === B.air || (!soft && BLOCKS[t].shape === 'cross')) w.set(a, b, c, id); }, x, y, z, hash3(x, y, z, 21));
 }
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
-function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
+function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w, m.g]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
 function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
 function meshOne(c, lod = 0) {
   const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
-  const m = { o: null, w: null, tris: r.tris, lod };
+  const m = { o: null, w: null, g: null, tris: r.tris, lod };
   if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
   if (r.water) { m.w = new THREE.Mesh(r.water, matW); m.w.matrixAutoUpdate = false; m.w.updateMatrix(); m.w.renderOrder = 2; scene.add(m.w); }
+  if (r.glass) { m.g = new THREE.Mesh(r.glass, matG); m.g.matrixAutoUpdate = false; m.g.updateMatrix(); m.g.renderOrder = 1; scene.add(m.g); }
   meshes.set(key, m);
 }
 function neighborsReady(cx, cz) { const w = game.w; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!w.chunks.has(ck(cx + a, cz + b))) return false; return true; }

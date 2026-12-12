@@ -4680,6 +4680,10 @@ defB('copper_ore', 'Copper ore', { hard: 6, tool: 'pick', tier: 2 });
 defB('iron_ore', 'Iron ore', { hard: 7, tool: 'pick', tier: 3 });
 defB('brick', 'Brick', { hard: 5, tool: 'pick', tier: 1 });
 defB('glass', 'Glass', { opaque: false, cutout: true, hard: .5, drop: null });
+// stained glass: see-through coloured panes in lead frames; torch, lava and lamp light that passes through takes the pane's colour (light slot glassTint)
+const SGLASS = [['red', [222, 58, 52], 10, [['red_dye', 1]]], ['amber', [238, 150, 48], 11, [['red_dye', 1], ['yellow_dye', 1]]], ['yellow', [242, 214, 66], 12, [['yellow_dye', 1]]],
+  ['green', [78, 190, 88], 13, [['yellow_dye', 1], ['blue_dye', 1]]], ['blue', [66, 118, 232], 14, [['blue_dye', 1]]], ['purple', [162, 88, 222], 15, [['red_dye', 1], ['blue_dye', 1]]]];
+for (const [c, , h] of SGLASS) defB('stained_glass_' + c, c[0].toUpperCase() + c.slice(1) + ' stained glass', { opaque: false, cutout: true, hard: .5, drop: null, glassTint: h, tex: 'sglass_' + c });
 defB('concrete', 'Concrete', { hard: 6, tool: 'pick', tier: 1 });
 defB('metal_block', 'Iron block', { hard: 8, tool: 'pick', tier: 3 });
 defB('thatch', 'Thatch', { hard: .7 });
@@ -4920,6 +4924,7 @@ const RECIPES = [
   ['bucket', 1, [['iron_ingot', 3]], 'bench'],
   ...CRYS.map(c => ['lamp_' + c[0], 2, [[c[0] + '_crystal', 1], ['glass', 2]], 'bench']), ['lamp_void', 2, [['amethyst', 2], ['glass', 2]], 'bench'], ['gold_block', 1, [['gold_ingot', 4]], 'bench'], ['dense_leaves', 4, [['fiber', 4]], 'hand'], ['pine_foliage', 2, [['dense_leaves', 2], ['stick', 1]], 'hand'], ['autumn_red', 2, [['dense_leaves', 2], ['red_dye', 1]], 'hand'], ['autumn_gold', 2, [['dense_leaves', 2], ['yellow_dye', 1]], 'hand'], ['autumn_orange', 2, [['dense_leaves', 2], ['red_dye', 1], ['yellow_dye', 1]], 'hand'], ['snowy_foliage', 2, [['pine_foliage', 2], ['snowball', 1]], 'hand'], ['packed_snow', 1, [['snowball', 4]], 'hand'], ['moss_block', 1, [['moss_clump', 4]], 'hand'], ['bark_block', 4, [['log', 1]], 'hand'], ['cosmic_compass', 1, [['gold_ingot', 2], ['stardust', 1], ['glass', 1], ['amethyst', 1]], 'bench'], ...CRYS.map(c => ['xmas_tree', 1, [['log', 2], ['pine_leaves', 4], ['gold_ingot', 1], [c[0] + '_crystal', 2]], 'bench']), ['silver_block', 1, [['silver_ingot', 4]], 'bench'], ['star_lamp', 4, [['stardust', 1], ['glass', 4]], 'bench'], ['pearl_lamp', 2, [['cosmic_pearl', 1], ['silver_ingot', 2], ['glass', 1]], 'bench'], ['voidheart_pick', 1, [['voidheart', 2], ['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidheart_sword', 1, [['voidheart', 2], ['voidsteel_ingot', 2], ['stick', 1]], 'bench'],
   ['red_dye', 2, [['flower_red', 1]], 'chem'], ['yellow_dye', 2, [['flower_yellow', 1]], 'chem'], ['blue_dye', 2, [['flower_blue', 1]], 'chem'],
+  ...SGLASS.map(([c, , , d]) => ['stained_glass_' + c, 4, [['glass', 4], ...d], 'bench']),
 ].map(([o, n, ins, st]) => ({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st }));
 const STATIONS = { hand: 'Hands', bench: 'Workbench', chem: 'Chemist bench', kiln: 'Forge', fire: 'Campfire', rack: 'Drying rack' };
 // forge: input -> [output, count, seconds]; fuel: items smelted per piece of fuel
@@ -5035,6 +5040,8 @@ function buildArt() {
   drawTile('farmland_wet', furrow('#4e3824', true));
   for (let i = 0; i < 4; i++) drawTile('wheat' + i, (x, y, r) => { const top = 15 - (4 + i * 3.5); for (const bx of [2, 5, 8, 11, 14]) { if (x === bx && y > top) return jit(hexRGB(i === 3 ? '#c9a63a' : i === 2 ? '#a7b048' : '#6fae3e'), r, .15); if (i >= 2 && Math.abs(x - bx) <= 1 && y > top - 3 && y <= top + 1) return jit(hexRGB(i === 3 ? '#e2c25a' : '#b9c25c'), r, .18); } return [0, 0, 0, 0]; });
   drawTile('brick', (x, y, r) => { const row = y >> 2, off = row % 2 ? 4 : 0; if (y % 4 === 3 || (x + off) % 8 === 7) return jit(hexRGB('#c8c0b2'), r, .05); return jit(hexRGB('#a24a32'), r, .12); });
+  for (const [c, k] of SGLASS) drawTile('sglass_' + c, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 || (x === 7 && y > 0) || (y === 8 && x < 7)) ? [56, 56, 62, 255]
+    : (x - y === 3 || x - y === 5) && x > 8 && x < 14 && y < 8 ? [Math.min(255, k[0] + 70), Math.min(255, k[1] + 70), Math.min(255, k[2] + 70), 215] : [k[0] * (.9 + ((x * 7 + y * 13) % 5) * .03) | 0, k[1] * (.9 + ((x * 5 + y * 11) % 5) * .03) | 0, k[2], 128]);
   drawTile('glass', (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15) ? [210, 228, 235, 255] : (x - y === 3 || x - y === 5) && x > 3 && x < 12 ? [255, 255, 255, 200] : [200, 230, 240, 45]);
   drawTile('concrete', (x, y, r) => jit(hexRGB('#b8b6b0'), r, .04));
   drawTile('metal_block', (x, y, r) => { let c = jit(hexRGB('#b9c0c6'), r, .04); if (x === 0 || y === 0) c = sh(c, 1.15); if (x === 15 || y === 15) c = sh(c, .7); if ((x === 2 || x === 13) && (y === 2 || y === 13)) c = hexRGB('#6d757c'); return c; });
@@ -6098,6 +6105,7 @@ class World {
 
 // ===== Mesher =====
 const PLANT_BOX = [[.15, .15, .85, .85], [.85, .15, .15, .85]];
+const SG_TILE = new Set(BLOCKS.filter(b => b.glassTint).map(b => b.faces[0]));
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
 const GQ = 16, gq = v => Math.round(v * GQ) / GQ;
@@ -6106,21 +6114,23 @@ const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [
 const DIM = [CS, WH, CS];
 function meshChunk(w, c, lod = 0) {
   const ox = c.cx * CS, oz = c.cz * CS, d = c.d;
-  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [];
+  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [], GP = [], GU = [], GL = [], GT = [], GX = [];
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
   const LW = CS + 2, LH = WH + 2, lc = new Float32Array(LW * LW * LH * 2).fill(-1);
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
-    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0, hu = 0;
-    for (const e of ems) { const ax = e.x - wx - .5, ay = e.y - y - .5, az = e.z - wz - .5; if (ax > e.s || ax < -e.s || az > e.s || az < -e.s || ay > e.s || ay < -e.s) continue; const dd = Math.hypot(ax, ay, az); if (dd < e.s && 1 - dd / e.s > bl) { bl = 1 - dd / e.s; hu = e.h || 0; } }
+    const wx = ox + x, wz = oz + z; const sk = w.skyAt(wx, y, wz); let bl = 0, hu = 0, be = null;
+    for (const e of ems) { const ax = e.x - wx - .5, ay = e.y - y - .5, az = e.z - wz - .5; if (ax > e.s || ax < -e.s || az > e.s || az < -e.s || ay > e.s || ay < -e.s) continue; const dd = Math.hypot(ax, ay, az); if (dd < e.s && 1 - dd / e.s > bl) { bl = 1 - dd / e.s; hu = e.h || 0; be = e; } }
+    if (be && bl > .04) { const cx = wx + .5, cy = y + .5, cz = wz + .5, dx = be.x - cx, dy = be.y - cy, dz = be.z - cz, n = Math.ceil(Math.hypot(dx, dy, dz) / .6); // stained glass between the light and this spot tints it
+      for (let k = 1; k < n; k++) { const f = k / n, gb = BLOCKS[w.get(Math.floor(cx + dx * f), Math.floor(cy + dy * f), Math.floor(cz + dz * f))]; if (gb && gb.glassTint) { hu = gb.glassTint; bl *= .85; break; } } }
     bl = Math.min(bl, .99) + hu;
     if (i >= 0 && i < lc.length) { lc[i] = sk; lc[i + 1] = bl; }
     return [sk, bl];
   };
   const quad = (pos, uv, lt, flip, water, t, n) => {
-    const p = water ? WP : P, u = water ? WU : U, l = water ? WL : L, tt = water ? WT : T, ix = water ? WX : X, b = p.length / 3;
+    const gl = !water && SG_TILE.has(t), p = water ? WP : gl ? GP : P, u = water ? WU : gl ? GU : U, l = water ? WL : gl ? GL : L, tt = water ? WT : gl ? GT : T, ix = water ? WX : gl ? GX : X, b = p.length / 3;
     for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); tt.push((t || 0) + 256 * n); }
     if (flip) ix.push(b + 1, b + 2, b + 3, b + 1, b + 3, b); else ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
@@ -6365,11 +6375,11 @@ function meshChunk(w, c, lod = 0) {
     }
   }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
-  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), tris: (X.length + WX.length) / 3 };
+  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), tris: (X.length + WX.length + GX.length) / 3 };
 }
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-let renderer, scene, camera, matO, matW, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
+let renderer, scene, camera, matO, matW, matG, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
 const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
@@ -6381,7 +6391,7 @@ const OREN = ORE_GLOW.length + CRYS.length + GEMS.length;
 const UNI = { uEdge: { value: 200 }, uTexRes: { value: 32 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 }, uReal: { value: 0 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uSwayOn: { value: 1 },
-  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
+  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066', '#ff5a4a', '#ffa03a', '#ffe25a', '#6cf07a', '#5a8cff', '#b46cff'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
 const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;';
@@ -6392,7 +6402,7 @@ float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float rw=sin(dot(p.xz,uWindDir)
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;vec3 dp=p-uPlayer;float pd=length(dp.xz);if(pd<1.5&&dp.y>-.6&&dp.y<1.8){float pf=(1.5-pd)/1.5;o.xz+=dp.xz/max(pd,.05)*pf*.5*h;o.y-=pf*.22*h;}o.y-=length(o.xz)*.3;return o;}
 if(abs(t-uLeafA)<.5||abs(t-uLeafB)<.5){return vec3(sin(uTime*2.1+p.y*1.3+p.x*.7),sin(uTime*1.6+p.x*.9+p.z*.5)*.5,cos(uTime*1.9+p.z*1.1+p.y*.6))*.026*(.25+uWind);}
 return o;}`;
-const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[10];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
+const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[16];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform float uWater;uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
@@ -6409,6 +6419,13 @@ vec4 mv=viewMatrix*wp;vFog=length(mv.xyz);gl_Position=projectionMatrix*mv;}`;
 // PC only: per-pixel relief from the texture's own light and dark, lit by the sun's direction
 const BUMPGL = `if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95){float h0=dot(c.rgb,vec3(.3,.59,.11));float hu=dot(texture2D(map,(o+fract(fu+vec2(.03125,0.0)))/16.0).rgb,vec3(.3,.59,.11));float hv=dot(texture2D(map,(o+fract(fu+vec2(0.0,.03125)))/16.0).rgb,vec3(.3,.59,.11));vec3 bT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 bB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);vec3 bn=normalize(vNb-(bT*(hu-h0)+bB*(hv-h0))*2.6*(1.0-k));bmp=clamp(1.0+dot(bn-vNb,uSunDir)*2.2,.55,1.5);}`;
 const FS = `#include <packing>
+#ifdef GLASS
+#define GLA 0.0
+#define OUTA min(1.0,c.a*1.1+f)
+#else
+#define GLA 1.0
+#define OUTA 1.0
+#endif
 uniform sampler2D map;uniform sampler2D avgMap;uniform float uTexRes;
 #ifdef PBR
 uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform float uPar;
@@ -6457,8 +6474,8 @@ if(pOk&&lvF<.5&&uPar>0.0){float pH=TX(pbrMap,(o+fu)/16.0).a;vec3 v0=normalize(ca
 #endif
 c=TX(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
-float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k);}
-if(c.a<.5)discard;
+float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=texture2D(avgMap,(o+.5)/16.0);c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k*GLA);}
+if(c.a<(GLA>.5?.5:.02))discard;
 if(vry>.5){float mv=sin(vWp.x*.13+sin(vWp.z*.09)*2.0)*sin(vWp.z*.11+sin(vWp.x*.07)*2.0)+.5*sin(vWp.y*.21+vWp.x*.05);c.rgb*=1.0+.045*mv+(rh-.5)*.05;}
 ${PCQ ? '#ifndef PBR\n' + BUMPGL.replace(/vec3 bT=[^;]*;vec3 bB=[^;]*;/, 'vec3 bT=pT;vec3 bB=pB;').replace(/\.03125/g, '(1.0/uTexRes)').replace(/texture2D\(map,/g, 'TX(map,') + '\n#endif' : ''}
 if(vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5&&k<.95&&lvF<.5){vec4 avc=texture2D(avgMap,(o+.5)/16.0);if(avc.a>.95){
@@ -6498,7 +6515,7 @@ if(uReal>.5){col=mix(col,col*vec3(.84,.88,1.16)+vec3(.006,.004,.016),(1.0-smooth
 col=aces(col*(.98+.06*uReal));
 float eD=smoothstep(uEdge*.82,uEdge*.98,length(vWp.xz-cameraPosition.xz));if(eD>0.0&&eD>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uSunCol*vec3(1.05,.92,.78),clamp(vScat*.6,0.0,.6)*uReal);
-gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):1.0);}`;
+gl_FragColor=vec4(mix(col,fogc,f),uWater>.5?min(1.0,a+f):OUTA);}`;
 // depth-only material for the shadow pass (terrain keeps its cut-out leaves and plants)
 const SVS = `attribute float aT;varying vec2 vUv;varying float vT;void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 const SVST = `attribute float aT;uniform float uTime;${SWAYU}varying vec2 vUv;varying float vT;
@@ -6525,6 +6542,7 @@ function initRenderer() {
   varyMark(av);
   const avgTex = new THREE.DataTexture(av, ATW, ATW, THREE.RGBAFormat); avgTex.magFilter = avgTex.minFilter = THREE.NearestFilter; avgTex.needsUpdate = true;
   matO = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: atlasTex }, avgMap: { value: avgTex }, uWater: { value: 0 }, nrmMap: { value: null }, pbrMap: { value: null }, uPar: { value: 0 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true } });
+  matG = new THREE.ShaderMaterial({ uniforms: matO.uniforms, defines: { GLASS: 1 }, vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
   shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
@@ -11878,13 +11896,14 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- world streaming + meshes ----------
 const meshes = new Map(); let RING = [];
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
-function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
+function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w, m.g]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
 function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
 function meshOne(c, lod = 0) {
   const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
-  const m = { o: null, w: null, tris: r.tris, lod };
+  const m = { o: null, w: null, g: null, tris: r.tris, lod };
   if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
   if (r.water) { m.w = new THREE.Mesh(r.water, matW); m.w.matrixAutoUpdate = false; m.w.updateMatrix(); m.w.renderOrder = 2; scene.add(m.w); }
+  if (r.glass) { m.g = new THREE.Mesh(r.glass, matG); m.g.matrixAutoUpdate = false; m.g.updateMatrix(); m.g.renderOrder = 1; scene.add(m.g); }
   meshes.set(key, m);
 }
 function neighborsReady(cx, cz) { const w = game.w; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!w.chunks.has(ck(cx + a, cz + b))) return false; return true; }
