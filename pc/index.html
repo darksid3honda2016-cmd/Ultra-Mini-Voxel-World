@@ -14185,6 +14185,7 @@ function xmPool() {
   const hm = new THREE.ShaderMaterial({ uniforms: { uT: U.uT, uNight: U.uNight }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute vec2 aP; attribute vec3 aC; attribute float aS; uniform float uT, uNight; varying vec3 vC; varying vec2 vU; varying float vA;\n' + XM_TWK + `
 void main() { vec4 c = modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); float b = xmTwk(aP, uT), d = -c.z;
+  if (d < .4) { gl_Position = vec4(2., 2., 2., 1.); vA = 0.; vC = vec3(0.); vU = vec2(0.); return; } // behind or at the camera: skip, or the quad smears across the screen
   vC = aC; if (aP.y > 1.5 && aP.y < 2.5) vC = mix(aC, aC.gbr, .5 + .5 * sin(uT * .8 + aP.x * 6.283));
   c.xy += position.xy * aS * (.55 + .45 * b); vU = position.xy * 2.; vA = b * (.12 + .88 * uNight) * clamp(1. - (d - 40.) / 100., 0., 1.); gl_Position = projectionMatrix * c; }`,
     fragmentShader: 'varying vec3 vC; varying vec2 vU; varying float vA;\nvoid main() { float r = dot(vU, vU), a = exp(-r * 4.) * vA; if (a < .004) discard; gl_FragColor = vec4(vC * a, a); }' });
