@@ -926,7 +926,7 @@ function toast(t) { const d = document.createElement('div'); d.className = 'toas
 
 // ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
 // Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
-// Cross jumps, Circle sneaks (flies down), L3 sprints, R3 picks the block you look at, L1/R1 change hotbar slot,
+// Cross jumps, Circle sneaks (flies down; a quick tap dodges), L3 sprints, R3 picks the block you look at, L1/R1 change hotbar slot,
 // Triangle opens the bag, Square drops one item, D-pad up swaps hands, left rotates logs, right changes build shape,
 // down toggles flying in creative, Options pauses. In menus and the bag the left stick or D-pad moves a pointer,
 // Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes.
@@ -938,7 +938,7 @@ function padLabel(i) { return PAD_LBL[PAD.ps ? 'ps' : 'xb'][i]; }
 function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
 function padHelp() {
   const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
-  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak, fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Tap to dodge, hold to sneak or fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
   el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
 }
 function padRumble(strong, weak, ms) {

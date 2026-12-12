@@ -1,6 +1,6 @@
 // ===== Combat and people: blocking and parrying, dodging, bows, thrown spears; traders, raider camps, base raids =====
 // Block: hold use with a sword, club or shield (a shield also works from the off hand). Block just as a hit lands to parry:
-// no damage, and the attacker staggers back. Dodge (V, the DODGE button, or the controller's View/Create button):
+// no damage, and the attacker staggers back. Dodge (V, the DODGE button, or a quick tap of the controller's Circle / B):
 // a quick dash that nothing can hit. Bow: hold use to draw, let go to shoot (a tap draws fully and shoots by itself).
 // Spear: use to throw it; pick it back up where it lands. Wandering traders swap goods by day. Raider camps hold loot
 // behind a palisade; killing every raider puts out the camp's war fire for good. Every fourth night from day 4 is a
@@ -11,7 +11,7 @@ defI('wooden_shield', 'Wooden shield', tl('shield', 0, 1, 1, 160, { block: .6 })
 defI('iron_shield', 'Iron shield', tl('shield', 0, 1, 2, 480, { block: .82 }));
 for (const [o, n, ins, st] of [['bow', 1, [['stick', 3], ['fiber', 3]], 'bench'], ['arrow', 4, [['flint', 1], ['stick', 1], ['fiber', 1]], 'hand'], ['wooden_shield', 1, [['planks', 3], ['stick', 1]], 'hand'], ['iron_shield', 1, [['iron_ingot', 2], ['planks', 2], ['hide', 1]], 'bench']])
   RECIPES.push({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st });
-const CB = { draw: -1, held: false, blocking: false, blockT: 0, dodgeT: 0, dodgeCd: 0, dash: [0, 0], touchBlock: false, padPrev: false, told: {}, raid: null, lastRaid: 0, warned: 0, trader: null, tradeT: 0, uiT: 0, hud: null };
+const CB = { draw: -1, held: false, blocking: false, blockT: 0, dodgeT: 0, dodgeCd: 0, dash: [0, 0], touchBlock: false, padPrev: false, padT: 0, told: {}, raid: null, lastRaid: 0, warned: 0, trader: null, tradeT: 0, uiT: 0, hud: null };
 const _cbV = new THREE.Vector3(), _cbD = new THREE.Vector3(), _cbF = new THREE.Vector3(), _cbT = new THREE.Vector3(), _cbE = new THREE.Vector3();
 // ----- icons and the held view of the new items
 const CB_ICON = {
@@ -475,7 +475,8 @@ updateMobs = function (dt) {
 function cbInput(dt) {
   CB.dodgeT -= dt; CB.dodgeCd -= dt;
   const play = game.state === 'play' && !P.dead && !P.spectator, it = heldItem();
-  const pd = cbPad(8); if (pd && !CB.padPrev && play) cbDodge(); CB.padPrev = pd;
+  // controller: a quick tap of Circle / B dodges (holding it still sneaks); Create / View is left to the journal
+  const pd = cbPad(1); if (pd && !CB.padPrev) CB.padT = 0; if (pd) CB.padT += dt; if (!pd && CB.padPrev && CB.padT < .25 && play && R().damage) cbDodge(); CB.padPrev = pd;
   const hold = mouse.r || cbPad(6) || CB.touchBlock;
   if (CB.draw >= 0) {
     if (!play || !it || !it.tool || it.tool.type !== 'bow') CB.draw = -1;
