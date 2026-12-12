@@ -186,6 +186,8 @@ defB('cosmic_wood', 'Cosmic wood', { hard: 2.8, tool: 'axe', tex: 'cosmic_bark' 
 defB('cosmic_moss', 'Cosmic moss', { hard: 1, tool: 'shovel', drop: 'dirt', tex: ['cosmic_moss', 'dirt', 'cosmic_moss_side'] }); defB('cosmic_vine', 'Glowvine', Object.assign({}, plant, { drop: null }));
 defB('cosmic_bloom', 'Starbloom', Object.assign({}, plant, { light: 10, lightHue: 6 })); defB('cosmic_fern', 'Nebula fern', Object.assign({}, plant));
 defB('astral_crystal', 'Astral crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 5 }); defB('void_crystal', 'Void crystal', { hard: 2.2, tool: 'pick', tier: 1, light: 9, lightHue: 6 });
+// a beeswax candle: a small warm light for tables, shelves and sills (the towns and the castle are full of them)
+defB('candle', 'Candle', { solid: false, opaque: false, shape: 'candle', hard: .2, light: 9 });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]
@@ -311,7 +313,7 @@ const RECIPES = [
   ['copper_head', 1, [['copper_ingot', 3], ['hide', 1]], 'bench'], ['copper_armor', 1, [['copper_ingot', 6], ['hide', 2]], 'bench'], ['copper_legs', 1, [['copper_ingot', 5], ['hide', 1]], 'bench'], ['copper_feet', 1, [['copper_ingot', 2], ['hide', 1]], 'bench'],
   ['iron_pick', 1, [['iron_ingot', 3], ['stick', 2]], 'bench'], ['iron_axe', 1, [['iron_ingot', 2], ['stick', 2]], 'bench'], ['iron_sword', 1, [['iron_ingot', 2], ['stick', 1]], 'bench'],
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
-  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['table', 1, [['planks', 4], ['stick', 2]], 'bench'], ['chair', 2, [['planks', 3], ['stick', 2]], 'bench'], ['bookshelf', 1, [['planks', 4], ['fiber', 3]], 'bench'], ['barrel', 1, [['planks', 5], ['copper_ingot', 1]], 'bench'], ['crate', 1, [['planks', 6], ['iron_ingot', 1]], 'bench'], ['rug', 2, [['hide', 2], ['flower_red', 1]], 'bench'],
+  ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['candle', 3, [['torch', 1], ['fiber', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['table', 1, [['planks', 4], ['stick', 2]], 'bench'], ['chair', 2, [['planks', 3], ['stick', 2]], 'bench'], ['bookshelf', 1, [['planks', 4], ['fiber', 3]], 'bench'], ['barrel', 1, [['planks', 5], ['copper_ingot', 1]], 'bench'], ['crate', 1, [['planks', 6], ['iron_ingot', 1]], 'bench'], ['rug', 2, [['hide', 2], ['flower_red', 1]], 'bench'],
   ['spikes', 3, [['flint', 3], ['stick', 2]], 'bench'], ['palisade', 4, [['log', 2], ['flint', 1]], 'bench'], ['dart_turret', 1, [['cobble', 4], ['bronze_ingot', 1], ['flint', 2]], 'bench'], ['alarm_bell', 1, [['copper_ingot', 2], ['tin_ingot', 1], ['stick', 1]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
   ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
@@ -511,6 +513,8 @@ function buildArt() {
   drawTile('brazier_lit', (x, y, r) => (x < 2 || y < 2 || x > 13 || y > 13) ? cob(x, y, r) : jit(hexRGB(r() < .5 ? '#ff7a2a' : '#ffd060'), r, .2));
   drawTile('gate', (x, y, r) => (x % 5 === 2 || y === 1 || y === 14) ? jit(hexRGB('#5a5f66'), r, .15) : [0, 0, 0, 0]);
   drawTile('lantern', (x, y, r) => (x < 2 || x > 13 || y < 2 || y > 13) ? hexRGB('#3a3d42') : jit(hexRGB('#ffc860'), r, .12));
+  drawTile('candle', (x, y, r) => { const drip = (x === 3 && y < 6) || (x === 11 && y < 4) || (x === 7 && y < 9); return jit(hexRGB(drip ? '#fff6dc' : y < 2 ? '#f4e2b8' : '#e8d2a0'), r, .06); });
+  drawTile('candle_flame', (x, y) => { const d = Math.hypot(x - 7.5, (y - 9) * .7); return hexRGB(d < 2.5 ? '#fff6c8' : d < 5 ? '#ffc040' : '#ff7a1a'); });
   drawTile('charge', (x, y, r) => { if (y < 3 && x > 6 && x < 9) return hexRGB('#ddd'); return jit(hexRGB((x + y) % 6 < 2 ? '#c8372d' : '#6a2a1a'), r, .1); });
   // ---- 32 px high-detail materials: 1 m block built from 3 cm texels with material layers, fine cracks and moss ----
   const N2 = (x, y, sc) => vn(x, y, sc);

@@ -524,6 +524,7 @@ class World {
         if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
         if (b.shape === 'campfire') return [[.05, 0, .05, .95, .4, .95]];
         if (b.shape === 'lantern') return [[.3, 0, .3, .7, .6, .7]];
+        if (b.shape === 'candle') return [[.38, 0, .38, .62, .42, .62]];
         if (b.shape === 'charge') return [[.25, 0, .25, .75, .5, .75]];
         return [[0, 0, 0, 1, 1, 1]];
     }
@@ -745,6 +746,8 @@ function meshChunk(w, c, lod = 0) {
       else if (b.shape === 'door') { const Td = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [Td, 1, 1]] : [[0, 0, 0], [1, 1, Td]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
       else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
+      else if (b.shape === 'candle') { const T6 = Array(6).fill(tile('torch_iron')), C6 = Array(6).fill(tile('candle_flame'));
+        box(x, y, z, [.36, 0, .36], [.64, .04, .64], T6, null, lt); box(x, y, z, [.42, .04, .42], [.58, .3, .58], F6, null, lt); box(x, y, z, [.49, .3, .49], [.51, .34, .51], T6, null, lt); box(x, y, z, [.47, .33, .47], [.53, .42, .53], C6, null, [lt[0], 1]); }
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
       else if (b.shape === 'boxes') { for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
       else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }

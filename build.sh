@@ -14,7 +14,7 @@ build() {
   echo '};</script>'
   echo '<script>'
   echo '"use strict";'
-  cat core.js octree.js world.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js seeds.js texpacks.js main.js
+  cat core.js octree.js world.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js main.js
   echo '</script>'
   echo '</body></html>'
 }
