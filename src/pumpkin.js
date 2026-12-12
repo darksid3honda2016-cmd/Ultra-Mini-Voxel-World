@@ -153,8 +153,9 @@ mobModel = function (type) { return type === 'pumpkinhead' ? pumpkinModel() : _p
 // ----- moving lights: up to four go to the world shader each frame -----
 const PKH_L = [], _pkV = new THREE.Vector3();
 function pkhLight(x, y, z, r, cr, cg, cb) { PKH_L.push([x, y, z, r, cr, cg, cb]); }
+const PKH_HOOKS = []; // other features add their moving lights here (xmas.js)
 function pkhLights(dt) {
-  PKH_L.length = 0;
+  PKH_L.length = 0; for (const f of PKH_HOOKS) f(dt);
   for (const e of mobs) if (e.type === 'pumpkinhead' && e.parts.headGlow) { const f = e.pkF || .8;
     e.parts.headGlow.getWorldPosition(_pkV); pkhLight(_pkV.x, _pkV.y, _pkV.z, 7.5, 1 * f, .45 * f, .1 * f);
     e.parts.lanternGlow.getWorldPosition(_pkV); pkhLight(_pkV.x, _pkV.y, _pkV.z, 8.5, 1.1 * f, .6 * f, .2 * f); }

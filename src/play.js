@@ -96,7 +96,7 @@ function updatePlayer(dt) {
   return moving;
 }
 // ---------- body heat and water ----------
-const BIO_T = { plains: 13, forest: 11, taiga: 1, tundra: -9, mountain: 5, beach: 17, desert: 20 }, BIO_SWING = { desert: 11, beach: 5, tundra: 5 };
+const BIO_T = { plains: 13, forest: 11, taiga: 1, tundra: -9, mountain: 5, beach: 17, desert: 20, xmas: -6 }, BIO_SWING = { desert: 11, beach: 5, tundra: 5 };
 const BODY = { air: 18, felt: 18, state: 0, fire: 0, fireT: 0, roof: false, walls: 0, shT: 0 };
 const BASE_BLOCKS = new Set(['foundation']);
 function nearBase(x, z, r = 12) { // a stone foundation within r blocks claims the ground: no hostile creatures spawn there

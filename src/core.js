@@ -207,6 +207,17 @@ defB('cobweb', 'Cobweb', Object.assign({}, plant, { hard: .4, drop: 'fiber' }));
 defB('old_fence', 'Old fence', { opaque: false, shape: 'boxes', hard: 1.4, tool: 'axe', tex: 'old_wood', boxes: [[.4, 0, .4, .6, 1.05, .6], [0, .58, .44, 1, .72, .56], [0, .2, .44, 1, .34, .56]] });
 defB('old_fence_z', 'Old fence', { opaque: false, shape: 'boxes', hard: 1.4, tool: 'axe', drop: 'old_fence', tex: 'old_wood', boxes: [[.4, 0, .4, .6, 1.05, .6], [.44, .58, 0, .56, .72, 1], [.44, .2, 0, .56, .34, 1]] });
 defB('gravestone', 'Gravestone', { opaque: false, shape: 'boxes', hard: 3, tool: 'pick', tier: 1, tex: 'grave_stone', boxes: [[.08, 0, .28, .92, .14, .72], [.18, .14, .38, .82, .82, .62], [.3, .82, .38, .7, .96, .62]] });
+// Christmas wonderland (xmas.js): presents with loot inside, candy canes, frozen ponds, gingerbread and icing for the
+// seed 24 villages, and the warm glow hidden in the decorated trees
+defB('gift_red', 'Present', { opaque: false, shape: 'boxes', hard: .5, tex: ['gift_red_top', 'gift_red_top', 'gift_red'], boxes: [[.12, 0, .12, .88, .62, .88], [.08, .6, .08, .92, .72, .92]] });
+defB('gift_blue', 'Present', { opaque: false, shape: 'boxes', hard: .5, tex: ['gift_blue_top', 'gift_blue_top', 'gift_blue'], boxes: [[.2, 0, .2, .8, .5, .8], [.16, .48, .16, .84, .58, .84]] });
+defB('gift_green', 'Present', { opaque: false, shape: 'boxes', hard: .5, tex: ['gift_green_top', 'gift_green_top', 'gift_green'], boxes: [[.06, 0, .26, .94, .42, .74], [.02, .4, .22, .98, .5, .78]] });
+defB('candy_cane', 'Candy cane', { solid: false, opaque: false, shape: 'boxes', hard: .3, tex: 'candy', boxes: [[.44, 0, .44, .56, .82, .56], [.44, .74, .44, .76, .86, .56], [.68, .62, .44, .8, .82, .56]] });
+defB('candy_block', 'Candy cane block', { hard: 1, tool: 'pick', tex: 'candy' });
+defB('ice', 'Ice', { hard: .8, tool: 'pick', drop: null, tex: 'ice' });
+defB('gingerbread', 'Gingerbread', { hard: 1.2, tool: 'axe', tex: 'gingerbread' });
+defB('icing', 'Icing', { hard: .6, tool: 'shovel', tex: 'icing' });
+defB('xmas_glow', 'Glowing pine log', { hard: 2.6, tool: 'axe', drop: 'log', light: 14, lightHue: 2, tex: ['log_top', 'log_top', 'pine_side'] });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
 // crystal spikes that grow out of the gem ores: [key, body, tip, root, glow]

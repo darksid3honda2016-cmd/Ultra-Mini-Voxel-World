@@ -51,6 +51,13 @@ class World {
     let sc = 1, tb = 0, mb = 0; // newer worlds: each seed also sets how big its biomes are and how hot or wet it runs
     if (this.gv !== 1) { const v = this._bv || (this._bv = [.65 + hash3(1, 2, 3, this.seed) * .8, (hash3(4, 5, 6, this.seed) - .5) * .18, (hash3(7, 8, 9, this.seed) - .5) * .18]); sc = v[0]; tb = v[1]; mb = v[2]; }
     const temp = n.fbm2(x / (520 * sc) + 999, z / (520 * sc), 2) + tb, moist = n.fbm2(x / (480 * sc) - 777, z / (480 * sc), 2) + mb;
+    // Christmas wonderland: newer worlds all have one (seed 24 is nothing else); it keeps to dry, snowy ground
+    const xm = this.gv >= 5 ? this.xmasF(x, z) : 0;
+    if (xm > .5) {
+      if (h < SEA + 2 && !river) h = lerp(h, SEA + 2 + Math.abs(hills) * 3, sstep(.5, .8, xm));
+      if (this.seed === 24 && h > SEA + 30) h = SEA + 30 + (h - SEA - 30) * .4;
+      return { h: Math.floor(clamp(h, 3, WH - 6)), bio: 'xmas', temp: Math.min(temp, -.2), moist, river, xm };
+    }
     let bio = 'plains', vol = 0;
     if (this.gv !== 1) { // newer worlds: volcanic peaks, low swamps and hot jungles
       const v = n.n2(x / (340 * sc) + 222, z / (340 * sc) - 88);
@@ -64,6 +71,17 @@ class World {
     return { h, bio, temp, moist, river };
   }
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).bio; }
+  // how strongly (0 to 1) a spot is Christmas wonderland. Every newer world has a big wonderland 220 to 480 blocks from the
+  // centre, with its direction, distance, size and outline set by the seed, plus smaller ones scattered further out.
+  // Seed 24 is Christmas everywhere.
+  xmasF(x, z) {
+    if (this.seed === 24) return 1;
+    const S = this.seed, a = hash3(31, 7, 5, S) * 6.2832, D = 220 + hash3(9, 31, 2, S) * 260, R = 72 + hash3(3, 3, 41, S) * 46, n = this.nz;
+    const d = Math.hypot(x - Math.cos(a) * D, z - Math.sin(a) * D) / (R * (1 + .32 * n.n2(x / 45 + 71, z / 45 - 13)));
+    let f = d < .82 ? 1 : d > 1 ? 0 : (1 - d) / .18;
+    const v = n.n2(x / 420 + 3331, z / 420 - 1717); if (v > .6) f = Math.max(f, Math.min(1, (v - .6) / .07));
+    return f;
+  }
   // ---------- access ----------
   chunkAt(x, z) { return this.chunks.get(ck(Math.floor(x / CS), Math.floor(z / CS))); }
   get(x, y, z) {
@@ -135,7 +153,8 @@ class World {
         if (y <= 1) id = B.deepstone; // no unbreakable floor: digging through it opens the next layer down
         else if (y <= h) {
           const dp = h - y;
-          if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
+          if (col.bio === 'xmas') id = dp === 0 ? (h >= SEA ? B.snow : B.gravel) : dp < 4 ? B.dirt : B.stone;
+          else if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
           else if (col.bio === 'volcanic') id = dp === 0 ? (col.vol > .86 ? B.magma : hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
           else if (col.bio === 'swamp') id = dp < 2 ? (h >= SEA ? (o.n2(wx / 5, wz / 5) > .15 ? B.mud : B.grass) : B.mud) : dp < 4 ? B.clay : dp < 6 ? B.dirt : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
@@ -163,7 +182,7 @@ class World {
             if (!cave && y < h - 8) cave = n.n3(wx / 46 + 90, y / 26, wz / 46) > .6;
             if (cave) id = y <= 5 ? (this.gv >= 3 && o.n2(wx / 70 + 13, wz / 70 - 41) > .15 ? B.lava : B.water) : B.air;
           }
-        } else if (y <= SEA) id = B.water;
+        } else if (y <= SEA) id = y === SEA && col.bio === 'xmas' ? B.ice : B.water;
         d[cidx(lx, y, lz)] = id;
       }
     }
@@ -208,6 +227,12 @@ class World {
         continue;
       }
       if (col.bio === 'volcanic') { if (this.gv >= 3 && col.vol > .9 && lx > 0 && lz > 0 && lx < CS - 1 && lz < CS - 1 && top[lx + 1 + lz * CS] >= y && top[lx - 1 + lz * CS] >= y && top[lx + (lz + 1) * CS] >= y && top[lx + (lz - 1) * CS] >= y) { st(lx, y, lz, B.lava); continue; } if (s === B.basalt && r < .012) st(lx, y + 1, lz, B.deadbush); continue; }
+      if (col.bio === 'xmas') { // snowy pines, little candy canes and the odd present (the decorated groves come from xmas.js)
+        if (s !== B.snow) continue;
+        if (inner && r < .024) { this.pineTree(st, lx, y + 1, lz, r2, r2 < .55 ? B.snow_leaves : B.pine_leaves); continue; }
+        if (r < .031) st(lx, y + 1, lz, B.candy_cane); else if (r < .0318) st(lx, y + 1, lz, [B.gift_red, B.gift_blue, B.gift_green][(r2 * 3) | 0]);
+        continue;
+      }
       if (s === B.grass || s === B.snow) {
         const forest = col.bio === 'forest', pine = col.bio === 'taiga' || col.bio === 'tundra' || col.bio === 'mountain' || col.temp < -.15;
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;

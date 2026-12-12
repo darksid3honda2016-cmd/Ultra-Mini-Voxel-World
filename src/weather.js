@@ -224,7 +224,7 @@ function skyVox(cp, day, dusk, hor, rainAmt, moonLit) {
 // coloured by biome (forest cells get a canopy bump, high peaks get snow, the sea sits at sea level). Built a few
 // rows a frame around the player and rebuilt after moving 64 m; anything inside the loaded area is cut away.
 const FARL = { mesh: null, cx: 1e9, cz: 1e9, job: null, w: null };
-const FAR_COL = { plains: [94, 154, 58], forest: [52, 112, 40], beach: [220, 207, 150], desert: [217, 201, 138], tundra: [226, 234, 240], taiga: [70, 112, 72], mountain: [128, 128, 122], jungle: [40, 118, 38], swamp: [74, 104, 52], volcanic: [58, 54, 52] };
+const FAR_COL = { plains: [94, 154, 58], forest: [52, 112, 40], beach: [220, 207, 150], desert: [217, 201, 138], tundra: [226, 234, 240], xmas: [236, 242, 248], taiga: [70, 112, 72], mountain: [128, 128, 122], jungle: [40, 118, 38], swamp: [74, 104, 52], volcanic: [58, 54, 52] };
 function farTick(w, cp, day) {
   if (!w || w.layer || game.map || !w.column) { if (FARL.mesh) FARL.mesh.visible = false; return; }
   if (!FARL.mesh) {
