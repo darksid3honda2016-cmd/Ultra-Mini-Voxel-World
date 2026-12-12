@@ -554,6 +554,7 @@ function frame(now) {
   const lightHere = Math.max(skyHere * (.15 + .85 * game.dayL), w.blockLightAt(camPos.x, camPos.y, camPos.z), UNI.uHeld.value);
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
   updateParticles(dt); updateFlames(dt); updateComics(dt);
+  fxLeaves(dt, camPos);
   AMB.t -= dt; if (AMB.t <= 0) { AMB.t = .5; AMB.fire = 99; AMB.bio = w.biomeAt(P.pos.x, P.pos.z); for (const l of w.lights.values()) { const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id === B.campfire || id === B.brazier_lit || id === B.torch) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - 1, l.z - P.pos.z) * (id === B.torch ? 2.2 : 1); if (d < AMB.fire) AMB.fire = d; } } }
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day, bio: AMB.bio, fire: AMB.fire });
   if (st === 'play' || st === 'ui') updateHUD(dt);

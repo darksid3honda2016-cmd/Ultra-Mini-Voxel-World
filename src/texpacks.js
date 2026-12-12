@@ -4,10 +4,12 @@
 // albedo, normal, roughness, metallic, ao, height and emissive. A missing map falls back to a default, a missing material falls back to the
 // pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
-const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, busy: false, msg: '', cur: null, glow0: null, avg0: null };
+const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
 const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
+const TP_REALMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-realistic', name: 'Realistic', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 256, inherits: 'ultra-mini-hd',
+  description: 'Normal, roughness and depth maps made from the game\'s own art, soft sun shadows, shiny water and metal, glossy stone in the rain, and photo-style colour. PC only.' };
 const TP_DEFMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-default', name: 'Ultra Mini Default', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 32, description: 'The game\'s own drawn pixel art.' };
 // material ID for an atlas tile: ores are terrain.ore.*, crystals objects.crystal.*, the rest by kind
 function tpId(n) {
@@ -73,6 +75,7 @@ function tpDb() {
 async function tpDbOp(mode, fn) { const db = await tpDb(); return new Promise((res, rej) => { const t = db.transaction('packs', mode), s = t.objectStore('packs'), q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); }
 async function tpDiscover() {
   const list = [tpWrap('builtin:ultra-mini-default', 'built-in', TP_DEFMAN, null, null, { procedural: true, mats: {} })], br = window.umvPacks;
+  if (!TP.phone) list.push(tpWrap('builtin:realistic', 'built-in', TP_REALMAN, async () => { throw new Error('built in'); }, () => false, { real: true, mats: {} }));
   try {
     if (br && !TP.phone) for (const e of await br.list()) { let m = null; try { m = JSON.parse(e.manifest); } catch (x) { }
       if (m && m.procedural) continue; const files = new Set(e.files || []);
@@ -124,6 +127,30 @@ function tpAutoNormal(src, w, h, s) { // RGBA top-down -> normal RGBA, height fr
     const il = 1 / Math.hypot(dx, dy, 1), o = (y * w + x) * 4; out[o] = (-dx * il * .5 + .5) * 255; out[o + 1] = (dy * il * .5 + .5) * 255; out[o + 2] = (il * .5 + .5) * 255; out[o + 3] = 255; }
   return out;
 }
+function tpBox(src, n, r) { // wrapping box blur, run twice (rows then columns) so the result is close to a soft tent
+  const a = new Float32Array(n * n), b = new Float32Array(n * n), d = 1 / (2 * r + 1);
+  for (let y = 0; y < n; y++) { let s = 0; for (let k = -r; k <= r; k++) s += src[y * n + ((k + n) % n)]; for (let x = 0; x < n; x++) { a[y * n + x] = s * d; s += src[y * n + (x + r + 1) % n] - src[y * n + (x - r + n) % n]; } }
+  for (let x = 0; x < n; x++) { let s = 0; for (let k = -r; k <= r; k++) s += a[((k + n) % n) * n + x]; for (let y = 0; y < n; y++) { b[y * n + x] = s * d; s += a[((y + r + 1) % n) * n + x] - a[((y - r + n) % n) * n + x]; } }
+  return b;
+}
+// [roughness, extra roughness in the dark parts, metal, bump strength] by kind of block
+function tpClass(n) {
+  return /^(metal_block|gold_block|silver_block|bell|gate|torch_iron|lantern|anvil|iron_block|copper_block)$/.test(n) ? [.16, .22, .95, 1] : /glass|^ice|packed_ice|^crys_|crystal|^lamp_/.test(n) ? [.05, .05, 0, .4]
+    : n === 'obsidian' ? [.12, .15, 0, 1.2] : /_ore$/.test(n) ? [.72, .2, 0, 2.6] : /snow/.test(n) ? [.6, .15, 0, .9] : /^(mud|clay|farmland_wet)$/.test(n) ? [.5, .2, 0, 1.2]
+    : /plank|^log_|pine_side|bookshelf|crate|chest|barrel|bench|door|^bed/.test(n) ? [.62, .25, 0, 2] : /stone|cobble|brick|basalt|bedrock|concrete|ash/.test(n) ? [.72, .22, 0, 2.6]
+    : /^(sand|red_sand|dirt|coarse_dirt|gravel|grass_side|grass_top|farmland)$/.test(n) ? [.9, .08, 0, 1.6] : [.8, .15, 0, 1.6];
+}
+function tpReal(A, S, X, Y, res, n, N, P) { // height from brightness, rounded over about one art pixel, then normal, AO, roughness and metal from it
+  const L = new Float32Array(res * res); let mn = 1, mx = 0;
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const o = ((Y + y) * S + X + x) * 4, l = (A[o] * .2126 + A[o + 1] * .7152 + A[o + 2] * .0722) / 255; L[y * res + x] = l; if (A[o + 3] > 128) { if (l < mn) mn = l; if (l > mx) mx = l; } }
+  const H = tpBox(L, res, Math.max(1, Math.round(res / TS * .6))), Hb = tpBox(H, res, Math.max(2, res >> 3)), rg = mx - mn > .02 ? 1 / (mx - mn) : 0;
+  const [r0, rv, m0, st] = tpClass(n), oreM = /_ore$/.test(n) && /gold|silver|iron|copper|tin|voidsteel/.test(n), k = .5 * res / TS * st * rg;
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const i = y * res + x, o = ((Y + y) * S + X + x) * 4, h = Math.min(1, Math.max(0, (H[i] - mn) * rg));
+    const dx = (H[y * res + (x + 1) % res] - H[y * res + (x + res - 1) % res]) * k, dy = (H[((y + 1) % res) * res + x] - H[((y + res - 1) % res) * res + x]) * k, il = 1 / Math.hypot(dx, dy, 1);
+    N[o] = (-dx * il * .5 + .5) * 255; N[o + 1] = (dy * il * .5 + .5) * 255; N[o + 2] = (il * .5 + .5) * 255; N[o + 3] = 255;
+    const cav = Math.min(1, Math.max(0, (Hb[i] - H[i]) * rg * 3)), fl = /_ore$/.test(n) ? Math.min(1, Math.max(0, (h - .62) / .25)) : 0;
+    P[o] = (r0 + rv * (1 - h)) * (1 - fl * .6) * 255; P[o + 1] = (oreM ? fl * .85 : m0) * 255; P[o + 2] = (1 - .55 * cav) * 255; P[o + 3] = h * 255; }
+}
 function tpMips(top, S, alphaW) { // flip to the GL row order and build every mip level with 2x2 boxes, which never cross a tile edge
   const row = S * 4, L0 = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) L0.set(top.subarray((S - 1 - y) * row, (S - y) * row), y * row);
   const mips = [{ data: L0, width: S, height: S }]; let src = L0, w = S;
@@ -142,7 +169,7 @@ function tpTexture(mips, useMips) {
   t.needsUpdate = true; t.onUpdate = () => { t.mipmaps = []; t.image = { data: null, width: t.image.width, height: t.image.height }; }; // the GPU has it now
   return t;
 }
-async function tpBuild(merged, res, pbr, step) {
+async function tpBuild(merged, res, pbr, step, real) {
   const S = res * ATW, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
   const cv = mk(), x = cv.getContext('2d'), gcv = mk(), gx = gcv.getContext('2d');
   for (const [c, s] of [[x, atlas], [gx, glowCv]]) { c.imageSmoothingEnabled = res < TS; c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, S, S); }
@@ -170,6 +197,7 @@ async function tpBuild(merged, res, pbr, step) {
       for (let y = 0; y < res; y++) for (let xx = 0; xx < res; xx++) { const o = ((Y + y) * S + X + xx) * 4; P[o] = r0; P[o + 1] = m0; P[o + 2] = 255; P[o + 3] = 128; }
       const nm = imgs.get(t + ':normal');
       if (nm) put(N, X, Y, grab(nm), res, -1);
+      else if (real) tpReal(A, S, X, Y, res, n, N, P);
       else if (imgs.get(t + ':albedo')) { const src = A.slice(0, 0), w = res, buf = new Uint8ClampedArray(res * res * 4);
         for (let y = 0; y < res; y++) buf.set(A.subarray(((Y + y) * S + X) * 4, ((Y + y) * S + X + res) * 4), y * res * 4);
         put(N, X, Y, tpAutoNormal(buf, w, w, 2 * Math.sqrt(res / 32)), w, -1); }
@@ -179,14 +207,16 @@ async function tpBuild(merged, res, pbr, step) {
   for (const im of imgs.values()) im.close && im.close();
   const gl2 = renderer.capabilities.isWebGL2, am = tpMips(A, S, true);
   const avg = am[Math.round(Math.log2(res))].data.slice();
-  return { res, A: tpTexture(am, gl2), G: tpTexture(tpMips(G, S, false), false), N: N && tpTexture(tpMips(N, S, false), gl2), P: P && tpTexture(tpMips(P, S, false), gl2), avg, hasH, warn, gl2 };
+  return { res, A: tpTexture(am, gl2), G: tpTexture(tpMips(G, S, false), false), N: N && tpTexture(tpMips(N, S, false), gl2), P: P && tpTexture(tpMips(P, S, false), gl2), avg, hasH: real ? true : hasH, warn, gl2, real: !!real };
 }
+const tpPar = t => !t || !t.hasH ? 0 : t.real ? (TP.ultra ? .025 : 0) : .03; // Realistic keeps its depth maps; parallax is the Ultra switch
 function tpSwap(t) {
   const u = matO.uniforms, avgT = u.avgMap.value, old = TP.cur;
   if (!TP.glow0) { TP.glow0 = UNI.uGlowMap.value; TP.avg0 = avgT.image.data.slice(); }
   if (!t) { u.map.value = atlasTex; UNI.uGlowMap.value = TP.glow0; avgT.image.data.set(TP.avg0); UNI.uTexRes.value = 32; u.nrmMap.value = u.pbrMap.value = null; u.uPar.value = 0; matO.defines = {}; }
-  else { u.map.value = t.A; UNI.uGlowMap.value = t.G; avgT.image.data.set(t.avg); UNI.uTexRes.value = t.res; u.nrmMap.value = t.N; u.pbrMap.value = t.P; u.uPar.value = t.hasH ? .03 : 0;
-    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1 } : {}, t.N ? { PBR: 1 } : {}); }
+  else { u.map.value = t.A; UNI.uGlowMap.value = t.G; avgT.image.data.set(t.avg); UNI.uTexRes.value = t.res; u.nrmMap.value = t.N; u.pbrMap.value = t.P; u.uPar.value = tpPar(t);
+    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1 } : {}, t.N ? { PBR: 1 } : {}, t.real ? { REAL: 1 } : {}); }
+  UNI.uReal.value = t && t.real ? 1 : 0;
   avgT.needsUpdate = true; matO.needsUpdate = true; TP.cur = t;
   if (old) for (const k of ['A', 'G', 'N', 'P']) old[k] && old[k].dispose();
 }
@@ -204,9 +234,9 @@ async function tpApply(key) {
       if (inh && inh !== 'ultra-mini-default' && !cur) pk.warnings.push('it builds on "' + inh + '", which is not installed, so Ultra Mini Default fills the gaps'); }
     const merged = new Map(); for (const c of chain) for (const id in c.mats) { const t = tpTile(id); if (t !== undefined) merged.set(t, { pk: c, m: c.mats[id] }); }
     if (pk.procedural && TP.res === 32) tpSwap(null);
-    else { const t = await tpBuild(merged, TP.res, TP.pbr && !pk.procedural && !TP.phone, (d, n) => { if (d % 10 === 0 || d === n) { TP.msg = 'Loading ' + name + '… ' + Math.round(d / n * 100) + '%'; tpUI(true); } });
+    else { const t = await tpBuild(merged, TP.res, !TP.phone && (pk.real || TP.pbr && !pk.procedural), (d, n) => { if (d % 10 === 0 || d === n) { TP.msg = 'Loading ' + name + '… ' + Math.round(d / n * 100) + '%'; tpUI(true); } }, pk.real);
       tpSwap(t); if (t.warn.length) pk.warnings.push(...t.warn); }
-    TP.active = key; LS.set('umv_texpack', JSON.stringify({ key, res: TP.res, pbr: TP.pbr }));
+    TP.active = key; tpSave();
     TP.msg = name + ' is on at ' + TP.res + ' px' + (pk.warnings.length ? '. ' + pk.warnings.length + ' note' + (pk.warnings.length > 1 ? 's' : '') + ' below' : '') + '.';
   } catch (e) { TP.msg = name + ' wasn\'t applied: ' + String(e && e.message || e).slice(0, 400); }
   TP.busy = false; tpUI();
@@ -239,7 +269,7 @@ const tpUrls = [];
 function tpImgEl(blob, d, cls) { const u = URL.createObjectURL(blob); tpUrls.push(u); const i = new Image(); i.className = cls; i.alt = ''; i.src = u; d.appendChild(i); }
 async function tpThumb(pk, d) {
   if (!pk) return;
-  if (pk.procedural) { const c = tileCanvas(TILES.grass_side); c.className = 'tlT'; d.appendChild(c); return; }
+  if (pk.procedural || pk.real) { const c = tileCanvas(TILES[pk.real ? 'stone' : 'grass_side']); c.className = 'tlT'; d.appendChild(c); return; }
   const p = pk.manifest.thumbnail; if (!tpSafe(p) || tpKind(p) !== 'img' || (pk.has && !pk.has(p))) return;
   try { tpImgEl(await pk.read(p), d, 'tlT'); } catch (e) { }
 }
@@ -247,7 +277,7 @@ async function tpPreview(key) {
   const pk = TP.packs.find(p => p.key === key), box = $('tlPrev'); if (!pk) return;
   while (tpUrls.length) URL.revokeObjectURL(tpUrls.pop()); box.innerHTML = '<h3>' + tpEsc(pk.manifest.name || pk.manifest.id) + '</h3>';
   const grid = document.createElement('div'); grid.className = 'tlGrid'; box.appendChild(grid);
-  if (pk.procedural) { for (const n of ['grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'log_side', 'leaves', 'planks', 'magma', 'gold_ore', 'amethyst_ore', 'brick']) { const f = document.createElement('figure'), c = tileCanvas(TILES[n]); c.className = 'tlP'; f.appendChild(c); f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(tpId(n)) + '</figcaption>'); grid.appendChild(f); } return; }
+  if (pk.procedural || pk.real) { if (pk.real) box.insertAdjacentHTML('beforeend', '<p class="note">Made in code from the art below and the HD pack: normal, roughness, metal, ambient occlusion and depth maps.</p>'); for (const n of ['grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'log_side', 'leaves', 'planks', 'magma', 'gold_ore', 'amethyst_ore', 'brick']) { const f = document.createElement('figure'), c = tileCanvas(TILES[n]); c.className = 'tlP'; f.appendChild(c); f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(tpId(n)) + '</figcaption>'); grid.appendChild(f); } return; }
   if (pk.ok) await tpMaterials(pk);
   if (!pk.ok) { box.insertAdjacentHTML('beforeend', '<p class="tlErr">' + pk.errors.slice(0, 8).map(tpEsc).join('<br>') + '</p>'); tpUI(); return; }
   const ids = Object.keys(pk.mats).filter(i => pk.mats[i] && tpSafe(pk.mats[i].albedo) && tpKind(pk.mats[i].albedo) === 'img').slice(0, 16);
@@ -267,17 +297,21 @@ function tpPhone() {
   tpMeter();
   for (const [after, id] of [['tGrass', 'tTex'], ['sGrass', 'sTex']]) if ($(after)) {
     $(after).insertAdjacentHTML('afterend', `<label class="f" for="${id}">Block textures</label><select id="${id}"><option value="32">32 px (standard)</option><option value="64">64 px (HD test)</option></select>
-      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}F" style="width:auto;flex:none;margin:0"> Show the speed meter</label>`);
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}F" style="width:auto;flex:none;margin:0"> Show the speed meter</label>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}L" style="width:auto;flex:none;margin:0"> Falling leaves</label>`);
+    $(id + 'L').checked = fxLeafOn(); $(id + 'L').onchange = () => { settings.leaves = $(id + 'L').checked; saveSettings(); for (const x of ['tTexL', 'sTexL']) if ($(x)) $(x).checked = settings.leaves; };
     $(id).value = TP.res; $(id + 'F').checked = fpsOn();
     $(id).onchange = async () => { TP.res = +$(id).value; for (const x of ['tTex', 'sTex']) if ($(x)) $(x).value = TP.res; if (!TP.packs.length) await tpDiscover();
       await tpApply(TP.res === 64 && TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default'); if (TP.msg && /wasn't/.test(TP.msg)) toastMsg(TP.msg); };
     $(id + 'F').onchange = () => { settings.fps = $(id + 'F').checked; saveSettings(); for (const x of ['tTexF', 'sTexF']) if ($(x)) $(x).checked = settings.fps; }; }
 }
+const tpSave = () => LS.set('umv_texpack', JSON.stringify({ key: TP.active, res: TP.res, pbr: TP.pbr, ultra: TP.ultra }));
 const toastMsg = s => { try { if (typeof toast === 'function') toast(s); else console.warn(s); } catch (e) { } };
-function tpSync() { for (const p of ['t', 's']) { if ($(p + 'TexRes')) $(p + 'TexRes').value = TP.res; if ($(p + 'Cap')) $(p + 'Cap').value = settings.fpsCap || 0; if ($(p + 'FpsM')) $(p + 'FpsM').checked = fpsOn(); } if ($('tlRes')) $('tlRes').value = TP.res; }
+function tpSync() { for (const p of ['t', 's']) { if ($(p + 'TexRes')) $(p + 'TexRes').value = TP.res; if ($(p + 'Cap')) $(p + 'Cap').value = settings.fpsCap || 0; if ($(p + 'FpsM')) $(p + 'FpsM').checked = fpsOn();
+    if ($(p + 'Style')) $(p + 'Style').value = /^builtin:(ultra-mini-default|ultra-mini-hd|realistic)$/.test(TP.active) ? TP.active : ''; if ($(p + 'Par')) $(p + 'Par').checked = TP.ultra; if ($(p + 'Ssao')) $(p + 'Ssao').checked = settings.ssao === true; if ($(p + 'Leaf')) $(p + 'Leaf').checked = fxLeafOn(); } if ($('tlRes')) $('tlRes').value = TP.res; }
 function tpBoot() {
   if (!document.head || !document.body || !document.body.insertAdjacentHTML) return;
-  try { const s = JSON.parse(LS.get('umv_texpack') || '{}'); if (TP_RES.includes(s.res)) TP.res = s.res; if (typeof s.pbr === 'boolean') TP.pbr = s.pbr; if (typeof s.key === 'string') TP.want = s.key; } catch (e) { }
+  try { const s = JSON.parse(LS.get('umv_texpack') || '{}'); if (TP_RES.includes(s.res)) TP.res = s.res; if (typeof s.pbr === 'boolean') TP.pbr = s.pbr; TP.ultra = s.ultra === true; if (typeof s.key === 'string') TP.want = s.key; } catch (e) { }
   if (TP.phone) { tpPhone(); if (TP.res !== 32) tpDiscover().then(() => tpApply(TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default')); return; }
   document.head.insertAdjacentHTML('beforeend', `<style>.tlCard{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:10px;margin:8px 0;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
 .tlCard.on{border-color:#7fd17f}.tlThumb{width:72px;height:72px;flex:none;border-radius:6px;overflow:hidden;background:#222}.tlT{width:72px;height:72px;image-rendering:pixelated;display:block}
@@ -306,10 +340,18 @@ function tpBoot() {
     const lb = $(anchor).previousElementSibling, at = where === 'beforebegin' && lb && lb.tagName === 'LABEL' ? lb : $(anchor);
     at.insertAdjacentHTML(where, `<div class="f" style="font-weight:700;margin-top:6px">PC graphics</div>
       <label class="f" for="${p}TexRes">Texture resolution</label><select id="${p}TexRes">${resOpts}</select>
+      <label class="f" for="${p}Style">Texture style</label><select id="${p}Style"><option value="builtin:ultra-mini-default">Standard</option><option value="builtin:ultra-mini-hd">HD</option><option value="builtin:realistic">Realistic (soft shadows, shiny water and metal)</option><option value="" disabled>Other pack (Texture Library)</option></select>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${p}Par" style="width:auto;flex:none;margin:0"> Ultra: parallax depth on Realistic blocks</label>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${p}Ssao" style="width:auto;flex:none;margin:0"> Ultra: screen-space corner shading</label>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${p}Leaf" style="width:auto;flex:none;margin:0"> Falling leaves</label>
       <label class="f" for="${p}Cap">Frame rate limit</label><select id="${p}Cap"><option value="30">30 fps</option><option value="60">60 fps</option><option value="120">120 fps</option><option value="0">No limit</option></select>
       <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${p}FpsM" style="width:auto;flex:none;margin:0"> Show the speed meter</label>
       <button class="btn" id="${p}TexLib">Texture Library (packs and HD)</button>`);
     $(p + 'TexRes').onchange = () => { TP.res = +$(p + 'TexRes').value; tpApply(TP.active); tpSync(); };
+    $(p + 'Style').onchange = async () => { const k = $(p + 'Style').value; if (!k) return; if (!TP.packs.length) await tpDiscover(); if (k !== 'builtin:ultra-mini-default' && TP.res < 128) TP.res = 256; await tpApply(k); tpSync(); if (TP.msg && /wasn't/.test(TP.msg)) toastMsg(TP.msg); };
+    $(p + 'Par').onchange = () => { TP.ultra = $(p + 'Par').checked; if (TP.cur) matO.uniforms.uPar.value = tpPar(TP.cur); tpSave(); tpSync(); };
+    $(p + 'Ssao').onchange = () => { settings.ssao = $(p + 'Ssao').checked; saveSettings(); tpSync(); };
+    $(p + 'Leaf').onchange = () => { settings.leaves = $(p + 'Leaf').checked; saveSettings(); tpSync(); };
     $(p + 'Cap').onchange = () => { settings.fpsCap = +$(p + 'Cap').value; saveSettings(); tpSync(); };
     $(p + 'FpsM').onchange = () => { settings.fps = $(p + 'FpsM').checked; saveSettings(); tpSync(); };
     $(p + 'TexLib').onclick = async () => { tpOpen(from); await tpDiscover(); tpUI(); }; }
