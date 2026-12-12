@@ -551,22 +551,22 @@ function ksAI(e, dt) {
   else if (k.mode === 'slam') {
     if (k.t < .65) face(); e.vel.x *= .6; e.vel.z *= .6;
     if (!k.hit && k.t >= .82) { k.hit = true; sfx('boom'); ksRing(e.pos.x, e.pos.y, e.pos.z, 2.2, 14); ksRing(e.pos.x, e.pos.y, e.pos.z, 4.2, 20);
-      if (can && dist < 4.8 && dy < 2.2) { damage(k.phase === 2 ? 11 : 9, 'mob', e.pos); ksPush(e, 7); } }
+      if (can && dist < 4.8 && dy < 2.2) { damage(k.phase === 2 ? 16 : 13, 'mob', e.pos); ksPush(e, 9); } }
     if (k.t > 1.4) { k.mode = ''; k.t = 0; }
   } else if (k.mode === 'sweep') {
     if (k.t < .35) face(); e.vel.x *= .5; e.vel.z *= .5;
     if (!k.hit && k.t >= .48) { k.hit = true; sfx('mob', 55); const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
-      if (can && dist < 4.3 && dy < 2 && (dx * fx + dz * fz) / (dist || 1) > -.3) { damage(k.phase === 2 ? 9 : 7, 'mob', e.pos); ksPush(e, 9); } }
+      if (can && dist < 4.3 && dy < 2 && (dx * fx + dz * fz) / (dist || 1) > -.3) { damage(k.phase === 2 ? 13 : 10, 'mob', e.pos); ksPush(e, 10); } }
     if (k.t > 1) { k.mode = ''; k.t = 0; }
   } else if (k.mode === 'charge') {
     if (k.t < .4) { face(); e.vel.x *= .5; e.vel.z *= .5; k.dir = [dx / (dist || 1), dz / (dist || 1)]; }
     else if (k.t < 1.25) { e.vel.x = k.dir[0] * 11 * fast; e.vel.z = k.dir[1] * 11 * fast; if (Math.random() < dt * 20) burst(e.pos.x, e.pos.y + .2, e.pos.z, [120, 100, 80], 2, 1.5, .1, .5);
-      if (!k.hit && can && dist < 1.9 + e.hw && dy < 2) { k.hit = true; damage(8, 'mob', e.pos); ksPush(e, 12); sfx('boom'); } }
+      if (!k.hit && can && dist < 1.9 + e.hw && dy < 2) { k.hit = true; damage(k.phase === 2 ? 15 : 12, 'mob', e.pos); ksPush(e, 13); sfx('boom'); } }
     else { e.vel.x *= .3; e.vel.z *= .3; if (k.t > 1.6) { k.mode = ''; k.t = 0; } }
   } else if (can && e.aggro > 0) {
     k.cd -= dt * fast;
-    if (k.cd <= 0 && dist < 5.2 && dy < 2.5) { k.mode = Math.random() < .55 ? 'slam' : 'sweep'; k.t = 0; k.hit = false; k.cd = k.phase === 2 ? 3.2 : 4.6; if (k.mode === 'slam') tone(70, .7, 'sawtooth', .05, 140); }
-    else if (k.cd <= 0 && dist > 8.5 && dist < 24) { k.mode = 'charge'; k.t = 0; k.hit = false; k.cd = 5; tone(55, .6, 'sawtooth', .07, 110); sfx('mob', 48); }
+    if (k.cd <= 0 && dist < 5.2 && dy < 2.5) { k.mode = Math.random() < .55 ? 'slam' : 'sweep'; k.t = 0; k.hit = false; k.cd = k.phase === 2 ? 2.2 : 3.2; if (k.mode === 'slam') { tone(70, .7, 'sawtooth', .05, 140); bsWarn(e.pos, 4.8, .82); } }
+    else if (k.cd <= 0 && dist > 8.5 && dist < 24) { k.mode = 'charge'; k.t = 0; k.hit = false; k.cd = k.phase === 2 ? 3 : 4.2; tone(55, .6, 'sawtooth', .07, 110); sfx('mob', 48); }
   }
   ksAnim(e, dt);
 }
@@ -632,3 +632,66 @@ function stTick(dt) {
 }
 const _stSpawnTick = spawnTick;
 spawnTick = function (dt) { _stSpawnTick(dt); stTick(dt); };
+
+// ---------- tougher bosses and dungeon monsters ----------
+// bosses get far more health and harder hits; their big moves show a red ring on the ground first, so the fight is about reading and dodging
+const TUF = { bossHp: 2.5, bossDmg: 1.6, dgHp: 2, dgDmg: 1.6, warn: [] };
+for (const k in MOBDEF) { const d = MOBDEF[k]; if (d.boss) { d.hp = Math.round(d.hp * TUF.bossHp); d.dmg = Math.round(d.dmg * TUF.bossDmg); } }
+// a red warning ring on the ground that fills in until the hit lands
+function bsWarn(at, r, life) {
+  const g = new THREE.RingGeometry(r * .9, r, 40); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide }));
+  const f = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5030, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide }));
+  const y = Math.floor(at.y) + .06; m.position.set(at.x, y, at.z); f.position.set(at.x, y + .01, at.z); f.scale.setScalar(.05); scene.add(m); scene.add(f);
+  TUF.warn.push({ m, f, t: 0, life, at });
+}
+function bsWarnTick(dt) {
+  for (let i = TUF.warn.length - 1; i >= 0; i--) { const o = TUF.warn[i]; o.t += dt; const k = Math.min(1, o.t / o.life);
+    o.f.scale.setScalar(.05 + k * .95); o.m.material.opacity = .35 + .4 * Math.abs(Math.sin(o.t * 12)); o.m.position.x = o.f.position.x = o.at.x; o.m.position.z = o.f.position.z = o.at.z;
+    if (o.t > o.life + .15) { for (const q of [o.m, o.f]) { scene.remove(q); q.geometry.dispose(); q.material.dispose(); } TUF.warn.splice(i, 1); } }
+}
+// the other bosses (shrine warden, Hollowhorn, Nyxhorn and any later one) get a ground slam and a charge on top of their normal attacks
+function bsAI(e, dt) {
+  const k = e.bs || (e.bs = { mode: '', t: 0, cd: 3, rage: false }), d = MOBDEF[e.type], cr = R();
+  const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, dist = Math.hypot(dx, dz), dy = Math.abs(P.pos.y - e.pos.y), can = !P.dead && !P.spectator && cr.damage;
+  const face = () => { const ty = Math.atan2(-dx, -dz); let a = ty - e.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); e.yaw += a * Math.min(1, dt * 6); };
+  if (!k.rage && e.hp < d.hp * .4) { k.rage = true; toast(d.name + ' grows furious'); sfx('boom'); }
+  const fast = k.rage ? 1.4 : 1, big = d.dmg;
+  if (k.mode) { k.t += dt; e.atkCd = Math.max(e.atkCd, .4); }
+  if (k.mode === 'slam') {
+    e.vel.x *= .5; e.vel.z *= .5; if (k.t < .5) face();
+    if (!k.hit && k.t >= .9) { k.hit = true; sfx('boom'); ksRing(e.pos.x, e.pos.y, e.pos.z, 2.4, 14); ksRing(e.pos.x, e.pos.y, e.pos.z, 4.6, 22);
+      if (can && dist < 5 + e.hw * .5 && dy < 2.2) { damage(Math.round(big * 1.3), 'mob', e.pos); ksPush(e, 9); } }
+    if (k.t > 1.5) { k.mode = ''; k.t = 0; if (k.rage && !k.twice) { k.twice = true; k.mode = 'slam'; k.hit = false; bsWarn(e.pos, 5 + e.hw * .5, .9); } else k.twice = false; }
+  } else if (k.mode === 'charge') {
+    if (k.t < .55) { face(); e.vel.x *= .4; e.vel.z *= .4; k.dir = [dx / (dist || 1), dz / (dist || 1)]; }
+    else if (k.t < 1.4) { e.vel.x = k.dir[0] * 10.5 * fast; e.vel.z = k.dir[1] * 10.5 * fast; if (Math.random() < dt * 20) burst(e.pos.x, e.pos.y + .2, e.pos.z, [120, 100, 80], 2, 1.5, .1, .5);
+      if (!k.hit && can && dist < 1.9 + e.hw && dy < 2) { k.hit = true; damage(Math.round(big * 1.2), 'mob', e.pos); ksPush(e, 12); sfx('boom'); } }
+    else { e.vel.x *= .3; e.vel.z *= .3; if (k.t > 1.8) { k.mode = ''; k.t = 0; } }
+  } else if (can && e.aggro > 0) {
+    k.cd -= dt * fast;
+    if (k.cd <= 0 && dist < 5.5 + e.hw && dy < 2.5) { k.mode = 'slam'; k.t = 0; k.hit = false; k.cd = k.rage ? 2.6 : 3.6; tone(70, .7, 'sawtooth', .05, 140); bsWarn(e.pos, 5 + e.hw * .5, .9); }
+    else if (k.cd <= 0 && dist > 8 && dist < 26) { k.mode = 'charge'; k.t = 0; k.hit = false; k.cd = k.rage ? 3.4 : 4.6; tone(55, .6, 'sawtooth', .07, 110); sfx('mob', 48); }
+  }
+}
+// monsters that come out of the dark underground (crypts, castle cellars, ruins and caves) are hardier and hit harder; open-air ones stay as they are
+const TUF_TREE = new Set(Object.keys(B).filter(k => /leaves|leaf|log|bark|needle|wood/.test(k)).map(k => B[k]));
+// a solid roof of stone, earth or building overhead (tree canopies don't count)
+function tufRoofed(x, y, z) { for (let k = 2; k < 18; k++) { const b = game.w.get(x, y + k, z); if (b !== B.air && isOpq(b) && !TUF_TREE.has(b)) return true; } return false; }
+const _tufSpawn = spawnMob;
+spawnMob = function (type, x, y, z, opt = {}) {
+  const e = _tufSpawn(type, x, y, z, opt), d = MOBDEF[type];
+  if (e && d && d.kind === 'hostile' && !d.boss && !opt.tame && game.w && tufRoofed(Math.floor(x), Math.floor(y), Math.floor(z))) { e.hp = Math.round(e.hp * (e.deep ? TUF.dgHp * .75 : TUF.dgHp)); e.tuf = TUF.dgDmg; } // deep ones already got some extra health
+  return e;
+};
+const _tufDamage = damage;
+damage = function (n, src, from) {
+  if (src === 'mob' && from) { const e = mobs.find(m => m.pos === from); if (e && e.tuf) n = Math.round(n * e.tuf); }
+  return _tufDamage(n, src, from);
+};
+const _tufUpdateMobs = updateMobs;
+updateMobs = function (dt) {
+  _tufUpdateMobs(dt);
+  for (const e of mobs) if (e.hp > 0 && !e.dying && e.type !== 'castellan' && MOBDEF[e.type] && MOBDEF[e.type].boss) bsAI(e, dt);
+  bsWarnTick(dt);
+};
