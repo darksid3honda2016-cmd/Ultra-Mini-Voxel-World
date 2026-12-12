@@ -515,18 +515,16 @@ function ksModel() {
   const SW = grp(parts.armR, 0, -1.0, 0); SW.rotation.x = -.5; parts.sword = SW; // the greatsword
   box(.07, .07, .36, 0, 0, 0, LEATHER, SW); box(.1, .1, .1, 0, 0, .22, GOLD, SW); box(.56, .08, .1, 0, 0, -.2, GOLD, SW); box(.14, .1, .14, 0, 0, -.2, DARK, SW);
   box(.06, .18, 1.9, 0, 0, -1.18, STEEL, SW); box(.065, .05, 1.7, 0, 0, -1.12, PLATE, SW); box(.06, .1, .22, 0, 0, -2.2, STEEL, SW);
-  return { g, parts, mats };
+  parts.armL.rotation.z = .08; parts.armR.rotation.set(.15, 0, -.08); parts.cape.rotation.x = .12; // rest pose: sword arm a little forward
+  // walking, breathing, looking, cape sway, flinch and death come from the shared auto-rig; his three moves are posed in ksAnim
+  return RIG.attach({ g, parts, mats }, 'castellan', { stride: .55, armSwing: .6, bob: .04, sway: .02, lean: .04, breathe: .012, breatheRate: 1.6, look: .6, lookUp: .3 });
 }
 const _ksModel = mobModel;
 mobModel = function (type) { return type === 'castellan' ? ksModel() : _ksModel(type); };
-// rigid block-part animation: walk, breathe, cape sway, and the poses of his three moves
+// the poses of his three moves, laid over the auto-rig's walk, breathing and cape sway
 function ksAnim(e, dt) {
   const p = e.parts, k = e.ks || {}, sp = Math.hypot(e.vel.x, e.vel.z), A = Math.min(1, sp / 2) * .55, w = e.walk, t = performance.now() / 1000;
-  p.legL.rotation.x = Math.sin(w) * A; p.legR.rotation.x = -Math.sin(w) * A;
-  p.torso.position.y = 1.3 + Math.abs(Math.sin(w)) * .04 * Math.min(1, sp) + Math.sin(t * 1.6) * .012; p.torso.rotation.set(Math.min(.25, sp * .04), 0, 0);
-  p.armL.rotation.set(-Math.sin(w) * A * .7, 0, .08); p.armR.rotation.set(Math.sin(w) * A * .5 + .15, 0, -.08); p.sword.rotation.x = -.5;
-  p.head.rotation.set(0, 0, 0); p.cape.rotation.x = .12 + sp * .06 + Math.sin(t * 2.2 + w) * .05;
-  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); p.sword.rotation.x = -.5;
   if (k.mode === 'slam') { const up = ease(k.t / .7), down = ease((k.t - .7) / .15), back = ease((k.t - 1.05) / .35);
     p.armR.rotation.x = .15 + 2.75 * up - 2.2 * down - .7 * back; p.armL.rotation.x = 2.6 * up - 2 * down - .6 * back; p.armL.rotation.z = -.35 * up;
     p.torso.rotation.x = -.2 * up + .45 * down - .25 * back; p.sword.rotation.x = -.5 + .4 * up; p.head.rotation.x = -.15 * up + .2 * down; }

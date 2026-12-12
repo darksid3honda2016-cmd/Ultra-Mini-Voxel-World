@@ -26,7 +26,9 @@ function mobModel(type) {
     for (const x of [.13, -.13]) { const p = new THREE.Group(); p.position.set(x, .76, 0); box(.2, .76, .22, 0, -.38, 0, b, p); body.add(p); parts.legs.push(p); }
   }
   if (type === 'crawler') { box(.8, .34, .8, 0, .36, 0, a); box(.5, .3, .5, 0, .5, .3, b); const hd = new THREE.Group(); hd.position.set(0, .38, -.46); g.add(hd); box(.4, .28, .26, 0, 0, 0, a, hd); for (const x of [-.12, -.04, .04, .12]) box(.05, .05, .02, x, .06, -.14, e, hd); parts.head = hd; for (const z of [-.25, 0, .25]) for (const sx of [1, -1]) { const p = new THREE.Group(); p.position.set(sx * .38, .4, z); box(.6, .07, .07, sx * .28, -.04, 0, b, p); g.add(p); p.rotation.z = sx * -.55; parts.legs.push(p); } }
-  return { g, parts, mats };
+  // the block models move on the shared auto-rig (rig.js); the husk's and warden's first two limbs are arms
+  if (!parts.legs.length) return { g, parts, mats };
+  return RIG.attach({ g, parts, mats }, type, type === 'husk' || type === 'warden' ? { roles: { leg0: 'arm', leg1: 'arm' }, stride: .7, armSwing: .1 } : type === 'crawler' ? { legAxis: 'y', stride: .6 } : null);
 }
 function spawnMob(type, x, y, z, opt = {}) {
   const d = MOBDEF[type], m = mobModel(type);
@@ -119,7 +121,7 @@ function updateMobs(dt) {
     // animate
     const sp = Math.hypot(e.vel.x, e.vel.z); e.walk += sp * dt * 2.4;
     if (e.anim) c3dAnimate(e, dt, sp, d); else e.parts.legs.forEach((l, i) => { if (e.type === 'husk' || e.type === 'warden') { if (i >= 2) l.rotation.x = Math.sin(e.walk + i * Math.PI) * .7 * Math.min(1, sp / 2); else l.rotation.x = -1.3 + Math.sin(e.walk * .5 + i) * .1 - (e.atkCd > (d.boss ? 1.2 : .8) ? .6 : 0); } else if (e.type === 'crawler') l.rotation.y = Math.sin(e.walk * 1.5 + i) * .4; else l.rotation.x = Math.sin(e.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 * Math.min(1, sp / 2); });
-    if (e.parts.head) e.parts.head.rotation.x = e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
+    if (e.parts.head && !e.anim) e.parts.head.rotation.x = e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
     e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw;
     if (e.wind > 0 || e.lunge > 0) { const f = e.wind > 0 ? -(1 - e.wind / .5) * .22 : (e.lunge -= dt, .35); e.mesh.position.x -= Math.sin(e.yaw) * f; e.mesh.position.z -= Math.cos(e.yaw) * f; e.mesh.rotation.x = e.wind > 0 ? -.18 * (1 - e.wind / .5) : .12; } else e.mesh.rotation.x = 0;
     const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); else if (e.wind > 0 && (e.wind * 10 | 0) % 2) m.color.lerp(tmpC.setRGB(1, .55, .1), .45); }
