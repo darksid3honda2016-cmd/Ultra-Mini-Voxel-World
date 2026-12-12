@@ -73,7 +73,7 @@ vF=f+.5;vN=normalize(m3*normal);vT=normalize(m3*ta);vB=normalize(m3*ba);bool top
 vSky=iB.y;float hu=floor(iB.z);float bl=iB.z-hu;vTorch=(hu<.5?vec3(1.0,.74,.42):uLC[int(hu)])*bl*1.12;vShade=iC.z;
 vWp=wp.xyz;vSP=uShadowMat*vec4(wp.xyz+vN*.06,1.0);gl_Position=projectionMatrix*viewMatrix*wp;}`;
 const SD_FS = `uniform sampler2D map;uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform float uMin;uniform float uReal;
-uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;uniform sampler2D uGlowMap;uniform float uTime;
 varying vec2 vF;varying vec3 vN;varying vec3 vT;varying vec3 vB;varying vec4 vSP;varying vec3 vWp;varying vec3 vTorch;varying float vSky;varying float vTile;varying vec4 vR;varying float vShade;
 #include <packing>
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
@@ -89,6 +89,7 @@ vec3 nm=texture2D(nrmMap,uv).xyz*2.0-1.0;n=normalize(vT*nm.x+vB*nm.y+n*max(nm.z,
 #endif
 float sh=shadow();float sv=smoothstep(.45,.95,vSky);float hemi=.62+.38*(n.y*.5+.5);
 vec3 L=max(uSky*vSky*hemi+uSunCol*max(dot(n,uSunDir),0.0)*sv*sh,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;
+vec3 e=texture2D(uGlowMap,uv).rgb;float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.3+dk*1.5)*(.85+.15*sin(uTime*2.0+vWp.x*3.0));
 vec3 vd=normalize(cameraPosition-vWp);float gl=mix(256.0,6.0,pR);col+=uSunCol*pow(max(dot(n,normalize(uSunDir+vd)),0.0),gl)*(gl+8.0)/80.0*(1.0-pR)*sv*sh*.6;
 float l=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(l),col,1.32-.12*uReal),0.0);
 if(uReal>.5){col=mix(col,col*vec3(.84,.88,1.16)+vec3(.006,.004,.016),(1.0-smoothstep(.0,.38,l))*.6);col*=mix(vec3(1.0),vec3(1.05,1.01,.94),smoothstep(.45,1.2,l)*.6);}
@@ -98,7 +99,7 @@ function fxShards() {
   const N = MOBILE ? 1200 : 3000, u = matO.uniforms, g = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1));
   const A = new Float32Array(N * 4), Bv = new Float32Array(N * 4), C = new Float32Array(N * 4);
   g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(Bv, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 4));
-  const uni = { map: u.map, nrmMap: u.nrmMap, pbrMap: u.pbrMap }; for (const k of ['uLC', 'uShadowMat', 'uSunDir', 'uSky', 'uSunCol', 'uMin', 'uReal', 'uShadowMap', 'uShadowOn', 'uShadowSize', 'uShadowBias']) uni[k] = UNI[k];
+  const uni = { map: u.map, nrmMap: u.nrmMap, pbrMap: u.pbrMap }; for (const k of ['uLC', 'uShadowMat', 'uSunDir', 'uSky', 'uSunCol', 'uMin', 'uReal', 'uShadowMap', 'uShadowOn', 'uShadowSize', 'uShadowBias', 'uGlowMap', 'uTime']) uni[k] = UNI[k];
   const mat = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: SD_VS, fragmentShader: SD_FS });
   const m = new THREE.InstancedMesh(g, mat, N); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.layers.enable(3);
   const z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) m.setMatrixAt(i, z0); scene.add(m);

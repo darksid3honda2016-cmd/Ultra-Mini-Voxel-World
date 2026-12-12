@@ -806,7 +806,7 @@ function meshChunk(w, c, lod = 0) {
   if (!lod) {
     const tufts = GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
-    const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal') };
+    const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal'), [B.tin_ore]: tile('crys_frost') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
     const BRN = PCQ ? 4 : MOBILE ? 0 : 3, RTN = PCQ ? 3 : 2, ICN = PCQ ? 3 : MOBILE ? 0 : 2;
     const COMMON = { [B.copper_ore]: 1, [B.coal_ore]: 1 }, gemRare = PCQ ? 3 : MOBILE ? 1 : 2, gemCom = PCQ ? 2 : MOBILE ? 0 : 1, gemL = PCQ ? .52 : .38; let gemN = 1;

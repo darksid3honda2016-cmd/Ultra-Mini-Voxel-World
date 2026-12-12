@@ -1,176 +1,198 @@
 {
- "materials": {
-  "terrain.ore.glow": {
-   "albedo": "terrain/ores/glow_ore.png",
-   "normal": "terrain/ores/glow_ore_normal.png",
-   "roughness": "terrain/ores/glow_ore_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/ores/glow_ore_ao.png",
-   "height": "terrain/ores/glow_ore_height.png"
-  },
-  "terrain.magma": {
-   "albedo": "terrain/magma.png",
-   "normal": "terrain/magma_normal.png",
-   "roughness": "terrain/magma_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/magma_ao.png",
-   "height": "terrain/magma_height.png",
-   "emissive": "terrain/magma_emissive.png"
-  },
-  "terrain.ore.amethyst": {
-   "albedo": "terrain/ores/amethyst_ore.png",
-   "normal": "terrain/ores/amethyst_ore_normal.png",
-   "roughness": "terrain/ores/amethyst_ore_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/ores/amethyst_ore_ao.png",
-   "height": "terrain/ores/amethyst_ore_height.png"
-  },
-  "terrain.ore.gold": {
-   "albedo": "terrain/ores/gold_ore.png",
-   "normal": "terrain/ores/gold_ore_normal.png",
-   "roughness": "terrain/ores/gold_ore_roughness.png",
-   "metallic": "terrain/ores/gold_ore_metallic.png",
-   "ao": "terrain/ores/gold_ore_ao.png",
-   "height": "terrain/ores/gold_ore_height.png"
-  },
-  "terrain.ore.silver": {
-   "albedo": "terrain/ores/silver_ore.png",
-   "normal": "terrain/ores/silver_ore_normal.png",
-   "roughness": "terrain/ores/silver_ore_roughness.png",
-   "metallic": "terrain/ores/silver_ore_metallic.png",
-   "ao": "terrain/ores/silver_ore_ao.png",
-   "height": "terrain/ores/silver_ore_height.png"
-  },
-  "terrain.ore.copper": {
-   "albedo": "terrain/ores/copper_ore.png",
-   "normal": "terrain/ores/copper_ore_normal.png",
-   "roughness": "terrain/ores/copper_ore_roughness.png",
-   "metallic": "terrain/ores/copper_ore_metallic.png",
-   "ao": "terrain/ores/copper_ore_ao.png",
-   "height": "terrain/ores/copper_ore_height.png"
-  },
-  "terrain.ore.coal": {
-   "albedo": "terrain/ores/coal_ore.png",
-   "normal": "terrain/ores/coal_ore_normal.png",
-   "roughness": "terrain/ores/coal_ore_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/ores/coal_ore_ao.png",
-   "height": "terrain/ores/coal_ore_height.png"
-  },
-  "terrain.ore.stardust": {
-   "albedo": "terrain/ores/stardust_ore.png",
-   "normal": "terrain/ores/stardust_ore_normal.png",
-   "roughness": "terrain/ores/stardust_ore_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/ores/stardust_ore_ao.png",
-   "height": "terrain/ores/stardust_ore_height.png",
-   "emissive": "terrain/ores/stardust_ore_emissive.png"
-  },
-  "terrain.ore.voidheart": {
-   "albedo": "terrain/ores/voidheart_ore.png",
-   "normal": "terrain/ores/voidheart_ore_normal.png",
-   "roughness": "terrain/ores/voidheart_ore_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/ores/voidheart_ore_ao.png",
-   "height": "terrain/ores/voidheart_ore_height.png",
-   "emissive": "terrain/ores/voidheart_ore_emissive.png"
-  },
-  "terrain.sand": {
-   "albedo": "terrain/sand.png",
-   "normal": "terrain/sand_normal.png",
-   "roughness": "terrain/sand_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/sand_ao.png",
-   "height": "terrain/sand_height.png"
-  },
-  "terrain.stone": {
-   "albedo": "terrain/stone.png",
-   "normal": "terrain/stone_normal.png",
-   "roughness": "terrain/stone_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/stone_ao.png",
-   "height": "terrain/stone_height.png"
-  },
-  "terrain.dirt": {
-   "albedo": "terrain/dirt.png",
-   "normal": "terrain/dirt_normal.png",
-   "roughness": "terrain/dirt_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/dirt_ao.png",
-   "height": "terrain/dirt_height.png"
-  },
-  "terrain.grass.top": {
-   "albedo": "terrain/grass_top.png",
-   "normal": "terrain/grass_top_normal.png",
-   "roughness": "terrain/grass_top_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/grass_top_ao.png",
-   "height": "terrain/grass_top_height.png"
-  },
-  "terrain.grass.side": {
-   "albedo": "terrain/grass_side.png",
-   "normal": "terrain/grass_side_normal.png",
-   "roughness": "terrain/grass_side_roughness.png",
-   "metallicValue": 0,
-   "ao": "terrain/grass_side_ao.png",
-   "height": "terrain/grass_side_height.png"
-  },
-  "vegetation.leaves": {
-   "albedo": "vegetation/leaves.png",
-   "normal": "vegetation/leaves_normal.png",
-   "roughness": "vegetation/leaves_roughness.png",
-   "metallicValue": 0,
-   "ao": "vegetation/leaves_ao.png",
-   "height": "vegetation/leaves_height.png"
-  },
-  "vegetation.log.side": {
-   "albedo": "vegetation/log_side.png",
-   "normal": "vegetation/log_side_normal.png",
-   "roughness": "vegetation/log_side_roughness.png",
-   "metallicValue": 0,
-   "ao": "vegetation/log_side_ao.png",
-   "height": "vegetation/log_side_height.png"
-  },
-  "vegetation.cosmic.leaves": {
-   "albedo": "vegetation/cosmic_leaves.png",
-   "normal": "vegetation/cosmic_leaves_normal.png",
-   "roughness": "vegetation/cosmic_leaves_roughness.png",
-   "metallicValue": 0,
-   "ao": "vegetation/cosmic_leaves_ao.png",
-   "height": "vegetation/cosmic_leaves_height.png"
-  },
-  "vegetation.cosmic.bark": {
-   "albedo": "vegetation/cosmic_bark.png",
-   "normal": "vegetation/cosmic_bark_normal.png",
-   "roughness": "vegetation/cosmic_bark_roughness.png",
-   "metallicValue": 0,
-   "ao": "vegetation/cosmic_bark_ao.png",
-   "height": "vegetation/cosmic_bark_height.png"
-  },
-  "vegetation.autumn.leaves": {
-   "albedo": "vegetation/autumn_leaves.png",
-   "normal": "vegetation/autumn_leaves_normal.png",
-   "roughness": "vegetation/autumn_leaves_roughness.png",
-   "metallicValue": 0,
-   "ao": "vegetation/autumn_leaves_ao.png",
-   "height": "vegetation/autumn_leaves_height.png"
-  },
-  "vegetation.xmas.needle": {
-   "albedo": "vegetation/xmas_needle.png",
-   "normal": "vegetation/xmas_needle_normal.png",
-   "roughness": "vegetation/xmas_needle_roughness.png",
-   "metallicValue": 0,
-   "ao": "vegetation/xmas_needle_ao.png",
-   "height": "vegetation/xmas_needle_height.png"
-  },
-  "objects.crystal.pearl": {
-   "albedo": "objects/crys_pearl.png",
-   "normal": "objects/crys_pearl_normal.png",
-   "roughness": "objects/crys_pearl_roughness.png",
-   "metallicValue": 0,
-   "ao": "objects/crys_pearl_ao.png",
-   "height": "objects/crys_pearl_height.png",
-   "emissive": "objects/crys_pearl_emissive.png"
+  "materials": {
+    "terrain.ore.glow": {
+      "albedo": "terrain/ores/glow_ore.png",
+      "normal": "terrain/ores/glow_ore_normal.png",
+      "roughness": "terrain/ores/glow_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/glow_ore_ao.png",
+      "height": "terrain/ores/glow_ore_height.png",
+      "emissive": "terrain/ores/glow_ore_emissive.png"
+    },
+    "terrain.magma": {
+      "albedo": "terrain/magma.png",
+      "normal": "terrain/magma_normal.png",
+      "roughness": "terrain/magma_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/magma_ao.png",
+      "height": "terrain/magma_height.png",
+      "emissive": "terrain/magma_emissive.png"
+    },
+    "terrain.ore.amethyst": {
+      "albedo": "terrain/ores/amethyst_ore.png",
+      "normal": "terrain/ores/amethyst_ore_normal.png",
+      "roughness": "terrain/ores/amethyst_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/amethyst_ore_ao.png",
+      "height": "terrain/ores/amethyst_ore_height.png",
+      "emissive": "terrain/ores/amethyst_ore_emissive.png"
+    },
+    "terrain.ore.gold": {
+      "albedo": "terrain/ores/gold_ore.png",
+      "normal": "terrain/ores/gold_ore_normal.png",
+      "roughness": "terrain/ores/gold_ore_roughness.png",
+      "metallic": "terrain/ores/gold_ore_metallic.png",
+      "ao": "terrain/ores/gold_ore_ao.png",
+      "height": "terrain/ores/gold_ore_height.png",
+      "emissive": "terrain/ores/gold_ore_emissive.png"
+    },
+    "terrain.ore.silver": {
+      "albedo": "terrain/ores/silver_ore.png",
+      "normal": "terrain/ores/silver_ore_normal.png",
+      "roughness": "terrain/ores/silver_ore_roughness.png",
+      "metallic": "terrain/ores/silver_ore_metallic.png",
+      "ao": "terrain/ores/silver_ore_ao.png",
+      "height": "terrain/ores/silver_ore_height.png"
+    },
+    "terrain.ore.copper": {
+      "albedo": "terrain/ores/copper_ore.png",
+      "normal": "terrain/ores/copper_ore_normal.png",
+      "roughness": "terrain/ores/copper_ore_roughness.png",
+      "metallic": "terrain/ores/copper_ore_metallic.png",
+      "ao": "terrain/ores/copper_ore_ao.png",
+      "height": "terrain/ores/copper_ore_height.png",
+      "emissive": "terrain/ores/copper_ore_emissive.png"
+    },
+    "terrain.ore.coal": {
+      "albedo": "terrain/ores/coal_ore.png",
+      "normal": "terrain/ores/coal_ore_normal.png",
+      "roughness": "terrain/ores/coal_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/coal_ore_ao.png",
+      "height": "terrain/ores/coal_ore_height.png",
+      "emissive": "terrain/ores/coal_ore_emissive.png"
+    },
+    "terrain.ore.stardust": {
+      "albedo": "terrain/ores/stardust_ore.png",
+      "normal": "terrain/ores/stardust_ore_normal.png",
+      "roughness": "terrain/ores/stardust_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/stardust_ore_ao.png",
+      "height": "terrain/ores/stardust_ore_height.png",
+      "emissive": "terrain/ores/stardust_ore_emissive.png"
+    },
+    "terrain.ore.voidheart": {
+      "albedo": "terrain/ores/voidheart_ore.png",
+      "normal": "terrain/ores/voidheart_ore_normal.png",
+      "roughness": "terrain/ores/voidheart_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/voidheart_ore_ao.png",
+      "height": "terrain/ores/voidheart_ore_height.png",
+      "emissive": "terrain/ores/voidheart_ore_emissive.png"
+    },
+    "terrain.sand": {
+      "albedo": "terrain/sand.png",
+      "normal": "terrain/sand_normal.png",
+      "roughness": "terrain/sand_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/sand_ao.png",
+      "height": "terrain/sand_height.png"
+    },
+    "terrain.stone": {
+      "albedo": "terrain/stone.png",
+      "normal": "terrain/stone_normal.png",
+      "roughness": "terrain/stone_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/stone_ao.png",
+      "height": "terrain/stone_height.png"
+    },
+    "terrain.dirt": {
+      "albedo": "terrain/dirt.png",
+      "normal": "terrain/dirt_normal.png",
+      "roughness": "terrain/dirt_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/dirt_ao.png",
+      "height": "terrain/dirt_height.png"
+    },
+    "terrain.grass.top": {
+      "albedo": "terrain/grass_top.png",
+      "normal": "terrain/grass_top_normal.png",
+      "roughness": "terrain/grass_top_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/grass_top_ao.png",
+      "height": "terrain/grass_top_height.png"
+    },
+    "terrain.grass.side": {
+      "albedo": "terrain/grass_side.png",
+      "normal": "terrain/grass_side_normal.png",
+      "roughness": "terrain/grass_side_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/grass_side_ao.png",
+      "height": "terrain/grass_side_height.png"
+    },
+    "vegetation.leaves": {
+      "albedo": "vegetation/leaves.png",
+      "normal": "vegetation/leaves_normal.png",
+      "roughness": "vegetation/leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/leaves_ao.png",
+      "height": "vegetation/leaves_height.png"
+    },
+    "vegetation.log.side": {
+      "albedo": "vegetation/log_side.png",
+      "normal": "vegetation/log_side_normal.png",
+      "roughness": "vegetation/log_side_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/log_side_ao.png",
+      "height": "vegetation/log_side_height.png"
+    },
+    "vegetation.cosmic.leaves": {
+      "albedo": "vegetation/cosmic_leaves.png",
+      "normal": "vegetation/cosmic_leaves_normal.png",
+      "roughness": "vegetation/cosmic_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/cosmic_leaves_ao.png",
+      "height": "vegetation/cosmic_leaves_height.png"
+    },
+    "vegetation.cosmic.bark": {
+      "albedo": "vegetation/cosmic_bark.png",
+      "normal": "vegetation/cosmic_bark_normal.png",
+      "roughness": "vegetation/cosmic_bark_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/cosmic_bark_ao.png",
+      "height": "vegetation/cosmic_bark_height.png"
+    },
+    "vegetation.autumn.leaves": {
+      "albedo": "vegetation/autumn_leaves.png",
+      "normal": "vegetation/autumn_leaves_normal.png",
+      "roughness": "vegetation/autumn_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/autumn_leaves_ao.png",
+      "height": "vegetation/autumn_leaves_height.png"
+    },
+    "vegetation.xmas.needle": {
+      "albedo": "vegetation/xmas_needle.png",
+      "normal": "vegetation/xmas_needle_normal.png",
+      "roughness": "vegetation/xmas_needle_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/xmas_needle_ao.png",
+      "height": "vegetation/xmas_needle_height.png"
+    },
+    "objects.crystal.pearl": {
+      "albedo": "objects/crys_pearl.png",
+      "normal": "objects/crys_pearl_normal.png",
+      "roughness": "objects/crys_pearl_roughness.png",
+      "metallicValue": 0,
+      "ao": "objects/crys_pearl_ao.png",
+      "height": "objects/crys_pearl_height.png",
+      "emissive": "objects/crys_pearl_emissive.png"
+    },
+    "terrain.ore.tin": {
+      "albedo": "terrain/ores/tin_ore.png",
+      "normal": "terrain/ores/tin_ore_normal.png",
+      "roughness": "terrain/ores/tin_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/tin_ore_ao.png",
+      "height": "terrain/ores/tin_ore_height.png",
+      "emissive": "terrain/ores/tin_ore_emissive.png"
+    },
+    "terrain.moss.stone": {
+      "albedo": "terrain/moss_stone.png",
+      "normal": "terrain/moss_stone_normal.png",
+      "roughness": "terrain/moss_stone_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/moss_stone_ao.png",
+      "height": "terrain/moss_stone_height.png"
+    }
   }
- }
 }
