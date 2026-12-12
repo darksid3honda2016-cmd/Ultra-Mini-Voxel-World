@@ -6,7 +6,7 @@ const shatLvl = () => clamp(settings.shatter ?? 2, 0, 4);
 // ----- block break: the block splits into small cubes of its own texture colours that bounce, then dissolve -----
 const _c = new THREE.Color();
 function shatterCubes(x, y, z, b, power, budget, from) {
-  const L = shatLvl(); if (!L || !PT) return 0;
+  const L = shatLvl(); if (!L || !PT) return 0; const Q = fxShards() || PT, lt = Q === PT ? null : fxShardLight(x, y, z);
   const n = SHAT.n[L], cross = b.shape === 'cross' || b.shape === 'torch', sz = 1 / n;
   const side = tileGrid[b.faces[0]], top = tileGrid[b.faces[2]] || side, avg = tileAvg[b.faces[2]] || [120, 120, 120];
   const pick = (g, u, v) => g ? g[Math.min(3, (v * 4) | 0) * 4 + Math.min(3, (u * 4) | 0)] : [avg[0], avg[1], avg[2], 1];
@@ -17,7 +17,7 @@ function shatterCubes(x, y, z, b, power, budget, from) {
     const u = (i + .5) / n, v = (j + .5) / n, w = (k + .5) / n, px = cross ? (u - .5) * .7 + .5 : u, pz = cross ? .5 + (Math.random() - .5) * .3 : w, py = 1 - v;
     const col = cross ? pick(side, u, v) : j === 0 ? pick(top, u, w) : pick(side, (i === 0 || i === n - 1) ? w : u, v);
     if (col[3] < (cross ? .1 : .35)) continue;
-    const idx = PT.i = (PT.i + 1) % PT.N, p = PT.p[idx];
+    const idx = Q.i = (Q.i + 1) % Q.N, p = Q.p[idx];
     let vx, vy, vz;
     if (from) { // thrown outward from a blast centre
       const dx = x + px - from[0], dy = y + py - from[1], dz = z + pz - from[2], l = Math.hypot(dx, dy, dz) || 1, f = power * (1.4 - Math.min(1, l / (from[3] * 1.6))) * (.6 + Math.random() * .7);
@@ -25,9 +25,13 @@ function shatterCubes(x, y, z, b, power, budget, from) {
     } else { const out = 1.4 * power; vx = (px - .5) * out * 3 + (Math.random() - .5) * .8; vy = (py - .5) * out * 2 + 1.4 + Math.random() * 1.4 * power; vz = (pz - .5) * out * 3 + (Math.random() - .5) * .8; }
     const life = from ? 1.4 + Math.random() * 1.3 : .8 + Math.random() * .6;
     Object.assign(p, { x: x + px, y: y + py, z: z + pz, vx, vy, vz, d: from ? 0 : (1 - py) * .05 + Math.random() * .07, life, max: life, sz: sz * (cross ? .8 : from ? .55 + Math.random() * .4 : .92), rx: Math.random() * 6, spin: (Math.random() - .5) * (from ? 16 : 7) });
+    if (lt) { const o = idx * 4, sd = 1 / n, si = (i === 0 || i === n - 1) && !cross ? k : i; // this piece's own patch of the texture
+      Q.A[o] = j === 0 && !cross ? b.faces[2] : b.faces[0]; Q.A[o + 1] = b.faces[0]; Q.A[o + 2] = si * sd; Q.A[o + 3] = j * sd;
+      Q.Bv[o] = sd; Q.Bv[o + 1] = lt[0]; Q.Bv[o + 2] = lt[1]; Q.C[o] = i * sd; Q.C[o + 1] = k * sd; Q.C[o + 2] = .9 + Math.random() * .16; made++; continue; }
     _c.setRGB(col[0] / 255, col[1] / 255, col[2] / 255).multiplyScalar(.82 + Math.random() * .3); PT.m.setColorAt(idx, _c); made++;
   }
-  if (made) PT.m.instanceColor.needsUpdate = true;
+  if (made && Q === PT) PT.m.instanceColor.needsUpdate = true;
+  else if (made) for (const k of ['iA', 'iB', 'iC']) Q.m.geometry.attributes[k].needsUpdate = true;
   return made;
 }
 const FXB = { mute: 0 };

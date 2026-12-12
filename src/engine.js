@@ -221,6 +221,7 @@ function renderShadows(cx, cy, cz, force) {
   renderer.setRenderTarget(shadowRT); renderer.setClearColor(0xffffff, 1); renderer.clear();
   renderer.autoClear = false; scene.overrideMaterial = matShT; shadowCam.layers.set(1); renderer.render(scene, shadowCam);
   scene.overrideMaterial = matShM; shadowCam.layers.set(2); renderer.render(scene, shadowCam);
+  if (SD && SD.live && !MOBILE) { scene.overrideMaterial = SD.dm; shadowCam.layers.set(3); renderer.render(scene, shadowCam); }
   scene.overrideMaterial = null; renderer.autoClear = ac; renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
 }
 function onResize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -382,9 +383,10 @@ function dissolve(x, y, z, b, power = 1) {
   }
   PT.m.instanceColor.needsUpdate = true;
 }
-function updateParticles(dt) {
-  const { m, p, mat, q, s, v } = PT, w = game.w; let any = false;
-  for (let i = 0; i < PT.N; i++) {
+function updateParticles(dt) { ptStep(PT, dt); if (SD) { fxShardSync(); ptStep(SD, dt); } }
+function ptStep(P, dt) {
+  const { m, p, mat, q, s, v } = P, w = game.w; let any = false;
+  for (let i = 0; i < P.N; i++) {
     const a = p[i];
     if (a.life <= 0) { if (a.was) { mat.makeScale(0, 0, 0); m.setMatrixAt(i, mat); a.was = false; any = true; } continue; }
     a.was = true; any = true;
@@ -396,7 +398,7 @@ function updateParticles(dt) {
     a.rx += dt * (a.spin || 4); const k = Math.min(1, a.life / (a.max * .4)); s.setScalar(a.sz * k); q.setFromAxisAngle(v.set(.3, 1, .2).normalize(), a.rx);
     mat.compose(v.set(a.x, a.y, a.z), q, s); m.setMatrixAt(i, mat);
   }
-  if (any) m.instanceMatrix.needsUpdate = true;
+  if (any) m.instanceMatrix.needsUpdate = true; P.live = any;
 }
 
 // ----- first-person held item -----

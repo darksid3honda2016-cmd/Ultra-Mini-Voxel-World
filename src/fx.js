@@ -60,3 +60,58 @@ function fxLeaves(dt, cp) {
     L.mat.compose(L.v.set(a.x, a.y, a.z), L.q.setFromEuler(L.e), L.s.setScalar(k)); L.m.setMatrixAt(i, L.mat); }
   L.m.instanceMatrix.needsUpdate = true;
 }
+
+// ===== Block Shatter pieces: each little cube is a real cut of the broken block's own texture (at the current pack's
+// resolution), lit like the world (sky, sun with shadows, torch and coloured light). On PC with the HD or Realistic pack
+// the pieces also get the pack's bumps and gloss, and they cast shadows. Phone keeps them lit and textured but cheap.
+let SD = null;
+const SD_VS = `attribute vec4 iA;attribute vec4 iB;attribute vec4 iC;uniform vec3 uLC[16];uniform mat4 uShadowMat;uniform vec3 uSunDir;
+varying vec2 vF;varying vec3 vN;varying vec3 vT;varying vec3 vB;varying vec4 vSP;varying vec3 vWp;varying vec3 vTorch;varying float vSky;varying float vTile;varying vec4 vR;varying float vShade;
+void main(){mat3 m3=mat3(modelMatrix*instanceMatrix);vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.0);vec3 an=abs(normal);
+vec2 f;vec3 ta;vec3 ba;if(an.y>.5){f=position.xz;ta=vec3(1,0,0);ba=vec3(0,0,1);}else if(an.x>.5){f=position.zy;ta=vec3(0,0,1);ba=vec3(0,1,0);}else{f=position.xy;ta=vec3(1,0,0);ba=vec3(0,1,0);}
+vF=f+.5;vN=normalize(m3*normal);vT=normalize(m3*ta);vB=normalize(m3*ba);bool top=normal.y>.5;vTile=top?iA.x:iA.y;vR=vec4(top?iC.xy:iA.zw,iB.x,0.0);
+vSky=iB.y;float hu=floor(iB.z);float bl=iB.z-hu;vTorch=(hu<.5?vec3(1.0,.74,.42):uLC[int(hu)])*bl*1.12;vShade=iC.z;
+vWp=wp.xyz;vSP=uShadowMat*vec4(wp.xyz+vN*.06,1.0);gl_Position=projectionMatrix*viewMatrix*wp;}`;
+const SD_FS = `uniform sampler2D map;uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform float uMin;uniform float uReal;
+uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;
+varying vec2 vF;varying vec3 vN;varying vec3 vT;varying vec3 vB;varying vec4 vSP;varying vec3 vWp;varying vec3 vTorch;varying float vSky;varying float vTile;varying vec4 vR;varying float vShade;
+#include <packing>
+float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
+float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
+vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
+return mix(mix(sTap(c,p.z),sTap(c+vec2(px,0),p.z),f.x),mix(sTap(c+vec2(0,px),p.z),sTap(c+vec2(px,px),p.z),f.x),f.y);}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
+void main(){float t=floor(vTile+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));
+vec2 lu=clamp(vec2(vR.x+vF.x*vR.z,1.0-vR.y-(1.0-vF.y)*vR.z),.004,.996);vec2 uv=(o+lu)/16.0;
+vec4 c=texture2D(map,uv);if(c.a<.4)discard;c.rgb*=vShade;vec3 n=normalize(vN);float pR=.85;
+#ifdef PBR
+vec3 nm=texture2D(nrmMap,uv).xyz*2.0-1.0;n=normalize(vT*nm.x+vB*nm.y+n*max(nm.z,.05));vec4 pm=texture2D(pbrMap,uv);pR=pm.r;c.rgb*=mix(1.0,pm.b,.7);
+#endif
+float sh=shadow();float sv=smoothstep(.45,.95,vSky);float hemi=.62+.38*(n.y*.5+.5);
+vec3 L=max(uSky*vSky*hemi+uSunCol*max(dot(n,uSunDir),0.0)*sv*sh,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L;
+vec3 vd=normalize(cameraPosition-vWp);float gl=mix(256.0,6.0,pR);col+=uSunCol*pow(max(dot(n,normalize(uSunDir+vd)),0.0),gl)*(gl+8.0)/80.0*(1.0-pR)*sv*sh*.6;
+float l=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(l),col,1.32-.12*uReal),0.0);
+if(uReal>.5){col=mix(col,col*vec3(.84,.88,1.16)+vec3(.006,.004,.016),(1.0-smoothstep(.0,.38,l))*.6);col*=mix(vec3(1.0),vec3(1.05,1.01,.94),smoothstep(.45,1.2,l)*.6);}
+gl_FragColor=vec4(aces(col*(.98+.06*uReal)),1.0);}`;
+function fxShards() {
+  if (SD || !scene || !matO) return SD;
+  const N = MOBILE ? 1200 : 3000, u = matO.uniforms, g = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1));
+  const A = new Float32Array(N * 4), Bv = new Float32Array(N * 4), C = new Float32Array(N * 4);
+  g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(Bv, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 4));
+  const uni = { map: u.map, nrmMap: u.nrmMap, pbrMap: u.pbrMap }; for (const k of ['uLC', 'uShadowMat', 'uSunDir', 'uSky', 'uSunCol', 'uMin', 'uReal', 'uShadowMap', 'uShadowOn', 'uShadowSize', 'uShadowBias']) uni[k] = UNI[k];
+  const mat = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: SD_VS, fragmentShader: SD_FS });
+  const m = new THREE.InstancedMesh(g, mat, N); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.layers.enable(3);
+  const z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) m.setMatrixAt(i, z0); scene.add(m);
+  const dm = new THREE.ShaderMaterial({ vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}', fragmentShader: '#include <packing>\nvoid main(){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}' });
+  SD = { m, N, mat, dm, A, Bv, C, p: Array.from({ length: N }, () => ({ life: 0 })), i: 0, live: false, cur: undefined, mat4: null, q: new THREE.Quaternion(), s: new THREE.Vector3(), v: new THREE.Vector3() };
+  SD.mat = new THREE.Matrix4(); SD.smat = mat; return SD;
+}
+// keep the pieces' look in step with the texture pack (PC: bumps and gloss when the pack has them)
+function fxShardSync() { if (SD.cur === TP.cur) return; SD.cur = TP.cur; SD.smat.defines = matO.defines.PBR ? { PBR: 1 } : {}; SD.smat.needsUpdate = true; }
+// light where the block was: open sky, and the strongest nearby torch or coloured light (hue slot + brightness)
+function fxShardLight(x, y, z) {
+  const w = game.w; let sk = 0, bl = 0, hu = 0; if (!w) return [1, 0];
+  for (const [dx, dy, dz] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 0, 0]]) sk = Math.max(sk, w.skyAt(x + dx, y + dy, z + dz));
+  if (w.lights) for (const e of w.lights.values()) { const ax = e.x - x - .5, ay = e.y - y - .5, az = e.z - z - .5; if (Math.abs(ax) > e.s || Math.abs(ay) > e.s || Math.abs(az) > e.s) continue; const d = Math.hypot(ax, ay, az); if (d < e.s && 1 - d / e.s > bl) { bl = 1 - d / e.s; hu = e.h || 0; } }
+  return [sk, Math.min(bl, .99) + hu];
+}
