@@ -68,6 +68,10 @@ function mapMarksDraw(d, x0, z0, sc, n, s) {
 function mapTick(dt) {
   if (!game.w || game.state !== 'play') return; mapInit();
   MAP.t -= dt; if (MAP.t <= 0) { MAP.t = .25; mmDraw(); }
+  MAP.pt = (MAP.pt || 0) - dt; if (MAP.pt <= 0) { MAP.pt = .5; // keep the map (and coordinates) just under the date/time info, whatever its height
+    const h = $('hud'), r = $('info').getBoundingClientRect(), f = $('fpsM'), fr = f ? f.getBoundingClientRect() : null;
+    const top = Math.round(Math.max(r.height ? r.bottom : r.top, fr && fr.height ? fr.bottom : 0) - h.getBoundingClientRect().top + 8);
+    if (top !== MAP.top) { MAP.top = top; h.style.setProperty('--mmTop', top + 'px'); } }
   const y = P.yaw; if (Math.abs(y - MAP.yaw) < .003) return; MAP.yaw = y;
   const deg = y * 57.2958;
   if (MAP.rot) { MAP.in.style.transform = `rotate(${deg}deg)`; MAP.me.style.transform = 'translate(-50%,-50%)'; MAP.n.style.transform = `rotate(${deg}deg) translateY(var(--mmr)) rotate(${-deg}deg)`; }
