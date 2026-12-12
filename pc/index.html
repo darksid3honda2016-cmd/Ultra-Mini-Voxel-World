@@ -5718,8 +5718,7 @@ class World {
     h = Math.floor(clamp(h, 3, WH - 6));
     if (bio !== 'plains') { if (bio === 'swamp' && h <= SEA - 3) bio = 'beach'; return { h, bio, temp, moist, river, vol }; }
     if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
-    // giant crystal fields: wide patches of dark shardrock far from spawn (the land keeps its shape, only the cover changes)
-    if (this.gv >= 5 && !river && h > SEA + 1 && h <= SEA + 14 && bio !== 'beach' && bio !== 'desert' && x * x + z * z > 160000 && n.n2(x / (480 * sc) - 1234, z / (480 * sc) + 4321) > GIANT_F) bio = 'crystal';
+    // (the giant crystal fields biome was removed on Dec 12 at the user's request; giantSite now never finds a site)
     return { h, bio, temp, moist, river };
   }
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).bio; }
@@ -5935,7 +5934,6 @@ class World {
         else if (r < .018 && tp > 12) { for (let y = 3 + ((hashQ(wx, wz, S + 92) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
       }
     }
-    this.giantFill(cx, cz, d);
     this.cosmicCarve(cx, cz, d);
     return { d, chests };
   }
@@ -14422,13 +14420,11 @@ startWorld = function (...a) {
   if (XM.santa) { scene.remove(XM.santa.g); XM.santa = null; } for (let i = XM.gifts.length - 1; i >= 0; i--) xmGiftEnd(XM.gifts[i], i, false);
   XM.santaT = 30; XM.act = ''; XM.near = 0; XM.dirty = true; return _xmStart(...a);
 };
-// every world's special places, for checks and maps: the wonderland's heart, the nearest pumpkin patch and crystal fields
+// every world's special places, for checks and maps: the wonderland's heart, and the nearest pumpkin patch
 function specialPlaces(w, R = 6) {
   const out = { xmas: null, pumpkin: null, crystal: null }, near = (a, b) => !a || Math.hypot(b[0], b[1]) < Math.hypot(a[0], a[1]);
   const [ax, az] = xmAnchor(w); out.xmas = w.seed === 24 ? [0, 0] : [ax, az];
   for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const s = pkhSite(w, a, b); if (s && near(out.pumpkin, [s.X, s.Z])) out.pumpkin = [s.X, s.Z]; }
-  // crystal fields (world.js column): the nearest one on rings out from the centre
-  for (let r = 400; r <= 2400 && !out.crystal && w.seed !== 24; r += 48) for (let a = 0, n = Math.ceil(r / 24); a < n; a++) { const x = Math.round(Math.cos(a / n * 6.283) * r), z = Math.round(Math.sin(a / n * 6.283) * r); if (w.column(x, z).bio === 'crystal') { out.crystal = [x, z]; break; } }
   return out;
 }
 // ===== Giant crystal fields and the four gear tiers =====
@@ -14436,7 +14432,7 @@ function specialPlaces(w, R = 6) {
 // and its held-item info: Tier I Crude (wood, flint, stone, fiber, hide), Tier II Forged (copper, bronze), Tier III Tempered (iron),
 // Tier IV Mythic (voidsteel, voidheart, prism, boss crowns). A pick's mining power follows its tier: the giant crystals in the crystal
 // fields need Tier III (iron) or better. Mining them gives prisms; three prisms make a prism core, which goes into the new Tier IV gear.
-// The fields themselves are made in world.js (giantSite, giantFill); the art is drawn here.
+// The fields biome was removed on Dec 12; prism cores now come from the five node crystals and a voidheart at the bench.
 const TIER_N = ['', 'I', 'II', 'III', 'IV'], TIER_CLASS = ['', 'Crude', 'Forged', 'Tempered', 'Mythic'], TIER_COL = ['', '#a8a29a', '#e0903a', '#e8eef4', '#c07cff'];
 const TIER_MAT = { club: 1, wood: 1, flint: 1, stone: 1, fiber: 1, hide: 1, wooden: 1, bow: 1, chisel: 1, copper: 2, bronze: 2, fine: 2, recurve: 2, iron: 3, precision: 3, voidsteel: 4, voidheart: 4, prism: 4, goat: 4, antler: 4 };
 const blockTierN = bt => bt <= 2 ? 1 : Math.min(4, bt - 1); // a block's mining tier as a gear tier
@@ -14460,6 +14456,7 @@ for (const [s, n] of [['head', 'helm'], ['armor', 'chestplate'], ['legs', 'leggi
 for (const k of ['shardrock', 'prism_core', 'stone_sword', 'flint_shears', 'voidsteel_spear', 'iron_rod', 'voidsteel_rod', 'voidsteel_chisel', 'recurve_bow', 'iron_bow', 'prism_bow', 'bronze_shield', 'voidsteel_shield',
   ...GIANT.flatMap(g => ['giant_' + g[0], g[0] + '_prism']), ...['scythe', 'sickle', 'hammer', 'hoe', 'knife', 'shears', 'head', 'armor', 'legs', 'feet', 'hands'].map(t => 'voidsteel_' + t)]) NEW_KEYS.add(k);
 { const R = (out, n, ins, st) => RECIPES.push({ out: I[out], n, ins: ins.map(([k, c]) => [I[k], c]), st });
+  R('prism_core', 1, [['ember_crystal', 1], ['frost_crystal', 1], ['verdant_crystal', 1], ['storm_crystal', 1], ['void_crystal', 1], ['voidheart', 1]], 'bench'); // now that the giant crystal fields are gone
   for (const g of GIANT) { R('prism_core', 1, [[g[0] + '_prism', 3]], 'hand'); R('giant_' + g[0], 1, [[g[0] + '_prism', 4]], 'bench'); }
   R('stone_sword', 1, [['cobble', 2], ['stick', 1]], 'bench'); R('flint_shears', 1, [['flint', 2], ['fiber', 1]], 'hand');
   for (const t of ['scythe', 'sickle', 'hammer', 'hoe', 'knife', 'shears']) R('voidsteel_' + t, 1, [['voidsteel_ingot', t === 'knife' || t === 'sickle' || t === 'shears' ? 1 : 2], ['prism_core', 1], ['stick', 1]], 'bench');
@@ -14526,34 +14523,6 @@ buildArt = function () {
   drawTile('shardrock', (x, y, r) => { if (glint(x, y)) return H(hash3(x, y, 8, 955) < .5 ? '#7ae8ff' : '#c08aff'); const n = rockAt(x, y), seam = Math.abs(((x + y * .6) % 11) - 5.5) < .5 && hash3(x >> 3, y >> 3, 9, 955) < .4;
     return jit(seam ? H('#120e1e') : mixc(H('#1a1a2a'), H('#3a3850'), n), r, .08); }, true);
   glowTile('shardrock', (x, y) => glint(x, y) ? (hash3(x, y, 8, 955) < .5 ? [70, 200, 255] : [170, 100, 255]) : null, true);
-};
-// ----- creative: travel to the nearest crystal field formation -----
-const GC_SEEN = new Set();
-function gcFindField(x, z) {
-  const w = game.w, G = 44, cx = Math.floor(x / G), cz = Math.floor(z / G);
-  for (let R = 0; R < 60; R++) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== R) continue; const s = w.giantSite(cx + a, cz + b); if (s && !GC_SEEN.has(s.X + ',' + s.Z)) return s; }
-  return null;
-}
-function gcGoField() {
-  let s = gcFindField(P.pos.x, P.pos.z); if (!s && GC_SEEN.size) { GC_SEEN.clear(); s = gcFindField(P.pos.x, P.pos.z); } if (!s) { toast('No crystal field within 2,600 blocks'); return; } GC_SEEN.add(s.X + ',' + s.Z);
-  const x = s.X + s.MR + 14 + .5, z = s.Z + .5;
-  $('pause').classList.add('hide'); game.state = 'loading'; $('loading').classList.remove('hide'); $('loadTxt').textContent = 'Travelling to the giant crystal fields';
-  P.pos.set(x, WH, z); P.vel.set(0, 0, 0);
-  const step = () => {
-    stream(x, z, 30); const p = streamDone(x, z); $('loading').querySelector('i').style.width = Math.round(p * 100) + '%';
-    if (p < 1) return requestAnimationFrame(step);
-    let y = game.w.topAt(Math.floor(x), Math.floor(z)) + 1; while (y < WH - 2 && (isOpq(game.w.get(Math.floor(x), y, Math.floor(z))) || isOpq(game.w.get(Math.floor(x), y + 1, Math.floor(z))))) y++;
-    P.pos.set(x, y + .01, z); P.vel.set(0, 0, 0); P.peakY = P.pos.y; P.yaw = Math.PI / 2; P.pitch = .12;
-    $('loading').classList.add('hide'); game.state = 'pause'; resume();
-    toast('Giant crystal fields. The big crystals need a Tier III pick or better. Press again for the next field');
-  };
-  step();
-}
-const _gcPause = pauseGame;
-pauseGame = function () {
-  const r = _gcPause.apply(this, arguments); let b = $('bGoCrystal');
-  if (!b) { b = document.createElement('button'); b.className = 'btn'; b.id = 'bGoCrystal'; b.textContent = 'Go to the giant crystal fields'; b.onclick = gcGoField; const after = $('bGoNyx') || $('bGoKing') || $('bResume'); after.parentNode.insertBefore(b, after.nextSibling); }
-  b.classList.toggle('hide', game.mode !== 'creative'); return r;
 };
 for (const k of ['shardrock', ...GIANT.map(g => 'giant_' + g[0])]) BLOCKS[B[k]].natural = true;
 // ----- crystals break into glowing mini gems with a bell chime -----

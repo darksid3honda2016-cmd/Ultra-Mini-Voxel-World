@@ -68,8 +68,7 @@ class World {
     h = Math.floor(clamp(h, 3, WH - 6));
     if (bio !== 'plains') { if (bio === 'swamp' && h <= SEA - 3) bio = 'beach'; return { h, bio, temp, moist, river, vol }; }
     if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
-    // giant crystal fields: wide patches of dark shardrock far from spawn (the land keeps its shape, only the cover changes)
-    if (this.gv >= 5 && !river && h > SEA + 1 && h <= SEA + 14 && bio !== 'beach' && bio !== 'desert' && x * x + z * z > 160000 && n.n2(x / (480 * sc) - 1234, z / (480 * sc) + 4321) > GIANT_F) bio = 'crystal';
+    // (the giant crystal fields biome was removed on Dec 12 at the user's request; giantSite now never finds a site)
     return { h, bio, temp, moist, river };
   }
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).bio; }
@@ -285,7 +284,6 @@ class World {
         else if (r < .018 && tp > 12) { for (let y = 3 + ((hashQ(wx, wz, S + 92) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
       }
     }
-    this.giantFill(cx, cz, d);
     this.cosmicCarve(cx, cz, d);
     return { d, chests };
   }

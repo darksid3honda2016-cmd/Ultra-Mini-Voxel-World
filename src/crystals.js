@@ -3,7 +3,7 @@
 // and its held-item info: Tier I Crude (wood, flint, stone, fiber, hide), Tier II Forged (copper, bronze), Tier III Tempered (iron),
 // Tier IV Mythic (voidsteel, voidheart, prism, boss crowns). A pick's mining power follows its tier: the giant crystals in the crystal
 // fields need Tier III (iron) or better. Mining them gives prisms; three prisms make a prism core, which goes into the new Tier IV gear.
-// The fields themselves are made in world.js (giantSite, giantFill); the art is drawn here.
+// The fields biome was removed on Dec 12; prism cores now come from the five node crystals and a voidheart at the bench.
 const TIER_N = ['', 'I', 'II', 'III', 'IV'], TIER_CLASS = ['', 'Crude', 'Forged', 'Tempered', 'Mythic'], TIER_COL = ['', '#a8a29a', '#e0903a', '#e8eef4', '#c07cff'];
 const TIER_MAT = { club: 1, wood: 1, flint: 1, stone: 1, fiber: 1, hide: 1, wooden: 1, bow: 1, chisel: 1, copper: 2, bronze: 2, fine: 2, recurve: 2, iron: 3, precision: 3, voidsteel: 4, voidheart: 4, prism: 4, goat: 4, antler: 4 };
 const blockTierN = bt => bt <= 2 ? 1 : Math.min(4, bt - 1); // a block's mining tier as a gear tier
@@ -27,6 +27,7 @@ for (const [s, n] of [['head', 'helm'], ['armor', 'chestplate'], ['legs', 'leggi
 for (const k of ['shardrock', 'prism_core', 'stone_sword', 'flint_shears', 'voidsteel_spear', 'iron_rod', 'voidsteel_rod', 'voidsteel_chisel', 'recurve_bow', 'iron_bow', 'prism_bow', 'bronze_shield', 'voidsteel_shield',
   ...GIANT.flatMap(g => ['giant_' + g[0], g[0] + '_prism']), ...['scythe', 'sickle', 'hammer', 'hoe', 'knife', 'shears', 'head', 'armor', 'legs', 'feet', 'hands'].map(t => 'voidsteel_' + t)]) NEW_KEYS.add(k);
 { const R = (out, n, ins, st) => RECIPES.push({ out: I[out], n, ins: ins.map(([k, c]) => [I[k], c]), st });
+  R('prism_core', 1, [['ember_crystal', 1], ['frost_crystal', 1], ['verdant_crystal', 1], ['storm_crystal', 1], ['void_crystal', 1], ['voidheart', 1]], 'bench'); // now that the giant crystal fields are gone
   for (const g of GIANT) { R('prism_core', 1, [[g[0] + '_prism', 3]], 'hand'); R('giant_' + g[0], 1, [[g[0] + '_prism', 4]], 'bench'); }
   R('stone_sword', 1, [['cobble', 2], ['stick', 1]], 'bench'); R('flint_shears', 1, [['flint', 2], ['fiber', 1]], 'hand');
   for (const t of ['scythe', 'sickle', 'hammer', 'hoe', 'knife', 'shears']) R('voidsteel_' + t, 1, [['voidsteel_ingot', t === 'knife' || t === 'sickle' || t === 'shears' ? 1 : 2], ['prism_core', 1], ['stick', 1]], 'bench');
@@ -93,34 +94,6 @@ buildArt = function () {
   drawTile('shardrock', (x, y, r) => { if (glint(x, y)) return H(hash3(x, y, 8, 955) < .5 ? '#7ae8ff' : '#c08aff'); const n = rockAt(x, y), seam = Math.abs(((x + y * .6) % 11) - 5.5) < .5 && hash3(x >> 3, y >> 3, 9, 955) < .4;
     return jit(seam ? H('#120e1e') : mixc(H('#1a1a2a'), H('#3a3850'), n), r, .08); }, true);
   glowTile('shardrock', (x, y) => glint(x, y) ? (hash3(x, y, 8, 955) < .5 ? [70, 200, 255] : [170, 100, 255]) : null, true);
-};
-// ----- creative: travel to the nearest crystal field formation -----
-const GC_SEEN = new Set();
-function gcFindField(x, z) {
-  const w = game.w, G = 44, cx = Math.floor(x / G), cz = Math.floor(z / G);
-  for (let R = 0; R < 60; R++) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== R) continue; const s = w.giantSite(cx + a, cz + b); if (s && !GC_SEEN.has(s.X + ',' + s.Z)) return s; }
-  return null;
-}
-function gcGoField() {
-  let s = gcFindField(P.pos.x, P.pos.z); if (!s && GC_SEEN.size) { GC_SEEN.clear(); s = gcFindField(P.pos.x, P.pos.z); } if (!s) { toast('No crystal field within 2,600 blocks'); return; } GC_SEEN.add(s.X + ',' + s.Z);
-  const x = s.X + s.MR + 14 + .5, z = s.Z + .5;
-  $('pause').classList.add('hide'); game.state = 'loading'; $('loading').classList.remove('hide'); $('loadTxt').textContent = 'Travelling to the giant crystal fields';
-  P.pos.set(x, WH, z); P.vel.set(0, 0, 0);
-  const step = () => {
-    stream(x, z, 30); const p = streamDone(x, z); $('loading').querySelector('i').style.width = Math.round(p * 100) + '%';
-    if (p < 1) return requestAnimationFrame(step);
-    let y = game.w.topAt(Math.floor(x), Math.floor(z)) + 1; while (y < WH - 2 && (isOpq(game.w.get(Math.floor(x), y, Math.floor(z))) || isOpq(game.w.get(Math.floor(x), y + 1, Math.floor(z))))) y++;
-    P.pos.set(x, y + .01, z); P.vel.set(0, 0, 0); P.peakY = P.pos.y; P.yaw = Math.PI / 2; P.pitch = .12;
-    $('loading').classList.add('hide'); game.state = 'pause'; resume();
-    toast('Giant crystal fields. The big crystals need a Tier III pick or better. Press again for the next field');
-  };
-  step();
-}
-const _gcPause = pauseGame;
-pauseGame = function () {
-  const r = _gcPause.apply(this, arguments); let b = $('bGoCrystal');
-  if (!b) { b = document.createElement('button'); b.className = 'btn'; b.id = 'bGoCrystal'; b.textContent = 'Go to the giant crystal fields'; b.onclick = gcGoField; const after = $('bGoNyx') || $('bGoKing') || $('bResume'); after.parentNode.insertBefore(b, after.nextSibling); }
-  b.classList.toggle('hide', game.mode !== 'creative'); return r;
 };
 for (const k of ['shardrock', ...GIANT.map(g => 'giant_' + g[0])]) BLOCKS[B[k]].natural = true;
 // ----- crystals break into glowing mini gems with a bell chime -----
