@@ -324,7 +324,7 @@ function updateRain(dt, amt, pos) {
 // ----- particles (grouped debris) -----
 let PT;
 function initParticles() {
-  const N = MOBILE ? 520 : 1100, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+  const N = MOBILE ? 1200 : 3000, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m);
   const col = new THREE.Color(1, 1, 1), z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) { m.setColorAt(i, col); m.setMatrixAt(i, z0); }
   PT = { m, N, p: Array.from({ length: N }, () => ({ life: 0 })), i: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), v: new THREE.Vector3() };

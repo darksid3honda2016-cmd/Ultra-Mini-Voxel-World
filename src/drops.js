@@ -1,5 +1,5 @@
 // ===== Floating item drops: what you break or harvest pops out as a small 3D item that hovers, spins and sparkles until you pick it up =====
-const DROPS = { list: [], geo: new Map(), mats: null, max: MOBILE ? 60 : 160, sp: null };
+const DROPS = { list: [], geo: new Map(), mats: null, max: MOBILE ? 256 : 512, sp: null };
 const dropSolid = id => { const b = BLOCKS[id]; return id !== B.air && !b.liquid && b.shape !== 'cross' && b.shape !== 'torch' && b.shape !== 'mat' && b.shape !== 'none'; };
 function dropInit() {
   if (DROPS.mats) return;
@@ -80,7 +80,7 @@ function updateDrops(dt) {
     const d = DROPS.list[i]; d.age += dt; d.full = Math.max(0, d.full - dt);
     if (!w.loaded(Math.floor(d.x), Math.floor(d.z))) { d.g.visible = d.sh.visible = false; continue; }
     const dx = px - d.x, dy = py - d.y, dz = pz - d.z, dist = Math.hypot(dx, dy, dz) || 1;
-    if (alive && !d.full && d.age > (d.mine ? .45 : .8) && (dist < 2.4 || (d.mine && dist < 6.5))) {
+    if (alive && !d.full && d.age > (d.thr ? 2 : d.mine ? .5 : 1) && dist < 2.6) {
       const sp = Math.min(16, 4 + (d.age - .45) * 18) * dt; d.x += dx / dist * Math.min(sp, dist); d.y += dy / dist * Math.min(sp, dist); d.z += dz / dist * Math.min(sp, dist); d.land = false; d.vy = 0;
       if (dist < .7) { const left = addItem(d.id, d.n, d.dur || undefined), got = d.n - left; if (got) { comicPop(d.x, d.y + .5, d.z, '+' + got + ' ' + ITEMS[d.id].name, 'pick'); sfx('pick'); }
         if (left) { d.n = left; d.full = 3; d.mine = false; dropCopies(d); if (!got) toast('Your bag is full'); } else { dropRemove(d); continue; } }
