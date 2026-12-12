@@ -1,6 +1,6 @@
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-let renderer, scene, camera, matO, matW, matG, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
+let placeBox, renderer, scene, camera, matO, matW, matG, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
 const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
@@ -197,8 +197,8 @@ function initRenderer() {
   rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xa8c4e0, transparent: true, opacity: .55 })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   rain.userData.p = Array.from({ length: 600 }, () => [Math.random() * 40 - 20, Math.random() * 30, Math.random() * 40 - 20]);
   // selection + crack
-  selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: .6 }));
-  selBox.visible = false; scene.add(selBox);
+  selBox = glowBox(1); selBox.visible = false; scene.add(selBox);
+  placeBox = glowBox(.6, true); placeBox.visible = false; scene.add(placeBox);
   for (let s = 0; s < 4; s++) { const t = new THREE.CanvasTexture(tileCanvas(tile('crack' + s))); t.magFilter = t.minFilter = THREE.NearestFilter; crackTex.push(t); }
   crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.004, 1.004, 1.004), new THREE.MeshBasicMaterial({ map: crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   crackMesh.visible = false; scene.add(crackMesh);
@@ -403,6 +403,38 @@ function updateParticles(dt) {
 function initViewModel() { vm = new THREE.Group(); vm.position.set(.42, -.42, -.62); camera.add(vm); vm.userData = { id: -1, swing: 0, bob: 0 }; }
 function vmMat(col) { return new THREE.MeshBasicMaterial({ color: col, depthTest: false, depthWrite: false, transparent: true }); }
 let vmTorchTop = null;
+// Aim outline: the 12 cube edges drawn as screen-facing ribbons a fixed number of pixels wide, so the glow
+// stays crisp at any distance and box size. Colour runs cyan, blue, pink around the box and drifts slowly.
+// One small draw (48 vertices), no post-processing, cheap on phones.
+const GLOW_U = { res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, px: { value: 14 } };
+function glowBox(strength, xray) {
+  const C = [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5], [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]];
+  const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const pos = [], oth = [], sd = [], en = [], g = [], idx = [];
+  E.forEach(([a, b], e) => {
+    for (const [me, ot] of [[a, b], [b, a]]) for (const s of [-1, 1]) { pos.push(...C[me]); oth.push(...C[ot]); sd.push(s); en.push(me === a ? 1 : -1); const c = C[me]; g.push((c[0] + .5) * .3 + (c[1] + .5) * .45 + (c[2] + .5) * .25); }
+    const o = e * 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('oth', new THREE.Float32BufferAttribute(oth, 3));
+  geo.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1)); geo.setAttribute('g', new THREE.Float32BufferAttribute(g, 1)); geo.setAttribute('en', new THREE.Float32BufferAttribute(en, 1)); geo.setIndex(idx);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: Object.assign({ k: { value: strength } }, GLOW_U), transparent: true, depthWrite: false, depthTest: !xray, side: THREE.DoubleSide,
+    vertexShader: `uniform vec2 res; uniform float px; attribute vec3 oth; attribute float sd; attribute float en; attribute float g; varying float vS; varying float vG;
+      void main(){ vec4 a=modelViewMatrix*vec4(position,1.), b=modelViewMatrix*vec4(oth,1.); float nz=-.06;
+        if(a.z>nz&&b.z>nz){gl_Position=vec4(0.,0.,2.,1.);return;}
+        if(a.z>nz) a=mix(a,b,(a.z-nz)/(a.z-b.z)); if(b.z>nz) b=mix(b,a,(b.z-nz)/(b.z-a.z));
+        a.xyz-=normalize(a.xyz)*(.04+.015*length(a.xyz));
+        vec4 p=projectionMatrix*a, q=projectionMatrix*b; vec2 d=normalize((p.xy/p.w-q.xy/q.w)*res+1e-6), n=vec2(-d.y,d.x);
+        p.xy+=(n*sd*en+d*.5)*px/res*2.*p.w; vS=sd; vG=g; gl_Position=p; }`,
+    fragmentShader: `uniform float t; uniform float k; varying float vS; varying float vG;
+      vec3 pal(float x){ x=fract(x); vec3 c0=vec3(.15,.95,1.),c1=vec3(.3,.42,1.),c2=vec3(1.,.28,.85);
+        return x<.333?mix(c0,c1,x*3.):x<.667?mix(c1,c2,(x-.333)*3.):mix(c2,c0,(x-.667)*3.); }
+      void main(){ float d=abs(vS), core=1.-smoothstep(.12,.24,d), glow=pow(1.-d,1.5)*.85; vec3 c=pal(vG+t);
+        gl_FragColor=vec4(mix(c,vec3(1.),core*.35),(core+glow)*k); }`
+  });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 5; return m;
+}
 function setViewModel(id) {
   if (vm.userData.id === id) return; vm.userData.id = id;
   while (vm.children.length) { const c = vm.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }

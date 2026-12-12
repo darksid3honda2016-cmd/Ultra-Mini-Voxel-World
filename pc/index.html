@@ -81,8 +81,12 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 #obj .o{opacity:.55}#obj .o.cur{opacity:1;font-weight:800}#obj .o.done{text-decoration:line-through;opacity:.45}
 #compass{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(20,18,15,.72);border:2px solid var(--edge);border-radius:20px;padding:3px 12px;font-weight:800;font-size:13px;display:flex;gap:8px;align-items:center}
 #compass i{display:inline-block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid var(--ember2)}
-#toasts{position:absolute;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+#toasts{position:absolute;left:50%;bottom:calc(122px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
 .toast{background:rgba(20,18,15,.8);border:1px solid var(--edge);border-radius:8px;padding:4px 12px;font-weight:700;font-size:13px;animation:tf 2.6s forwards}
+#heldInfo{order:99;margin-bottom:6px;display:none;flex-direction:column;align-items:center;gap:1px;text-align:center;pointer-events:none;color:var(--bone);text-shadow:0 1px 0 #000,0 0 6px rgba(0,0,0,.9),1px 1px 0 #000;font-size:13px;line-height:1.2;max-width:min(420px,90vw)}
+#heldInfo.on{display:flex;animation:hi 3.6s forwards}#heldInfo b{font-family:Cinzel,Georgia,serif;font-size:17px;color:#fff}#heldInfo span{color:var(--bone2);font-weight:700}#heldInfo i{color:var(--bone2);opacity:.8}
+@media (max-height:500px){#heldInfo{font-size:11px;margin-bottom:2px}#heldInfo b{font-size:14px}}
+@keyframes hi{0%{opacity:0;transform:translateY(4px)}6%,70%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes tf{0%{opacity:0;transform:translateY(6px)}10%,75%{opacity:1;transform:none}100%{opacity:0}}
 #dbg{position:absolute;left:12px;top:90px;font:12px ui-monospace,monospace;background:rgba(0,0,0,.55);padding:6px 8px;border-radius:6px;white-space:pre}
 #hurt{position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 160px 40px rgba(200,30,20,.0);transition:box-shadow .25s}
@@ -6426,7 +6430,7 @@ function meshChunk(w, c, lod = 0) {
 }
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-let renderer, scene, camera, matO, matW, matG, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
+let placeBox, renderer, scene, camera, matO, matW, matG, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
 const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
@@ -6623,8 +6627,8 @@ function initRenderer() {
   rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xa8c4e0, transparent: true, opacity: .55 })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   rain.userData.p = Array.from({ length: 600 }, () => [Math.random() * 40 - 20, Math.random() * 30, Math.random() * 40 - 20]);
   // selection + crack
-  selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: .6 }));
-  selBox.visible = false; scene.add(selBox);
+  selBox = glowBox(1); selBox.visible = false; scene.add(selBox);
+  placeBox = glowBox(.6, true); placeBox.visible = false; scene.add(placeBox);
   for (let s = 0; s < 4; s++) { const t = new THREE.CanvasTexture(tileCanvas(tile('crack' + s))); t.magFilter = t.minFilter = THREE.NearestFilter; crackTex.push(t); }
   crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.004, 1.004, 1.004), new THREE.MeshBasicMaterial({ map: crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   crackMesh.visible = false; scene.add(crackMesh);
@@ -6829,6 +6833,38 @@ function updateParticles(dt) {
 function initViewModel() { vm = new THREE.Group(); vm.position.set(.42, -.42, -.62); camera.add(vm); vm.userData = { id: -1, swing: 0, bob: 0 }; }
 function vmMat(col) { return new THREE.MeshBasicMaterial({ color: col, depthTest: false, depthWrite: false, transparent: true }); }
 let vmTorchTop = null;
+// Aim outline: the 12 cube edges drawn as screen-facing ribbons a fixed number of pixels wide, so the glow
+// stays crisp at any distance and box size. Colour runs cyan, blue, pink around the box and drifts slowly.
+// One small draw (48 vertices), no post-processing, cheap on phones.
+const GLOW_U = { res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, px: { value: 14 } };
+function glowBox(strength, xray) {
+  const C = [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5], [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]];
+  const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const pos = [], oth = [], sd = [], en = [], g = [], idx = [];
+  E.forEach(([a, b], e) => {
+    for (const [me, ot] of [[a, b], [b, a]]) for (const s of [-1, 1]) { pos.push(...C[me]); oth.push(...C[ot]); sd.push(s); en.push(me === a ? 1 : -1); const c = C[me]; g.push((c[0] + .5) * .3 + (c[1] + .5) * .45 + (c[2] + .5) * .25); }
+    const o = e * 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('oth', new THREE.Float32BufferAttribute(oth, 3));
+  geo.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1)); geo.setAttribute('g', new THREE.Float32BufferAttribute(g, 1)); geo.setAttribute('en', new THREE.Float32BufferAttribute(en, 1)); geo.setIndex(idx);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: Object.assign({ k: { value: strength } }, GLOW_U), transparent: true, depthWrite: false, depthTest: !xray, side: THREE.DoubleSide,
+    vertexShader: `uniform vec2 res; uniform float px; attribute vec3 oth; attribute float sd; attribute float en; attribute float g; varying float vS; varying float vG;
+      void main(){ vec4 a=modelViewMatrix*vec4(position,1.), b=modelViewMatrix*vec4(oth,1.); float nz=-.06;
+        if(a.z>nz&&b.z>nz){gl_Position=vec4(0.,0.,2.,1.);return;}
+        if(a.z>nz) a=mix(a,b,(a.z-nz)/(a.z-b.z)); if(b.z>nz) b=mix(b,a,(b.z-nz)/(b.z-a.z));
+        a.xyz-=normalize(a.xyz)*(.04+.015*length(a.xyz));
+        vec4 p=projectionMatrix*a, q=projectionMatrix*b; vec2 d=normalize((p.xy/p.w-q.xy/q.w)*res+1e-6), n=vec2(-d.y,d.x);
+        p.xy+=(n*sd*en+d*.5)*px/res*2.*p.w; vS=sd; vG=g; gl_Position=p; }`,
+    fragmentShader: `uniform float t; uniform float k; varying float vS; varying float vG;
+      vec3 pal(float x){ x=fract(x); vec3 c0=vec3(.15,.95,1.),c1=vec3(.3,.42,1.),c2=vec3(1.,.28,.85);
+        return x<.333?mix(c0,c1,x*3.):x<.667?mix(c1,c2,(x-.333)*3.):mix(c2,c0,(x-.667)*3.); }
+      void main(){ float d=abs(vS), core=1.-smoothstep(.12,.24,d), glow=pow(1.-d,1.5)*.85; vec3 c=pal(vG+t);
+        gl_FragColor=vec4(mix(c,vec3(1.),core*.35),(core+glow)*k); }`
+  });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 5; return m;
+}
 function setViewModel(id) {
   if (vm.userData.id === id) return; vm.userData.id = id;
   while (vm.children.length) { const c = vm.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
@@ -7710,9 +7746,12 @@ function interact(dt) {
     if (it && it.tool && it.tool.type === 'chisel') { const c = carveCell(h, false, carveSize(it)); b = [c.b[0] + c.cx - h.x, c.b[1] + c.cy - h.y, c.b[2] + c.cz - h.z, c.b[3] + c.cx - h.x, c.b[4] + c.cy - h.y, c.b[5] + c.cz - h.z]; }
     else if (it && it.brush) { const s = (it.brush === 'raise' || it.brush === 'dig') ? DETAIL[P.det] || 1 : 1, r = (P.brush * 2 + 1) * s, o = s < 1 ? eye.clone().addScaledVector(dir, h.t).sub(new THREE.Vector3(h.x, h.y, h.z)) : new THREE.Vector3(.5, .5, .5); b = [o.x - r / 2, o.y - r / 2, o.z - r / 2, o.x + r / 2, o.y + r / 2, o.z + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
-    selBox.material.color.setHSL(it && it.brush ? (performance.now() / 1600) % 1 : 0, it && it.brush ? 1 : 0, it && it.brush ? .6 : .07); selBox.material.opacity = it && it.brush ? .95 : .6;
+    renderer.getDrawingBufferSize(GLOW_U.res.value); GLOW_U.px.value = 8 * renderer.getPixelRatio(); GLOW_U.t.value = performance.now() / 9000 % 1;
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
-  } else selBox.visible = false;
+    // where the held block will land: a fainter copy of the outline on that cell
+    const pc = it && it.block !== undefined && !it.brush && h.sub === undefined && [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
+    placeBox.visible = !!pc && !w.get(pc[0], pc[1], pc[2]); if (placeBox.visible) placeBox.position.set(pc[0] + .5, pc[1] + .5, pc[2] + .5), placeBox.scale.setScalar(1.002);
+  } else selBox.visible = placeBox.visible = false;
   const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
   if (mine) {
@@ -7825,7 +7864,31 @@ function renderHotbar() {
   }
   for (let i = 0; i < 9; i++) { const d = hb.children[i]; d.innerHTML = slotHTML(P.inv[i]); d.classList.toggle('sel', i === P.sel); d.title = P.inv[i] ? ITEMS[P.inv[i].id].name : ''; }
   const oh = $('offHud'); oh.innerHTML = slotHTML(P.off); oh.style.display = P.off ? '' : 'none';
-  const it = heldItem(); setViewModel(it ? it.id : -1);
+  const it = heldItem(); setViewModel(it ? it.id : -1); showHeldInfo();
+}
+// Held item info: name and a few useful lines just above the hotbar whenever the held item changes; fades after a few seconds.
+let _hiKey = null;
+function heldLines(s) {
+  const it = ITEMS[s.id], L = [], md = maxDur(it);
+  if (it.stack > 1) L.push('x' + s.n + ' of ' + it.stack);
+  if (it.tool) { const T = it.tool; L.push(T.type[0].toUpperCase() + T.type.slice(1) + ', tier ' + T.tier + (T.dmg ? ', damage ' + T.dmg : '')); }
+  if (it.armor) L.push('Armor ' + it.armor + (it.weight ? ', weight ' + it.weight : ''));
+  if (md) L.push('Durability ' + (s.dur !== undefined ? s.dur : md) + ' / ' + md);
+  if (it.food) L.push('Food, ' + it.food.hunger + ' hunger');
+  if (it.use === 'heal') L.push('Heals ' + it.heal);
+  if (it.use === 'fx') L.push({ stam: 'Endless stamina for 3 minutes', warm: 'Keeps you warm for 3 minutes', night: 'See in the dark for 3 minutes' }[it.fx] || '');
+  if (FUEL[s.id]) L.push('Fuel, smelts ' + FUEL[s.id]);
+  if (it.brush) L.push('Brush, size ' + (P.brush * 2 + 1));
+  const box = s.items || s.contents; // carried containers list what they hold
+  if (box && box.length) { box.slice(0, 4).forEach(c => c && L.push(ITEMS[c.id].name + ' x' + c.n)); if (box.length > 4) L.push('<i>and ' + (box.length - 4) + ' more...</i>'); }
+  return L.filter(Boolean).slice(0, 7);
+}
+function showHeldInfo() {
+  const s = held(), key = P.sel + ':' + (s ? s.id : -1); if (key === _hiKey) return; _hiKey = key;
+  let el = $('heldInfo'); if (!el) { el = document.createElement('div'); el.id = 'heldInfo'; $('toasts').appendChild(el); }
+  if (!s) { el.className = ''; el.innerHTML = ''; return; }
+  el.innerHTML = '<b>' + ITEMS[s.id].name + '</b>' + heldLines(s).map(l => '<span>' + l + '</span>').join('');
+  el.className = ''; void el.offsetWidth; el.className = 'on';
 }
 function swapHands() { const a = P.inv[P.sel]; P.inv[P.sel] = P.off || null; P.off = a || null; invDirty(); sfx('pick'); }
 // ---------- farming ----------
@@ -8198,7 +8261,7 @@ function setupInvUI() {
   addEventListener('touchstart', e => { const t = e.touches[0]; if (!t || game.state !== 'ui') return; const c = $('cursor'); c.style.left = t.clientX + 'px'; c.style.top = (t.clientY - 30) + 'px'; }, { passive: true });
   $('bInvClose').addEventListener('click', closeInv);
 }
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => d.remove(), 2700); }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); let q; while ((q = box.querySelectorAll('.toast')).length > 4) q[0].remove(); setTimeout(() => d.remove(), 2700); }
 
 // ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
 // Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
@@ -13685,7 +13748,7 @@ function frame(now) {
     game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
-    if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
+    if (st === 'play') interact(dt); else { selBox.visible = placeBox.visible = false; crackMesh.visible = false; }
     updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (game.settleT > 0) { game.settleT--; w.fluidTick(300); } else if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); const id = w.get(x, y, z); if (id === B.sapling) { if (w.loaded(x, z)) { growSapling(w, x, y, z); w.regrow.delete(k); } continue; } if (!berrySeason()) continue; if (id === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }

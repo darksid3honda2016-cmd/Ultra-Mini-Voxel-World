@@ -405,9 +405,12 @@ function interact(dt) {
     if (it && it.tool && it.tool.type === 'chisel') { const c = carveCell(h, false, carveSize(it)); b = [c.b[0] + c.cx - h.x, c.b[1] + c.cy - h.y, c.b[2] + c.cz - h.z, c.b[3] + c.cx - h.x, c.b[4] + c.cy - h.y, c.b[5] + c.cz - h.z]; }
     else if (it && it.brush) { const s = (it.brush === 'raise' || it.brush === 'dig') ? DETAIL[P.det] || 1 : 1, r = (P.brush * 2 + 1) * s, o = s < 1 ? eye.clone().addScaledVector(dir, h.t).sub(new THREE.Vector3(h.x, h.y, h.z)) : new THREE.Vector3(.5, .5, .5); b = [o.x - r / 2, o.y - r / 2, o.z - r / 2, o.x + r / 2, o.y + r / 2, o.z + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
-    selBox.material.color.setHSL(it && it.brush ? (performance.now() / 1600) % 1 : 0, it && it.brush ? 1 : 0, it && it.brush ? .6 : .07); selBox.material.opacity = it && it.brush ? .95 : .6;
+    renderer.getDrawingBufferSize(GLOW_U.res.value); GLOW_U.px.value = 8 * renderer.getPixelRatio(); GLOW_U.t.value = performance.now() / 9000 % 1;
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
-  } else selBox.visible = false;
+    // where the held block will land: a fainter copy of the outline on that cell
+    const pc = it && it.block !== undefined && !it.brush && h.sub === undefined && [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
+    placeBox.visible = !!pc && !w.get(pc[0], pc[1], pc[2]); if (placeBox.visible) placeBox.position.set(pc[0] + .5, pc[1] + .5, pc[2] + .5), placeBox.scale.setScalar(1.002);
+  } else selBox.visible = placeBox.visible = false;
   const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
   let showProg = 0;
   if (mine) {
@@ -520,7 +523,31 @@ function renderHotbar() {
   }
   for (let i = 0; i < 9; i++) { const d = hb.children[i]; d.innerHTML = slotHTML(P.inv[i]); d.classList.toggle('sel', i === P.sel); d.title = P.inv[i] ? ITEMS[P.inv[i].id].name : ''; }
   const oh = $('offHud'); oh.innerHTML = slotHTML(P.off); oh.style.display = P.off ? '' : 'none';
-  const it = heldItem(); setViewModel(it ? it.id : -1);
+  const it = heldItem(); setViewModel(it ? it.id : -1); showHeldInfo();
+}
+// Held item info: name and a few useful lines just above the hotbar whenever the held item changes; fades after a few seconds.
+let _hiKey = null;
+function heldLines(s) {
+  const it = ITEMS[s.id], L = [], md = maxDur(it);
+  if (it.stack > 1) L.push('x' + s.n + ' of ' + it.stack);
+  if (it.tool) { const T = it.tool; L.push(T.type[0].toUpperCase() + T.type.slice(1) + ', tier ' + T.tier + (T.dmg ? ', damage ' + T.dmg : '')); }
+  if (it.armor) L.push('Armor ' + it.armor + (it.weight ? ', weight ' + it.weight : ''));
+  if (md) L.push('Durability ' + (s.dur !== undefined ? s.dur : md) + ' / ' + md);
+  if (it.food) L.push('Food, ' + it.food.hunger + ' hunger');
+  if (it.use === 'heal') L.push('Heals ' + it.heal);
+  if (it.use === 'fx') L.push({ stam: 'Endless stamina for 3 minutes', warm: 'Keeps you warm for 3 minutes', night: 'See in the dark for 3 minutes' }[it.fx] || '');
+  if (FUEL[s.id]) L.push('Fuel, smelts ' + FUEL[s.id]);
+  if (it.brush) L.push('Brush, size ' + (P.brush * 2 + 1));
+  const box = s.items || s.contents; // carried containers list what they hold
+  if (box && box.length) { box.slice(0, 4).forEach(c => c && L.push(ITEMS[c.id].name + ' x' + c.n)); if (box.length > 4) L.push('<i>and ' + (box.length - 4) + ' more...</i>'); }
+  return L.filter(Boolean).slice(0, 7);
+}
+function showHeldInfo() {
+  const s = held(), key = P.sel + ':' + (s ? s.id : -1); if (key === _hiKey) return; _hiKey = key;
+  let el = $('heldInfo'); if (!el) { el = document.createElement('div'); el.id = 'heldInfo'; $('toasts').appendChild(el); }
+  if (!s) { el.className = ''; el.innerHTML = ''; return; }
+  el.innerHTML = '<b>' + ITEMS[s.id].name + '</b>' + heldLines(s).map(l => '<span>' + l + '</span>').join('');
+  el.className = ''; void el.offsetWidth; el.className = 'on';
 }
 function swapHands() { const a = P.inv[P.sel]; P.inv[P.sel] = P.off || null; P.off = a || null; invDirty(); sfx('pick'); }
 // ---------- farming ----------
@@ -893,7 +920,7 @@ function setupInvUI() {
   addEventListener('touchstart', e => { const t = e.touches[0]; if (!t || game.state !== 'ui') return; const c = $('cursor'); c.style.left = t.clientX + 'px'; c.style.top = (t.clientY - 30) + 'px'; }, { passive: true });
   $('bInvClose').addEventListener('click', closeInv);
 }
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => d.remove(), 2700); }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; const box = $('toasts'); box.appendChild(d); let q; while ((q = box.querySelectorAll('.toast')).length > 4) q[0].remove(); setTimeout(() => d.remove(), 2700); }
 
 // ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
 // Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
