@@ -162,3 +162,4 @@ breakTime = function (id) {
   const r = _gcBT(id), b = BLOCKS[id]; if (!b.giant || r === Infinity || r.ok) return r;
   if (ix.cd <= 0) { toast('You need a Tier III pick or better for ' + b.name.toLowerCase()); ix.cd = 1.5; } return { t: 1e9, ok: false };
 };
+if (typeof BIO_TOP !== 'undefined') BIO_TOP.crystal = 'shardrock'; // world map shows crystal fields as dark rock
