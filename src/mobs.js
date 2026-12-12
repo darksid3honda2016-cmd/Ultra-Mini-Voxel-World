@@ -36,6 +36,22 @@ function spawnMob(type, x, y, z, opt = {}) {
   scene.add(m.g); mobs.push(e); return e;
 }
 function removeMob(e) { const i = mobs.indexOf(e); if (i >= 0) mobs.splice(i, 1); scene.remove(e.mesh); e.mats.forEach(m => m.dispose()); }
+// Every creature's shaders are built while the world loads, and one set of its materials is kept, so the first time a
+// creature walks into view (or comes back after the last one left) the game doesn't stall to build them.
+const MOB_KEEP = new Map();
+function prewarmMobs() {
+  if (!renderer || !scene || !camera) return; const g = new THREE.Group(), got = [];
+  for (const t in MOBDEF) { let m; try { m = mobModel(t); } catch (e) { continue; } if (!m || !m.g) continue; g.add(m.g); got.push([t, m.mats || []]); }
+  g.position.set(camera.position.x, -500, camera.position.z); scene.add(g); g.updateMatrixWorld(true);
+  try { renderer.compile(scene, camera); } catch (e) { }
+  scene.remove(g);
+  // and their shadow shader (skinned creatures get their own copy): draw them once into the shadow map, which the next shadow pass redraws anyway
+  if (typeof matShM !== 'undefined' && matShM && shadowRT && shadowCam) try {
+    g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
+    const ts = new THREE.Scene(), lm = shadowCam.layers.mask; ts.add(g); ts.overrideMaterial = matShM; shadowCam.layers.set(2);
+    renderer.setRenderTarget(shadowRT); renderer.render(ts, shadowCam); renderer.setRenderTarget(null); shadowCam.layers.mask = lm; ts.remove(g);
+  } catch (e) { renderer.setRenderTarget(null); } for (const [t, mats] of got) { const old = MOB_KEEP.get(t); MOB_KEEP.set(t, mats); if (old) old.forEach(m => m.dispose()); }
+}
 function clearMobs() { while (mobs.length) removeMob(mobs[0]); if (typeof c3dClearCorpses === 'function') c3dClearCorpses(); }
 const _v = new THREE.Vector3();
 function pickMob(o, d, maxT) {

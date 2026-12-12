@@ -510,7 +510,7 @@ class World {
     for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (hash3(x + dx, y, z + dz, 16) < .4 && at(x + dx, y, z + dz) === B.air) st(x + dx, y, z + dz, B.crystal_frost);
   }
   addStructure(list) { for (const s of list) { const key = ck(Math.floor(s[0] / CS), Math.floor(s[2] / CS)); if (!this.struct.has(key)) this.struct.set(key, []); this.struct.get(key).push(s); } }
-  unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); if (c.gm) for (const k of c.gm) if (this.genMicro.has(k)) { this.genMicro.delete(k); this.micro.delete(k); this.lights.delete(k); } for (const [k, e] of this.lights) { const [x, , z] = k.split(',').map(Number); if (ck(Math.floor(x / CS), Math.floor(z / CS)) === key) this.lights.delete(k); } return c; }
+  unload(key) { const c = this.chunks.get(key); if (!c) return; this.chunks.delete(key); if (c.gm) for (const k of c.gm) if (this.genMicro.has(k)) { this.genMicro.delete(k); this.micro.delete(k); this.lights.delete(k); } for (const [k, e] of this.lights) if (Math.floor(e.x / CS) === c.cx && Math.floor(e.z / CS) === c.cz) this.lights.delete(k); return c; }
   // ---------- collision / selection boxes ----------
   boxes(x, y, z, sel) {
     const id = this.get(x, y, z), b = BLOCKS[id];
@@ -580,6 +580,14 @@ class World {
 
 // ===== Mesher =====
 const PLANT_BOX = [[.15, .15, .85, .85], [.85, .15, .15, .85]];
+// phone: which tiles have see-through pixels (leaves, plants, torches...); the rest are drawn by the SOLID shader
+let CUTT = null;
+function cutTile(t) {
+  if (!CUTT) { CUTT = new Uint8Array(ATW * ATW); const pa = typeof TP !== 'undefined' && TP.cur && TP.cur.avg;
+    for (let i = 0; i < ATW * ATW; i++) { let c = tileCov[i] !== undefined && tileCov[i] < .999; if (pa && pa[((ATW - 1 - Math.floor(i / ATW)) * ATW + i % ATW) * 4 + 3] < 255) c = true; CUTT[i] = c ? 1 : 0; } }
+  return CUTT[t] === 1;
+}
+function cutReset() { CUTT = null; if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }
 const SG_TILE = new Set(BLOCKS.filter(b => b.glassTint).map(b => b.faces[0]));
 // Greedy mesher. Cube faces with identical tile, light and AO are merged into large quads; the shader tiles the
 // texture across them with fract(). Carved blocks are greedy-meshed per face slice at their own resolution.
@@ -589,10 +597,10 @@ const AXES = FACES.map(F => { const n = F.d[0] ? 0 : F.d[1] ? 1 : 2; const o = [
 const DIM = [CS, WH, CS];
 function meshChunk(w, c, lod = 0) {
   const ox = c.cx * CS, oz = c.cz * CS, d = c.d;
-  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [], GP = [], GU = [], GL = [], GT = [], GX = [];
+  const P = [], U = [], L = [], T = [], X = [], WP = [], WU = [], WL = [], WT = [], WX = [], GP = [], GU = [], GL = [], GT = [], GX = [], CP = [], CU = [], CL = [], CT = [], CX = [];
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
-  const LW = CS + 2, LH = WH + 2, lc = new Float32Array(LW * LW * LH * 2).fill(-1);
+  const LW = CS + 2, LH = WH + 2, lc = (meshChunk.LC || (meshChunk.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
@@ -605,7 +613,7 @@ function meshChunk(w, c, lod = 0) {
     return [sk, bl];
   };
   const quad = (pos, uv, lt, flip, water, t, n) => {
-    const gl = !water && SG_TILE.has(t), p = water ? WP : gl ? GP : P, u = water ? WU : gl ? GU : U, l = water ? WL : gl ? GL : L, tt = water ? WT : gl ? GT : T, ix = water ? WX : gl ? GX : X, b = p.length / 3;
+    const gl = !water && SG_TILE.has(t), ct = !water && !gl && !PCQ && cutTile(t), p = water ? WP : gl ? GP : ct ? CP : P, u = water ? WU : gl ? GU : ct ? CU : U, l = water ? WL : gl ? GL : ct ? CL : L, tt = water ? WT : gl ? GT : ct ? CT : T, ix = water ? WX : gl ? GX : ct ? CX : X, b = p.length / 3;
     for (let k = 0; k < 4; k++) { p.push(pos[k][0], pos[k][1], pos[k][2]); u.push(uv[k][0], uv[k][1]); l.push(lt[k][0], lt[k][1], lt[k][2]); tt.push((t || 0) + 256 * n); }
     if (flip) ix.push(b + 1, b + 2, b + 3, b + 1, b + 3, b); else ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
@@ -853,5 +861,5 @@ function meshChunk(w, c, lod = 0) {
     }
   }
   const geo = (p, u, l, t, ix) => { if (!ix.length) return null; const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gm.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); gm.setAttribute('aL', new THREE.Float32BufferAttribute(l, 3)); gm.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1)); gm.setIndex(p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : ix); gm.computeBoundingSphere(); return gm; };
-  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), tris: (X.length + WX.length + GX.length) / 3 };
+  return { opaque: geo(P, U, L, T, X), water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), cut: geo(CP, CU, CL, CT, CX), tris: (X.length + WX.length + GX.length + CX.length) / 3 };
 }

@@ -123,12 +123,13 @@ function growSapling(w, x, y, z) {
   w.oakTree.call(Object.assign(Object.create(w), { gv: 0 }), (a, b, c, id, soft) => { const t = w.get(a, b, c); if (t === B.air || (!soft && BLOCKS[t].shape === 'cross')) w.set(a, b, c, id); }, x, y, z, hash3(x, y, z, 21));
 }
 function buildRing(R) { RING = []; for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) RING.push([x, z, x * x + z * z]); RING.sort((a, b) => a[2] - b[2]); }
-function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.w, m.g]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
+function dropMesh(key) { const m = meshes.get(key); if (!m) return; for (const o of [m.o, m.c, m.w, m.g]) if (o) { scene.remove(o); o.geometry.dispose(); } meshes.delete(key); }
 function clearMeshes() { for (const k of [...meshes.keys()]) dropMesh(k); }
 function meshOne(c, lod = 0) {
   const key = ck(c.cx, c.cz), r = meshChunk(game.w, c, lod); c.dirty = false; dropMesh(key);
-  const m = { o: null, w: null, g: null, tris: r.tris, lod };
-  if (r.opaque) { m.o = new THREE.Mesh(r.opaque, matO); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
+  const m = { o: null, c: null, w: null, g: null, tris: r.tris, lod, x0: c.cx * CS, z0: c.cz * CS };
+  if (r.opaque) { m.o = new THREE.Mesh(r.opaque, PCQ ? matO : matS); m.o.matrixAutoUpdate = false; m.o.updateMatrix(); m.o.layers.enable(1); scene.add(m.o); }
+  if (r.cut) { m.c = new THREE.Mesh(r.cut, matO); m.c.matrixAutoUpdate = false; m.c.updateMatrix(); m.c.layers.enable(1); scene.add(m.c); }
   if (r.water) { m.w = new THREE.Mesh(r.water, matW); m.w.matrixAutoUpdate = false; m.w.updateMatrix(); m.w.renderOrder = 2; scene.add(m.w); }
   if (r.glass) { m.g = new THREE.Mesh(r.glass, matG); m.g.matrixAutoUpdate = false; m.g.updateMatrix(); m.g.renderOrder = 1; scene.add(m.g); }
   meshes.set(key, m);
@@ -148,6 +149,11 @@ function stream(px, pz, budget) {
     if ((c.dirty || !m || (m.lod !== lod && msh < 1)) && neighborsReady(cx, cz)) { meshOne(c, lod); msh++; }
   }
   return { gen, msh };
+}
+// chunks whose far corner is inside the edge-dissolve ring use the shader without it
+function edgeMats(px, pz) {
+  if (PCQ) return; const lim = UNI.uEdge.value * .82;
+  for (const m of meshes.values()) if (m.o) { const dx = Math.max(Math.abs(m.x0 - px), Math.abs(m.x0 + CS - px)), dz = Math.max(Math.abs(m.z0 - pz), Math.abs(m.z0 + CS - pz)), mt = dx * dx + dz * dz < lim * lim ? matSN : matS; if (m.o.material !== mt) m.o.material = mt; }
 }
 function streamDone(px, pz) { const R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS); let need = 0, have = 0; for (const [a, b] of RING) { if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; need++; if (meshes.has(ck(pcx + a, pcz + b))) have++; } return have / need; }
 
@@ -297,6 +303,7 @@ function loadAround() {
       for (const p of game.pendingPets || []) if (MOBDEF[p[0]]) { const e = spawnMob(p[0], p[1], p[2] + .1, p[3], { persist: true, tame: true }); e.hp = Math.min(p[4] || MOBDEF[p[0]].hp, MOBDEF[p[0]].hp); e.stay = !!p[5]; e.home = p[6]; e.flee = e.aggro = 0; } game.pendingPets = null;
       if (game.pendingDrops) { dropLoad(game.pendingDrops); game.pendingDrops = null; }
       startObj(curObj());
+      try { prewarmMobs(); } catch (e) { }
       $('loading').classList.add('hide'); $('hud').classList.remove('hide');
       game.state = 'play'; P.peakY = P.pos.y; invDirty(); renderObj(); applyDeadUI();
       saveGame(true);
@@ -559,6 +566,7 @@ function frame(now) {
   AMB.t -= dt; if (AMB.t <= 0) { AMB.t = .5; AMB.fire = 99; AMB.bio = w.biomeAt(P.pos.x, P.pos.z); for (const l of w.lights.values()) { const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id === B.campfire || id === B.brazier_lit || id === B.torch) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - 1, l.z - P.pos.z) * (id === B.torch ? 2.2 : 1); if (d < AMB.fire) AMB.fire = d; } } }
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day, bio: AMB.bio, fire: AMB.fire });
   if (st === 'play' || st === 'ui') updateHUD(dt);
+  edgeMats(camPos.x, camPos.z);
   const fw = SHQ.half * .45; renderShadows(camPos.x - Math.sin(P.yaw) * fw, camPos.y, camPos.z - Math.cos(P.yaw) * fw);
   BLOOM.on = !(RES.cur && RES.cur <= RES.min + .05); // a device already at its lowest resolution skips bloom to stay smooth
   renderFrame();

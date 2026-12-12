@@ -217,7 +217,7 @@ function tpSwap(t) {
   else { u.map.value = t.A; UNI.uGlowMap.value = t.G; avgT.image.data.set(t.avg); UNI.uTexRes.value = t.res; u.nrmMap.value = t.N; u.pbrMap.value = t.P; u.uPar.value = tpPar(t);
     matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1 } : {}, t.N ? { PBR: 1 } : {}, t.real ? { REAL: 1 } : {}); }
   UNI.uReal.value = t && t.real ? 1 : 0;
-  avgT.needsUpdate = true; matO.needsUpdate = true; TP.cur = t;
+  avgT.needsUpdate = true; matO.needsUpdate = true; TP.cur = t; syncSolidMats(); cutReset();
   if (old) for (const k of ['A', 'G', 'N', 'P']) old[k] && old[k].dispose();
 }
 async function tpApply(key) {
