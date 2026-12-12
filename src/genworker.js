@@ -7,7 +7,7 @@ function genWorkerSource() {
   const meth = n => World.prototype[n].toString();
   return ['"use strict";', `const CS = ${CS}, WH = ${WH}, SEA = ${SEA};`,
     'const clamp = ' + clamp, 'const lerp = ' + lerp, 'const sstep = ' + sstep, 'const cidx = ' + cidx, 'const pk = ' + pk, 'const ck = ' + ck,
-    mulberry32.toString(), hash3.toString(), makeNoise.toString(),
+    mulberry32.toString(), hash3.toString(), hashQ.toString(), makeNoise.toString(),
     'const B = ' + JSON.stringify(B) + ';', 'const BLOCKS = ' + JSON.stringify(BLOCKS.map(b => ({ cutout: !!b.cutout, liquid: !!b.liquid, opaque: !!b.opaque, shape: b.shape }))) + ';',
     'const isLiquid = id => BLOCKS[id].liquid;', 'const isOpq = ' + isOpq, 'const COSMIC_RG = ' + COSMIC_RG + ';',
     'class World { constructor(seed) { this.seed = seed; this.nz = makeNoise(seed); this.nc = makeNoise(seed + 101); this.no = makeNoise(seed + 202); }',

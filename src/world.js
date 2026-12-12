@@ -187,9 +187,9 @@ class World {
     // vegetation
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const wx = ox + lx, wz = oz + lz, col = cols[lx + lz * CS], y = top[lx + lz * CS], s = at(lx, y, lz), r = hash3(wx, 7, wz, S), r2 = hash3(wx, 3, wz, S + 1);
-      const pc = o.n2(wx / 96 + 41, wz / 96 - 77) > .32; // only some stretches of coast are pearl coasts
-      if (pc && at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && s === B.sand && r2 < .014) { st(lx, y + 1, lz, r2 < .004 ? B.pearl_cluster_w : B.pearl_node_w); continue; }
-      if (pc && s === B.sand && y >= SEA && y <= SEA + 3 && at(lx, y + 1, lz) === B.air && r2 < .005) { st(lx, y + 1, lz, B.pearl_node); continue; }
+      const pc = o.n2(wx / 96 + 41, wz / 96 - 77) > .32, pq = pc ? hashQ(wx, wz, S + 501) : 1; // only some stretches of coast are pearl coasts; pearls on them are rare, scattered finds
+      if (pc && at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && s === B.sand && pq < .0035) { st(lx, y + 1, lz, pq < .0008 ? B.pearl_cluster_w : B.pearl_node_w); continue; }
+      if (pc && s === B.sand && y >= SEA && y <= SEA + 3 && at(lx, y + 1, lz) === B.air && pq < .0012) { st(lx, y + 1, lz, B.pearl_node); continue; }
       if (at(lx, y + 1, lz) === B.water && at(lx, y + 2, lz) === B.water && (s === B.sand || s === B.gravel || s === B.clay || s === B.dirt)) { if (r < .14) { st(lx, y + 1, lz, B.seagrass); if (r < .04 && at(lx, y + 3, lz) === B.water) st(lx, y + 2, lz, B.seagrass); } continue; }
       if (at(lx, y + 1, lz) !== B.air) continue;
       const inner = lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13;
@@ -243,11 +243,14 @@ class World {
     // crystal nodes: rare glowing clusters on open ground, more of them in caves (deep caves favour void crystal)
     if ((this.gv || 1) >= 3) {
       const CK = ['ember', 'frost', 'verdant', 'storm', 'void'], rest = id => id !== B.air && !BLOCKS[id].liquid && !BLOCKS[id].cutout;
+      // surface crystals grow in small scattered clusters: a few 12-block cells get a cluster centre, and columns near it may sprout one
+      const ccl = (wx, wz) => { const cx = Math.floor(wx / 12), cz = Math.floor(wz / 12); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const gx = cx + a, gz = cz + b; if (hashQ(gx, gz, S + 511) > .04) continue;
+        const d = Math.hypot(wx + .5 - (gx * 12 + 2 + hashQ(gx, gz, S + 512) * 8), wz + .5 - (gz * 12 + 2 + hashQ(gx, gz, S + 513) * 8)); if (d < 2.8 && hashQ(wx, wz, S + 514) < .7 - d * .2) return true; } return false; };
       for (let lz = 1; lz < CS - 1; lz++) for (let lx = 1; lx < CS - 1; lx++) {
-        const wx = ox + lx, wz = oz + lz, r = hash3(wx, 91, wz, S), tp = top[lx + lz * CS];
-        if (r < .0016) { const y = tp + 1, bio = cols[lx + lz * CS].bio; if (tp > SEA && y < WH - 1 && at(lx, y, lz) === B.air && rest(at(lx, tp, lz))) st(lx, y, lz, B['crystal_' + (bio === 'volcanic' || bio === 'desert' ? 'ember' : bio === 'tundra' || bio === 'taiga' || bio === 'mountain' ? 'frost' : bio === 'jungle' || bio === 'swamp' || bio === 'forest' ? 'verdant' : 'storm')]); }
-        else if (r > .995 && tp > 10) { for (let y = 3; y < 12; y++) if (at(lx, y, lz) === B.water && at(lx, y + 1, lz) === B.water && rest(at(lx, y - 1, lz))) { st(lx, y, lz, B.pearl_cluster_w); break; } }
-        else if (r < .02 && tp > 12) { for (let y = 3 + ((hash3(wx, 92, wz, S) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
+        const wx = ox + lx, wz = oz + lz, r = hashQ(wx, wz, S + 91), tp = top[lx + lz * CS];
+        if (tp > SEA && ccl(wx, wz)) { const y = tp + 1, bio = cols[lx + lz * CS].bio; if (tp > SEA && y < WH - 1 && at(lx, y, lz) === B.air && rest(at(lx, tp, lz))) st(lx, y, lz, B['crystal_' + (bio === 'volcanic' || bio === 'desert' ? 'ember' : bio === 'tundra' || bio === 'taiga' || bio === 'mountain' ? 'frost' : bio === 'jungle' || bio === 'swamp' || bio === 'forest' ? 'verdant' : 'storm')]); }
+        else if (hashQ(wx, wz, S + 502) > .9988 && tp > 10) { for (let y = 3; y < 12; y++) if (at(lx, y, lz) === B.water && at(lx, y + 1, lz) === B.water && rest(at(lx, y - 1, lz))) { st(lx, y, lz, B.pearl_cluster_w); break; } }
+        else if (r < .018 && tp > 12) { for (let y = 3 + ((hashQ(wx, wz, S + 92) * (tp - 11)) | 0); y > 2; y--) if (at(lx, y, lz) === B.air && rest(at(lx, y - 1, lz))) { const q = hash3(wx, y, wz, S + 93); st(lx, y, lz, B['crystal_' + (y < 16 && q < .45 ? 'void' : CK[(q * 4) | 0])]); break; } }
       }
     }
     this.cosmicCarve(cx, cz, d);
@@ -404,7 +407,7 @@ class World {
     const CK = ['void', 'void', 'ember', 'ember', 'frost', 'verdant', 'storm'];
     for (let lz = 1; lz < CS - 1; lz++) for (let lx = 1; lx < CS - 1; lx++) for (let y = 3; y < WH - 4; y++) {
       if (at(lx, y, lz) !== B.air || !solid(at(lx, y - 1, lz))) continue;
-      const r = hash3(ox + lx, Y0 + y, oz + lz, S + 93); if (r < .014) st(lx, y, lz, B['crystal_' + CK[(r / .014 * CK.length) | 0]]); 
+      const r = hashQ(ox + lx, oz + lz, S + 93 + (Y0 + y) * 7919); if (r < .014) st(lx, y, lz, B['crystal_' + CK[(r / .014 * CK.length) | 0]]); 
     }
     // a ruined hall: broken brick pillars standing in a cavern
     if (hash3(cx, L, cz, S + 71) < .09) {
