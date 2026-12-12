@@ -64,7 +64,7 @@ function xmTree(S, w, x, gy, z, H, dec, k) {
   for (let i = 0; i < N * .35; i++) bulb(hash3(i, 1, x, z) * .95, hash3(i, 2, x, z) * 6.283, -.1);
   for (let i = 0, n = big ? 34 + H : 7; i < n; i++) { const u = .05 + hash3(i, 4, x, z) * .85, y = base + u * (top - base), r = rad(Math.round(y)) + .3, a = hash3(i, 5, x, z) * 6.283;
     dec.orn.push([x + .5 + Math.cos(a) * r, y + .2, z + .5 + Math.sin(a) * r, ...XM_ORN[Math.floor(hash3(i, 6, x, z) * XM_ORN.length)], big ? .26 + hash3(i, 7, x, z) * .16 : .17, pk(Math.floor(x + .5 + Math.cos(a) * (r - .8)), Math.floor(y), Math.floor(z + .5 + Math.sin(a) * (r - .8)))]); }
-  dec.stars.push([x + .5, top + 2.1, z + .5, big ? 1.15 : .55, hs(5) * 6.28]);
+  { const ss = big ? 1.15 : .55; dec.stars.push([x + .5, top + 2.2 + ss * .81, z + .5, ss, hs(5) * 6.28]); } // the star's lowest points sit just above the peak block (top + 1)
   dec.trees.push([x + .5, gy + H * .5, z + .5, H]);
   // presents round the foot of the tree
   const rb = rad(base) + 1.2, ng = big ? 9 : 3 + Math.floor(hs(6) * 3);
