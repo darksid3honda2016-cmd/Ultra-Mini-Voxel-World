@@ -464,7 +464,8 @@ function updateHUD(dt) {
   if (P.water <= 4 && R().hunger) pills.push('Thirsty: drink from water or a water vial'); if (P.hunger <= 4 && R().hunger) pills.push('Starving'); if (P.fly) pills.push('Flying');
   if (heldItem() && (heldItem().brush || heldItem().block !== undefined) && P.shape && !heldItem().brush) pills.push('Shape: ' + SHAPES[P.shape]);
   if (heldItem() && heldItem().tool && heldItem().tool.type === 'chisel') pills.push('Carve ' + carveName(carveSize(heldItem())) + (P.chiselMat ? ' · builds ' + BLOCKS[P.chiselMat].name : '') + (heldItem().precise ? (MOBILE ? ' · tap slot to change' : ' · [ ] to change') : ''));
-  if (heldItem() && heldItem().brush) pills.push('Brush size ' + P.brush + ' · ' + BLOCKS[P.brushMat].name);
+  const hbr = !!(heldItem() && heldItem().brush); if (hbr !== game.hbr) { game.hbr = hbr; for (const el of document.querySelectorAll('.bru')) el.style.display = hbr && MOBILE ? '' : 'none'; }
+  if (hbr) pills.push(ITEMS[heldItem().id].name + ' · size ' + P.brush + ((heldItem().brush === 'raise' || heldItem().brush === 'dig') ? ' · detail ' + detailName(DETAIL[P.det]) : '') + ' · ' + BLOCKS[P.brushMat || B.dirt].name);
   $('info').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
   // compass
   const o = curObj(); let tgt = null; if (o) { if (o.at) tgt = o.at; else if (o.spawn) tgt = o.spawn; else if (o.type === 'brazier') tgt = game.map.braziers[0]; }

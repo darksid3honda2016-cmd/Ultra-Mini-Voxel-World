@@ -266,7 +266,7 @@ const armI = (m, si) => { const a = ARMOR_MAT[m], f = ARMOR_SLOTS[si][1]; return
 defI('hide_armor', 'Hide tunic', armI('hide', 1));
 defI('copper_armor', 'Copper chestplate', armI('copper', 1));
 defI('iron_armor', 'Iron chestplate', armI('iron', 1));
-for (const [k, n] of [['raise', 'Raise'], ['dig', 'Dig'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
+for (const [k, n] of [['raise', 'Raise'], ['dig', 'Lower'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint'], ['moss', 'Moss'], ['cracks', 'Cracks'], ['chip', 'Chip']]) defI('brush_' + k, n + ' brush', { stack: 1, brush: k, creative: true });
 defI('kelp', 'Sea grass');
 defI('jerky', 'Jerky', { food: { hunger: 6, heal: 1 } });
 defI('vial', 'Glass vial'); defI('bucket', 'Iron bucket', { stack: 16 }); defI('lava_bucket', 'Lava bucket', { stack: 1 }); defI('water_bucket', 'Water bucket', { stack: 1 });
@@ -315,7 +315,7 @@ const RECIPES = [
   ['iron_head', 1, [['iron_ingot', 3], ['hide', 1]], 'bench'], ['iron_armor', 1, [['iron_ingot', 6], ['hide', 2]], 'bench'], ['iron_legs', 1, [['iron_ingot', 5], ['hide', 1]], 'bench'], ['iron_feet', 1, [['iron_ingot', 2], ['hide', 1]], 'bench'],
   ['metal_block', 1, [['iron_ingot', 4]], 'bench'], ['lantern', 1, [['iron_ingot', 1], ['torch', 1]], 'bench'], ['glow_lamp', 2, [['glow_shard', 2], ['glass', 2]], 'bench'], ['table', 1, [['planks', 4], ['stick', 2]], 'bench'], ['chair', 2, [['planks', 3], ['stick', 2]], 'bench'], ['bookshelf', 1, [['planks', 4], ['fiber', 3]], 'bench'], ['barrel', 1, [['planks', 5], ['copper_ingot', 1]], 'bench'], ['crate', 1, [['planks', 6], ['iron_ingot', 1]], 'bench'], ['rug', 2, [['hide', 2], ['flower_red', 1]], 'bench'],
   ['spikes', 3, [['flint', 3], ['stick', 2]], 'bench'], ['palisade', 4, [['log', 2], ['flint', 1]], 'bench'], ['dart_turret', 1, [['cobble', 4], ['bronze_ingot', 1], ['flint', 2]], 'bench'], ['alarm_bell', 1, [['copper_ingot', 2], ['tin_ingot', 1], ['stick', 1]], 'bench'], ['voidsteel_pick', 1, [['voidsteel_ingot', 3], ['stick', 2]], 'bench'], ['voidsteel_axe', 1, [['voidsteel_ingot', 2], ['stick', 2]], 'bench'], ['voidsteel_sword', 1, [['voidsteel_ingot', 2], ['stick', 1]], 'bench'], ['voidsteel_shovel', 1, [['voidsteel_ingot', 1], ['stick', 2]], 'bench'], ['lantern', 2, [['ember_core', 1], ['copper_ingot', 1]], 'bench'],
-  ['blast_charge', 1, [['coal', 2], ['clay', 1], ['fiber', 2]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
+  ['blast_charge', 2, [['coal', 2], ['flint', 1], ['clay', 1], ['fiber', 1]], 'bench'], ['concrete', 4, [['gravel', 2], ['sand', 2], ['clay', 1]], 'bench'],
   ['foundation', 2, [['cobble', 4]], 'bench'], ['log_wall', 2, [['log', 3]], 'bench'], ['wood_roof', 4, [['planks', 2], ['stick', 2]], 'bench'], ['thatch_roof', 4, [['thatch', 2]], 'hand'],
   ['concrete_red', 8, [['concrete', 8], ['red_dye', 1]], 'bench'], ['concrete_yellow', 8, [['concrete', 8], ['yellow_dye', 1]], 'bench'], ['concrete_blue', 8, [['concrete', 8], ['blue_dye', 1]], 'bench'],
   ['vial', 3, [['glass', 1]], 'chem'], ['healing_salve', 1, [['vial', 1], ['flower_red', 1], ['kelp', 1], ['fiber', 1]], 'chem'], ['bandage', 3, [['fiber', 2], ['flower_yellow', 1]], 'chem'],
@@ -874,7 +874,7 @@ function itemIcon(id) {
         if (k === 'healing_salve') { p('#c9b27a', [3, 5, 10, 8]); p('#8a6a44', [3, 4, 10, 2]); p(col, [5, 7, 6, 4]); p('#fff', [7, 8, 2, 2]); }
         else { p('#d8e8f0', [6, 2, 4, 2], [5, 5, 6, 1], [4, 6, 1, 7], [11, 6, 1, 7], [5, 13, 6, 1]); p('#8a6236', [6, 1, 4, 1]); p(col, [5, 7, 6, 6]); p('rgba(255,255,255,.55)', [6, 8, 1, 3]); } }
       else if (k.endsWith('_dye')) { const col = { red_dye: '#c8233a', yellow_dye: '#e8c030', blue_dye: '#2f5fd0' }[k]; p(col, [4, 6, 8, 7], [5, 5, 6, 9], [6, 3, 3, 2]); p('rgba(255,255,255,.4)', [6, 7, 2, 2]); }
-      else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c' }[it.brush]; p(col, [5, 1, 6, 4]); }
+      else if (k.startsWith('brush')) { p('#6a4a2a', [7, 7, 2, 8]); p('#ddd', [6, 5, 4, 2]); const col = { raise: '#6f9a4a', dig: '#7a5232', smooth: '#5fa0d0', flatten: '#c0b080', paint: '#d04a8a', moss: '#4c7a2c', cracks: '#3a3a3a', chip: '#a8a098' }[it.brush]; p(col, [5, 1, 6, 4]); }
       else p('#f0f', [4, 4, 8, 8]);
     });
   }

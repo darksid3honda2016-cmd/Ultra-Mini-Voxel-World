@@ -388,7 +388,7 @@ function useAction() {
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
-  if (it && it.brush && game.mode === 'creative') return;
+  if (it && it.brush && game.mode === 'creative') { brushOpposite(h, it); return; }
   if (place(h)) vm.userData.swing = 1;
 }
 function interact(dt) {
@@ -402,8 +402,9 @@ function interact(dt) {
   if (h && !ix.ent) {
     let b = [0, 0, 0, 1, 1, 1]; const bx = w.boxes(h.x, h.y, h.z, true);
     if (it && it.tool && it.tool.type === 'chisel') { const c = carveCell(h, false, carveSize(it)); b = [c.b[0] + c.cx - h.x, c.b[1] + c.cy - h.y, c.b[2] + c.cz - h.z, c.b[3] + c.cx - h.x, c.b[4] + c.cy - h.y, c.b[5] + c.cz - h.z]; }
-    else if (it && it.brush) { const r = P.brush * 2 + 1; b = [.5 - r / 2, .5 - r / 2, .5 - r / 2, .5 + r / 2, .5 + r / 2, .5 + r / 2]; }
+    else if (it && it.brush) { const s = (it.brush === 'raise' || it.brush === 'dig') ? DETAIL[P.det] || 1 : 1, r = (P.brush * 2 + 1) * s, o = s < 1 ? eye.clone().addScaledVector(dir, h.t).sub(new THREE.Vector3(h.x, h.y, h.z)) : new THREE.Vector3(.5, .5, .5); b = [o.x - r / 2, o.y - r / 2, o.z - r / 2, o.x + r / 2, o.y + r / 2, o.z + r / 2]; }
     else if (bx && bx.length && h.sub === undefined) { b = [1, 1, 1, 0, 0, 0]; for (const q of bx) { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], q[i]); b[i + 3] = Math.max(b[i + 3], q[i + 3]); } } }
+    selBox.material.color.setHSL(it && it.brush ? (performance.now() / 1600) % 1 : 0, it && it.brush ? 1 : 0, it && it.brush ? .6 : .07); selBox.material.opacity = it && it.brush ? .95 : .6;
     selBox.visible = true; selBox.position.set(h.x + (b[0] + b[3]) / 2, h.y + (b[1] + b[4]) / 2, h.z + (b[2] + b[5]) / 2); const pad = Math.min(.005, (b[3] - b[0]) * .15); selBox.scale.set(b[3] - b[0] + pad, b[4] - b[1] + pad, b[5] - b[2] + pad);
   } else selBox.visible = false;
   const mine = (mouse.l || touch.mine || PAD.mine) && game.state === 'play' && !P.spectator;
@@ -448,6 +449,9 @@ function setupInput() {
     keys[e.code] = true;
     if (game.state === 'play') {
       if (/^Digit[1-9]$/.test(e.code)) { P.sel = +e.code[5] - 1; invDirty(); }
+      const hb = heldItem() && heldItem().brush;
+      if (hb && e.code === 'Tab') { e.preventDefault(); nextBrush(e.shiftKey ? -1 : 1); return; }
+      if (hb && (e.code === 'KeyZ' || e.code === 'KeyX')) { brushDetail(e.code === 'KeyX' ? 1 : -1); return; }
       if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); openInv({}); }
       if (e.code === 'KeyF') { if (R().fly && !e.shiftKey) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } else swapHands(); }
       if (e.code === 'KeyG') swapHands();
@@ -495,6 +499,7 @@ function setupTouch() {
   tap('tInv', () => game.state === 'play' ? openInv({}) : closeInv());
   tap('tFly', () => { if (R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); } });
   tap('tPause', () => pauseGame());
+  tap('tBrush', () => nextBrush(1)); tap('tBSize', () => P.brush >= 6 ? brushSize(-5) : brushSize(1)); tap('tBDet', () => P.det >= DETAIL.length - 1 ? brushDetail(-9) : brushDetail(1));
   tap('tShape', () => { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); });
 }
 
@@ -954,12 +959,14 @@ function pollPad(dt) {
     P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - curve(ry) * sp * .75 * dt, -1.55, 1.55);
     if (b(6)) { PAD.useT -= dt; if (hit(6) || PAD.useT <= 0) { mouse.rPress = true; PAD.useT = .28; } } else PAD.useT = 0;
     if (hit(11)) mouse.mPress = true;
-    if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); }
+    const hb = heldItem() && heldItem().brush;
+    if (hb) { if (hit(15)) nextBrush(1); if (hit(12)) brushSize(1); if (hit(13)) brushSize(-1); if (hit(4)) brushDetail(-1); if (hit(5)) brushDetail(1); }
+    else { if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); } }
     if (hit(3)) openInv({}); if (hit(2)) dropHeld(false);
-    if (hit(12)) swapHands();
+    if (hit(12) && !hb) swapHands();
     if (hit(14)) { P.rot = (P.rot + 1) % 3; toast('Log direction: ' + ['up', 'east-west', 'north-south'][P.rot]); }
-    if (hit(15)) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
-    if (hit(13) && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
+    if (hit(15) && !hb) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
+    if (hit(13) && !hb && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
     if (hit(9)) pauseGame();
   } else if (any || (PAD.el && PAD.el.style.display !== 'none')) {
     // menus, the bag and other screens: a pointer you steer with the stick

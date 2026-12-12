@@ -133,12 +133,14 @@ function chargesTick(dt) {
     if (nt <= 0) { w.charges.delete(k); explode(x + .5, y + .5, z + .5, 3); } else w.charges.set(k, nt);
   }
 }
+const BLAST_PROOF = id => { const k = BLOCKS[id].key; return /metal|iron_block|gold_block|steel|bronze_block|crys|crystal|gem|astral|amethyst/.test(k); };
 function explode(cx, cy, cz, r) {
   const w = game.w; sfx('boom'); const drops = {}; let shown = 0;
-  for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) {
-    const dd = Math.hypot(x, y, z) + hash3(x, y, z, 9) * .8; if (dd > r) continue;
+  const R1 = r + 1; for (let x = -R1; x <= R1; x++) for (let y = -R1; y <= R1; y++) for (let z = -R1; z <= R1; z++) {
+    const dd = Math.hypot(x, y, z) + hash3(x, y, z, 9) * .8; if (dd > R1) continue;
     const X = Math.floor(cx + x), Y = Math.floor(cy + y), Z = Math.floor(cz + z), id = w.get(X, Y, Z); const b = BLOCKS[id];
-    if (id === B.air || isLiquid(id) || !isFinite(b.hard) || id === B.gate) continue;
+    if (id === B.air || isLiquid(id) || !isFinite(b.hard) || id === B.gate || BLAST_PROOF(id)) continue;
+    if (dd > r * (1.25 - Math.min(.55, b.hard * .15))) continue; // hard rock gives a smaller crater than sand or dirt
     if (!canEdit(X, Y, Z)) continue;
     if (id === B.charge && !(X === Math.floor(cx) && Y === Math.floor(cy) && Z === Math.floor(cz))) { w.charges.set(pk(X, Y, Z), .25); continue; }
     w.set(X, Y, Z, B.air, { onSpill: it => it.forEach(s => s && spawnDrop(X + .5, Y + .5, Z + .5, s.id, s.n, s.dur, true)) });
@@ -153,5 +155,5 @@ function explode(cx, cy, cz, r) {
   for (const e of [...mobs]) { const md = Math.hypot(e.pos.x - cx, e.pos.y - cy, e.pos.z - cz); if (md < r * 2.2) hurtMob(e, Math.round((1 - md / (r * 2.2)) * 24), new THREE.Vector3(cx, cy, cz)); }
   for (const k in drops) spawnDrop(cx, cy, cz, I[k], Math.min(drops[k], 16), 0, true);
   if (Object.keys(drops).length) toast('Picked up blast debris');
-  game.shake = .6;
+  game.shake = .6; if (pd < r * 6) padRumble(Math.max(.3, 1 - pd / (r * 6)), .8, 450);
 }
