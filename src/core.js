@@ -367,6 +367,11 @@ function drawTile(name, fn, hi) {
     img.data[o] = clamp(c[0], 0, 255); img.data[o + 1] = clamp(c[1], 0, 255); img.data[o + 2] = clamp(c[2], 0, 255); img.data[o + 3] = c[3] === undefined ? 255 : c[3];
     if (img.data[o + 3] > 100) { ar += c[0]; ag += c[1]; ab += c[2]; an++; }
   }
+  // the grass block's dirt is the dirt block's own pixels: below the turf in each column, copy the dirt tile that was just drawn
+  if (name === 'dirt') drawTile.dirt = img.data.slice();
+  else if (name === 'grass_side' && drawTile.dirt && drawTile.dirt.length === img.data.length) { const D = drawTile.dirt, d = img.data;
+    for (let x = 0; x < TS; x++) { let last = -1; for (let y = 0; y < (TS * .75 | 0); y++) { const o = (y * TS + x) * 4; if (d[o + 1] > d[o] + 6 && d[o + 1] > d[o + 2] + 6) last = y; }
+      for (let y = last + 1; y < TS; y++) { const o = (y * TS + x) * 4; d[o] = D[o]; d[o + 1] = D[o + 1]; d[o + 2] = D[o + 2]; d[o + 3] = D[o + 3]; } } }
   actx.putImageData(img, (i % ATW) * TS, Math.floor(i / ATW) * TS);
   tileAvg[i] = an ? [ar / an, ag / an, ab / an] : [128, 128, 128]; tileCov[i] = an / (TS * TS);
   // 4x4 colour grid of the tile, used when a broken block dissolves into mini voxels
