@@ -224,7 +224,7 @@ function tpMips(top, S, alphaW) { // flip to the GL row order and build every mi
 function tpTexture(mips, useMips) {
   const t = new THREE.DataTexture(mips[0].data, mips[0].width, mips[0].height, THREE.RGBAFormat);
   t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  if (useMips) { t.mipmaps = mips; t.minFilter = THREE.NearestMipmapLinearFilter; } else t.minFilter = THREE.NearestFilter;
+  if (useMips) { t.mipmaps = mips; t.minFilter = THREE.NearestMipmapLinearFilter; t.anisotropy = TPPC ? 8 : 4; } // sharp at slanted angles; the shader snaps to texel centres so a linear driver filter can't blur else t.minFilter = THREE.NearestFilter;
   t.needsUpdate = true; t.onUpdate = () => { t.mipmaps = []; t.image = { data: null, width: t.image.width, height: t.image.height }; }; // the GPU has it now
   return t;
 }
@@ -284,7 +284,7 @@ function tpSwap(t) {
   if (!TP.glow0) { TP.glow0 = UNI.uGlowMap.value; TP.avg0 = avgT.image.data.slice(); }
   if (!t) { u.map.value = atlasTex; UNI.uGlowMap.value = TP.glow0; avgT.image.data.set(TP.avg0); UNI.uTexRes.value = 32; u.nrmMap.value = u.pbrMap.value = null; u.uPar.value = 0; matO.defines = {}; }
   else { u.map.value = t.A; UNI.uGlowMap.value = t.G; avgT.image.data.set(t.avg); UNI.uTexRes.value = t.res; u.nrmMap.value = t.N; u.pbrMap.value = t.P; u.uPar.value = tpPar(t);
-    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1 } : {}, t.N ? { PBR: 1 } : {}, t.real ? { REAL: 1 } : {}); }
+    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1, ANISO: 1 } : {}, t.N ? { PBR: 1 } : {}, t.real ? { REAL: 1 } : {}); }
   UNI.uReal.value = t && t.real ? 1 : 0;
   avgT.needsUpdate = true; matO.needsUpdate = true; TP.cur = t; syncSolidMats(); cutReset();
   if (old) for (const k of ['A', 'G', 'N', 'P']) old[k] && old[k].dispose();

@@ -6704,6 +6704,9 @@ else if(rh>.5){fu.x=1.0-fu.x;gdx.x=-gdx.x;gdy.x=-gdy.x;pT=-pT;}}}
 #ifdef PBR
 if(pOk&&lvF<.5&&uPar>0.0){float pH=TX(pbrMap,(o+fu)/16.0).a;vec3 v0=normalize(cameraPosition-vWp);float vz=max(dot(v0,vNb),.3);fu=clamp(fu+vec2(dot(v0,pT),dot(v0,pB))/vz*(pH-.5)*uPar,.0015,.9985);}
 #endif
+#ifdef ANISO
+fu=(floor(fu*uTexRes)+.5)/uTexRes;
+#endif
 c=TX(map,(o+fu)/16.0);
 vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=avT;c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k*GLA);}
@@ -7089,8 +7092,8 @@ function setViewModel(id) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.34, .34), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .4, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 999; g.add(m); g.rotation.set(-.2, -.5, 0); }
 }
 function updateViewModel(dt, moving, light) {
-  const u = vm.userData; u.bob += dt * (moving ? 9 : 2); u.swing = Math.max(0, u.swing - dt * 4.5);
-  const s = Math.sin(u.swing * Math.PI);
+  const u = vm.userData; u.bob += dt * (moving ? 9 : 2); u.swing = Math.max(0, u.swing - dt * 4.5); u.calm = Math.max(0, (u.calm || 0) - dt);
+  const s = Math.sin(u.swing * Math.PI) * (u.calm > 0 ? .3 : 1); // mining and harvesting use a small steady chop, so the view stays still
   vm.position.set(.42 + Math.sin(u.bob) * (moving ? .012 : .003), -.42 - Math.abs(Math.cos(u.bob)) * (moving ? .016 : .004) - s * .08, -.62 + s * .06);
   vm.rotation.set(-s * .9, s * .3, 0);
   vm.traverse(o => { if (o.material) { if (!o.userData.base) o.userData.base = o.material.color.clone(); o.material.color.copy(o.userData.base).multiplyScalar(clamp(light, .18, 1)); } });
@@ -7957,9 +7960,9 @@ function interact(dt) {
       if (key !== ix.key) { ix.key = key; ix.prog = 0; }
       const bt = breakTime(h.id);
       if (bt === Infinity) { showProg = 0; if (ix.cd <= 0) { toast('Too hard to break'); ix.cd = 1.2; } }
-      else if (cr.instantBreak) { if (ix.cd <= 0) { breakBlock(h, true); ix.cd = .2; vm.userData.swing = 1; } }
+      else if (cr.instantBreak) { if (ix.cd <= 0) { breakBlock(h, true); ix.cd = .2; vm.userData.swing = 1; vm.userData.calm = .5; } }
       else {
-        ix.prog += dt / bt.t; showProg = ix.prog; if (vm.userData.swing <= 0) vm.userData.swing = 1;
+        ix.prog += dt / bt.t; showProg = ix.prog; vm.userData.calm = .5; if (vm.userData.swing <= 0) vm.userData.swing = 1;
         if (Math.random() < dt * 6) sfx('dig', BLOCKS[h.id].tool, BLOCKS[h.id]);
         if (cr.hunger) P.hunger = Math.max(0, P.hunger - dt * .004);
         if (ix.prog >= 1) { breakBlock(h, bt.ok); ix.prog = 0; ix.key = ''; if (!bt.ok && BLOCKS[h.id].tier) toast('You need a Tier ' + TIER_N[blockTierN(BLOCKS[h.id].tier)] + ' pick or better for ' + BLOCKS[h.id].name.toLowerCase()); }
@@ -8120,7 +8123,7 @@ function growCrops(dt) {
 // till, plant and water; returns true when it used the action
 function farmUse(h, it) {
   const w = game.w, id = h.id, above = w.get(h.x, h.y + 1, h.z), crop = id >= B.wheat_0 && id <= B.wheat_3;
-  if (it && it.tool && it.tool.type === 'shovel' && (id === B.grass || id === B.dirt) && above === B.air && canEdit(h.x, h.y, h.z, true)) { w.set(h.x, h.y, h.z, waterNear(w, h.x, h.y, h.z) ? B.farmland_wet : B.farmland); sfx('dig', 'shovel'); vm.userData.swing = 1; return true; }
+  if (it && it.tool && it.tool.type === 'shovel' && (id === B.grass || id === B.dirt) && above === B.air && canEdit(h.x, h.y, h.z, true)) { w.set(h.x, h.y, h.z, waterNear(w, h.x, h.y, h.z) ? B.farmland_wet : B.farmland); sfx('dig', 'shovel'); vm.userData.swing = 1; vm.userData.calm = .5; return true; }
   if (it && it.key === 'wheat_seeds' && (id === B.farmland || id === B.farmland_wet) && above === B.air && canEdit(h.x, h.y + 1, h.z, true)) { w.set(h.x, h.y + 1, h.z, B.wheat_0); addCrop(h.x, h.y + 1, h.z); useHeld(); sfx('place'); return true; }
   const sy = crop ? h.y - 1 : h.y;
   if (it && it.key === 'water_vial' && (crop || id === B.farmland) && w.get(h.x, sy, h.z) === B.farmland) { w.set(h.x, sy, h.z, B.farmland_wet); useHeld(); addItem(I.vial, 1); toast('You water the soil'); sfx('splash'); return true; }
@@ -11344,7 +11347,7 @@ farmUse = function (h, it) {
       const x = h.x + dx, z = h.z + dz, id = w.get(x, h.y, z);
       if ((id === B.grass || id === B.dirt) && w.get(x, h.y + 1, z) === B.air && canEdit(x, h.y, z, true)) { w.set(x, h.y, z, waterNear(w, x, h.y, z) ? B.farmland_wet : B.farmland); n++; }
     }
-    if (n) { sfx('dig', 'shovel'); vm.userData.swing = 1; wearTool(); gainXP('farm', .3 * n); return true; }
+    if (n) { sfx('dig', 'shovel'); vm.userData.swing = 1; vm.userData.calm = .5; wearTool(); gainXP('farm', .3 * n); return true; }
   }
   const pre = it && it.key === 'wheat_seeds', r = _pFU(h, it); if (r && pre) gainXP('farm', .5); return r;
 };
@@ -12625,10 +12628,10 @@ pauseGame = function () {
 // albedo, normal, roughness, metallic, ao, height and emissive. A missing map falls back to a default, a missing material falls back to the
 // pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
-const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: TPPC ? 256 : 128, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
-// Visual standard (docs/visual-standard.md): one block is 1 m, so a 256 px tile is about 4 mm per texel (the 5 mm tier) and 128 px about 8 mm (the 10 mm tier).
-// PC starts on Ultra Mini HD at 256 px with every material map, phones on 128 px albedo; 512 px (about 2 mm) is the PC ultra choice.
-const TP_STD = 1, TP_HD = 'builtin:ultra-mini-hd';
+const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: TPPC ? 128 : 64, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
+// Visual standard (docs/visual-standard.md): one block is 1 m, so a 128 px tile is about 8 mm per texel (the 10 mm tier), 256 px about 4 mm (5 mm tier).
+// PC starts on Ultra Mini HD at 128 px with every material map (256 and 512 px to choose), phones on 64 px albedo (128 px to choose).
+const TP_STD = 2, TP_HD = 'builtin:ultra-mini-hd';
 const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64, 128], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
@@ -12645,7 +12648,7 @@ function tpId(n) {
   return c + '.' + n.replace(/_/g, '.');
 }
 let TP_CAT = null;
-const tpResName = r => ' · ' + (Math.round(10000 / r) / 10) + ' mm texels' + (r === 512 ? ' (ultra, needs a strong graphics card)' : r === 256 ? ' (HD, standard)' : r === 128 ? (TPPC ? '' : ' (HD, standard)') : r <= 32 ? ' (classic pixel art)' : '');
+const tpResName = r => ' · ' + (Math.round(10000 / r) / 10) + ' mm texels' + (r === 512 ? ' (ultra, needs a strong graphics card)' : r === 256 ? ' (HD)' : r === 128 ? (TPPC ? ' (standard)' : ' (HD)') : r === 64 && !TPPC ? ' (standard)' : r <= 32 ? ' (classic pixel art)' : '');
 function tpTile(id) { if (!TP_CAT) { TP_CAT = {}; for (const n in TILES) { const i = tpId(n); if (i) TP_CAT[i] = TILES[n]; } } return id in TP_CAT ? TP_CAT[id] : (id in TILES && tpId(id) ? TILES[id] : undefined); }
 const tpSafe = p => typeof p === 'string' && p.length < 200 && !/(^|[\\/])\.\.([\\/]|$)|^[\\/]|:|\\/.test(p);
 const tpKind = p => /\.(png|webp|jpe?g)$/i.test(p) ? 'img' : /\.ktx2$/i.test(p) ? 'ktx2' : 'bad';
@@ -12803,8 +12806,9 @@ function tpMicro(src, n, res, name, seed) { // src: n*n RGBA; returns { A: res*r
     const sT = eT && lv[T] > hp ? Math.round(Math.min(.5, (lv[T] - hp) * .55 * rel) * k) : 0, sL = eL && lv[L] > hp ? Math.round(Math.min(.5, (lv[L] - hp) * .55 * rel) * k) : 0;
     for (let ly = 0; ly < k; ly++) for (let lx = 0; lx < k; lx++) {
       const X = px * k + lx, Y = py * k + ly, o = (Y * res + X) * 4; let f = 1 + pv, hh = Math.max(0, hp), c = p, a = al;
-      if (ly < sT && al >= 128 || ly < sT && lx >= sL) { c = T; f = .62 - ly / k * .1; hh = Math.max(0, lv[T]) - ly / k; a = src[T * 4 + 3]; }
-      else if (lx < sL) { c = L; f = .8 - lx / k * .08; hh = Math.max(0, lv[L]) - lx / k; a = src[L * 4 + 3]; }
+      // side faces only cover solid art, so cut-out plants keep their outline
+      if (al >= 128 && ly < sT && (lx >= sL || lv[T] >= lv[L])) { c = T; f = .62 - ly / k * .1; hh = Math.max(0, lv[T]) - ly / k; a = src[T * 4 + 3]; }
+      else if (al >= 128 && lx < sL) { c = L; f = .8 - lx / k * .08; hh = Math.max(0, lv[L]) - lx / k; a = src[L * 4 + 3]; }
       else if (al >= 128) {
         f *= .9 + .2 * hp;
         if (eT && ly - sT < ew && lv[T] <= hp) { f *= 1 + .15 * rel; hh -= .05; } if (eL && lx - sL < ew && lv[L] <= hp) { f *= 1 + .1 * rel; hh -= .05; }
@@ -12824,6 +12828,12 @@ function tpHMaps(H, res, n, N, P, X, Y, S) { // normal, roughness, metal, AO and
     N[o] = (-dx * il * .5 + .5) * 255; N[o + 1] = (dy * il * .5 + .5) * 255; N[o + 2] = (il * .5 + .5) * 255; N[o + 3] = 255;
     const cav = Math.min(1, Math.max(0, (Hb[i] - Hs[i]) * 3)); P[o] = (r0 + rv * (1 - h)) * 255; P[o + 1] = m0 * 255; P[o + 2] = (1 - .55 * cav) * 255; P[o + 3] = h * 255; }
 }
+function tpSharp(A, S, [X, Y], res, f) { // unsharp mask inside one tile after a downscale: the soft blend between source pixels goes back to crisp texels
+  const amt = Math.min(.9, .35 + .2 * Math.log2(f)), L = new Float32Array(res * res * 3);
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const o = ((Y + y) * S + X + x) * 4; for (let c = 0; c < 3; c++) L[(y * res + x) * 3 + c] = A[o + c]; }
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const o = ((Y + y) * S + X + x) * 4, u = (y + res - 1) % res, d = (y + 1) % res, l = (x + res - 1) % res, r = (x + 1) % res;
+    for (let c = 0; c < 3; c++) { const v = L[(y * res + x) * 3 + c], b = (L[(u * res + x) * 3 + c] + L[(d * res + x) * 3 + c] + L[(y * res + l) * 3 + c] + L[(y * res + r) * 3 + c]) * .25; A[o + c] = v + (v - b) * amt; } }
+}
 function tpMips(top, S, alphaW) { // flip to the GL row order and build every mip level with 2x2 boxes, which never cross a tile edge
   const row = S * 4, L0 = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) L0.set(top.subarray((S - 1 - y) * row, (S - y) * row), y * row);
   const mips = [{ data: L0, width: S, height: S }]; let src = L0, w = S;
@@ -12838,7 +12848,7 @@ function tpMips(top, S, alphaW) { // flip to the GL row order and build every mi
 function tpTexture(mips, useMips) {
   const t = new THREE.DataTexture(mips[0].data, mips[0].width, mips[0].height, THREE.RGBAFormat);
   t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  if (useMips) { t.mipmaps = mips; t.minFilter = THREE.NearestMipmapLinearFilter; } else t.minFilter = THREE.NearestFilter;
+  if (useMips) { t.mipmaps = mips; t.minFilter = THREE.NearestMipmapLinearFilter; t.anisotropy = TPPC ? 8 : 4; } // sharp at slanted angles; the shader snaps to texel centres so a linear driver filter can't blur else t.minFilter = THREE.NearestFilter;
   t.needsUpdate = true; t.onUpdate = () => { t.mipmaps = []; t.image = { data: null, width: t.image.width, height: t.image.height }; }; // the GPU has it now
   return t;
 }
@@ -12866,6 +12876,7 @@ async function tpBuild(merged, res, pbr, step, real) {
     if (a) { x.clearRect(X, Y, res, res); draw(x, a, X, Y); }
     if (em) { gx.fillStyle = '#000'; gx.fillRect(X, Y, res, res); draw(gx, em, X, Y); } }
   const A = x.getImageData(0, 0, S, S).data, G = gx.getImageData(0, 0, S, S).data; let N = null, P = null, hasH = false;
+  for (const [t] of merged) { const im = imgs.get(t + ':albedo'); if (im && im.width > res) tpSharp(A, S, slot(t), res, im.width / res); }
   if (pbr) {
     N = new Uint8ClampedArray(S * S * 4); P = new Uint8ClampedArray(S * S * 4);
     const dx = document.createElement('canvas'); dx.width = dx.height = TS; const dctx = dx.getContext('2d', { willReadFrequently: true });
@@ -12897,7 +12908,7 @@ function tpSwap(t) {
   if (!TP.glow0) { TP.glow0 = UNI.uGlowMap.value; TP.avg0 = avgT.image.data.slice(); }
   if (!t) { u.map.value = atlasTex; UNI.uGlowMap.value = TP.glow0; avgT.image.data.set(TP.avg0); UNI.uTexRes.value = 32; u.nrmMap.value = u.pbrMap.value = null; u.uPar.value = 0; matO.defines = {}; }
   else { u.map.value = t.A; UNI.uGlowMap.value = t.G; avgT.image.data.set(t.avg); UNI.uTexRes.value = t.res; u.nrmMap.value = t.N; u.pbrMap.value = t.P; u.uPar.value = tpPar(t);
-    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1 } : {}, t.N ? { PBR: 1 } : {}, t.real ? { REAL: 1 } : {}); }
+    matO.defines = Object.assign(t.gl2 ? { TEXGRAD: 1, ANISO: 1 } : {}, t.N ? { PBR: 1 } : {}, t.real ? { REAL: 1 } : {}); }
   UNI.uReal.value = t && t.real ? 1 : 0;
   avgT.needsUpdate = true; matO.needsUpdate = true; TP.cur = t; syncSolidMats(); cutReset();
   if (old) for (const k of ['A', 'G', 'N', 'P']) old[k] && old[k].dispose();
@@ -13013,7 +13024,7 @@ function tpBoot() {
   $('tlBack').onclick = () => { $('texLib').classList.add('hide'); if (tpFrom) $(tpFrom).classList.remove('hide'); };
   $('tlRes').onchange = () => { TP.res = +$('tlRes').value; tpApply(TP.active); tpSync(); };
   $('tlPbr').onchange = () => { TP.pbr = $('tlPbr').checked; tpApply(TP.active); };
-  $('tlDefault').onclick = () => { TP.res = TPPC ? 256 : 128; TP.pbr = true; tpApply(TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default'); tpSync(); };
+  $('tlDefault').onclick = () => { TP.res = TPPC ? 128 : 64; TP.pbr = true; tpApply(TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default'); tpSync(); };
   $('tlImport').onclick = () => $('tlFile').click();
   $('tlFile').onchange = async () => { TP.busy = true; TP.msg = 'Checking the pack…'; tpUI(); try { await tpImport($('tlFile').files); } catch (e) { TP.msg = 'The pack could not be imported: ' + String(e && e.message || e).slice(0, 200); } TP.busy = false; tpUI(); $('tlFile').value = ''; };
   if ($('tlFolder')) $('tlFolder').onclick = () => window.umvPacks.openFolder();
