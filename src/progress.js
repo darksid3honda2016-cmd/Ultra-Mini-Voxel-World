@@ -67,7 +67,7 @@ farmUse = function (h, it) {
       const x = h.x + dx, z = h.z + dz, id = w.get(x, h.y, z);
       if ((id === B.grass || id === B.dirt) && w.get(x, h.y + 1, z) === B.air && canEdit(x, h.y, z, true)) { w.set(x, h.y, z, waterNear(w, x, h.y, z) ? B.farmland_wet : B.farmland); n++; }
     }
-    if (n) { sfx('dig', 'shovel'); vm.userData.swing = 1; wearTool(); gainXP('farm', .3 * n); return true; }
+    if (n) { sfx('dig', 'shovel'); vm.userData.swing = 1; vm.userData.calm = .5; wearTool(); gainXP('farm', .3 * n); return true; }
   }
   const pre = it && it.key === 'wheat_seeds', r = _pFU(h, it); if (r && pre) gainXP('farm', .5); return r;
 };

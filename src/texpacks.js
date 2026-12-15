@@ -4,10 +4,10 @@
 // albedo, normal, roughness, metallic, ao, height and emissive. A missing map falls back to a default, a missing material falls back to the
 // pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
-const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: TPPC ? 256 : 128, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
-// Visual standard (docs/visual-standard.md): one block is 1 m, so a 256 px tile is about 4 mm per texel (the 5 mm tier) and 128 px about 8 mm (the 10 mm tier).
-// PC starts on Ultra Mini HD at 256 px with every material map, phones on 128 px albedo; 512 px (about 2 mm) is the PC ultra choice.
-const TP_STD = 1, TP_HD = 'builtin:ultra-mini-hd';
+const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: TPPC ? 128 : 64, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
+// Visual standard (docs/visual-standard.md): one block is 1 m, so a 128 px tile is about 8 mm per texel (the 10 mm tier), 256 px about 4 mm (5 mm tier).
+// PC starts on Ultra Mini HD at 128 px with every material map (256 and 512 px to choose), phones on 64 px albedo (128 px to choose).
+const TP_STD = 2, TP_HD = 'builtin:ultra-mini-hd';
 const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64, 128], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
@@ -24,7 +24,7 @@ function tpId(n) {
   return c + '.' + n.replace(/_/g, '.');
 }
 let TP_CAT = null;
-const tpResName = r => ' · ' + (Math.round(10000 / r) / 10) + ' mm texels' + (r === 512 ? ' (ultra, needs a strong graphics card)' : r === 256 ? ' (HD, standard)' : r === 128 ? (TPPC ? '' : ' (HD, standard)') : r <= 32 ? ' (classic pixel art)' : '');
+const tpResName = r => ' · ' + (Math.round(10000 / r) / 10) + ' mm texels' + (r === 512 ? ' (ultra, needs a strong graphics card)' : r === 256 ? ' (HD)' : r === 128 ? (TPPC ? ' (standard)' : ' (HD)') : r === 64 && !TPPC ? ' (standard)' : r <= 32 ? ' (classic pixel art)' : '');
 function tpTile(id) { if (!TP_CAT) { TP_CAT = {}; for (const n in TILES) { const i = tpId(n); if (i) TP_CAT[i] = TILES[n]; } } return id in TP_CAT ? TP_CAT[id] : (id in TILES && tpId(id) ? TILES[id] : undefined); }
 const tpSafe = p => typeof p === 'string' && p.length < 200 && !/(^|[\\/])\.\.([\\/]|$)|^[\\/]|:|\\/.test(p);
 const tpKind = p => /\.(png|webp|jpe?g)$/i.test(p) ? 'img' : /\.ktx2$/i.test(p) ? 'ktx2' : 'bad';
@@ -182,8 +182,9 @@ function tpMicro(src, n, res, name, seed) { // src: n*n RGBA; returns { A: res*r
     const sT = eT && lv[T] > hp ? Math.round(Math.min(.5, (lv[T] - hp) * .55 * rel) * k) : 0, sL = eL && lv[L] > hp ? Math.round(Math.min(.5, (lv[L] - hp) * .55 * rel) * k) : 0;
     for (let ly = 0; ly < k; ly++) for (let lx = 0; lx < k; lx++) {
       const X = px * k + lx, Y = py * k + ly, o = (Y * res + X) * 4; let f = 1 + pv, hh = Math.max(0, hp), c = p, a = al;
-      if (ly < sT && al >= 128 || ly < sT && lx >= sL) { c = T; f = .62 - ly / k * .1; hh = Math.max(0, lv[T]) - ly / k; a = src[T * 4 + 3]; }
-      else if (lx < sL) { c = L; f = .8 - lx / k * .08; hh = Math.max(0, lv[L]) - lx / k; a = src[L * 4 + 3]; }
+      // side faces only cover solid art, so cut-out plants keep their outline
+      if (al >= 128 && ly < sT && (lx >= sL || lv[T] >= lv[L])) { c = T; f = .62 - ly / k * .1; hh = Math.max(0, lv[T]) - ly / k; a = src[T * 4 + 3]; }
+      else if (al >= 128 && lx < sL) { c = L; f = .8 - lx / k * .08; hh = Math.max(0, lv[L]) - lx / k; a = src[L * 4 + 3]; }
       else if (al >= 128) {
         f *= .9 + .2 * hp;
         if (eT && ly - sT < ew && lv[T] <= hp) { f *= 1 + .15 * rel; hh -= .05; } if (eL && lx - sL < ew && lv[L] <= hp) { f *= 1 + .1 * rel; hh -= .05; }
@@ -202,6 +203,12 @@ function tpHMaps(H, res, n, N, P, X, Y, S) { // normal, roughness, metal, AO and
     const dx = (Hs[y * res + (x + 1) % res] - Hs[y * res + (x + res - 1) % res]) * k, dy = (Hs[((y + 1) % res) * res + x] - Hs[((y + res - 1) % res) * res + x]) * k, il = 1 / Math.hypot(dx, dy, 1);
     N[o] = (-dx * il * .5 + .5) * 255; N[o + 1] = (dy * il * .5 + .5) * 255; N[o + 2] = (il * .5 + .5) * 255; N[o + 3] = 255;
     const cav = Math.min(1, Math.max(0, (Hb[i] - Hs[i]) * 3)); P[o] = (r0 + rv * (1 - h)) * 255; P[o + 1] = m0 * 255; P[o + 2] = (1 - .55 * cav) * 255; P[o + 3] = h * 255; }
+}
+function tpSharp(A, S, [X, Y], res, f) { // unsharp mask inside one tile after a downscale: the soft blend between source pixels goes back to crisp texels
+  const amt = Math.min(.9, .35 + .2 * Math.log2(f)), L = new Float32Array(res * res * 3);
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const o = ((Y + y) * S + X + x) * 4; for (let c = 0; c < 3; c++) L[(y * res + x) * 3 + c] = A[o + c]; }
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const o = ((Y + y) * S + X + x) * 4, u = (y + res - 1) % res, d = (y + 1) % res, l = (x + res - 1) % res, r = (x + 1) % res;
+    for (let c = 0; c < 3; c++) { const v = L[(y * res + x) * 3 + c], b = (L[(u * res + x) * 3 + c] + L[(d * res + x) * 3 + c] + L[(y * res + l) * 3 + c] + L[(y * res + r) * 3 + c]) * .25; A[o + c] = v + (v - b) * amt; } }
 }
 function tpMips(top, S, alphaW) { // flip to the GL row order and build every mip level with 2x2 boxes, which never cross a tile edge
   const row = S * 4, L0 = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) L0.set(top.subarray((S - 1 - y) * row, (S - y) * row), y * row);
@@ -245,6 +252,7 @@ async function tpBuild(merged, res, pbr, step, real) {
     if (a) { x.clearRect(X, Y, res, res); draw(x, a, X, Y); }
     if (em) { gx.fillStyle = '#000'; gx.fillRect(X, Y, res, res); draw(gx, em, X, Y); } }
   const A = x.getImageData(0, 0, S, S).data, G = gx.getImageData(0, 0, S, S).data; let N = null, P = null, hasH = false;
+  for (const [t] of merged) { const im = imgs.get(t + ':albedo'); if (im && im.width > res) tpSharp(A, S, slot(t), res, im.width / res); }
   if (pbr) {
     N = new Uint8ClampedArray(S * S * 4); P = new Uint8ClampedArray(S * S * 4);
     const dx = document.createElement('canvas'); dx.width = dx.height = TS; const dctx = dx.getContext('2d', { willReadFrequently: true });
@@ -392,7 +400,7 @@ function tpBoot() {
   $('tlBack').onclick = () => { $('texLib').classList.add('hide'); if (tpFrom) $(tpFrom).classList.remove('hide'); };
   $('tlRes').onchange = () => { TP.res = +$('tlRes').value; tpApply(TP.active); tpSync(); };
   $('tlPbr').onchange = () => { TP.pbr = $('tlPbr').checked; tpApply(TP.active); };
-  $('tlDefault').onclick = () => { TP.res = TPPC ? 256 : 128; TP.pbr = true; tpApply(TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default'); tpSync(); };
+  $('tlDefault').onclick = () => { TP.res = TPPC ? 128 : 64; TP.pbr = true; tpApply(TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default'); tpSync(); };
   $('tlImport').onclick = () => $('tlFile').click();
   $('tlFile').onchange = async () => { TP.busy = true; TP.msg = 'Checking the pack…'; tpUI(); try { await tpImport($('tlFile').files); } catch (e) { TP.msg = 'The pack could not be imported: ' + String(e && e.message || e).slice(0, 200); } TP.busy = false; tpUI(); $('tlFile').value = ''; };
   if ($('tlFolder')) $('tlFolder').onclick = () => window.umvPacks.openFolder();

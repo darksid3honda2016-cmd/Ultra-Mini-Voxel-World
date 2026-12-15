@@ -419,9 +419,9 @@ function interact(dt) {
       if (key !== ix.key) { ix.key = key; ix.prog = 0; }
       const bt = breakTime(h.id);
       if (bt === Infinity) { showProg = 0; if (ix.cd <= 0) { toast('Too hard to break'); ix.cd = 1.2; } }
-      else if (cr.instantBreak) { if (ix.cd <= 0) { breakBlock(h, true); ix.cd = .2; vm.userData.swing = 1; } }
+      else if (cr.instantBreak) { if (ix.cd <= 0) { breakBlock(h, true); ix.cd = .2; vm.userData.swing = 1; vm.userData.calm = .5; } }
       else {
-        ix.prog += dt / bt.t; showProg = ix.prog; if (vm.userData.swing <= 0) vm.userData.swing = 1;
+        ix.prog += dt / bt.t; showProg = ix.prog; vm.userData.calm = .5; if (vm.userData.swing <= 0) vm.userData.swing = 1;
         if (Math.random() < dt * 6) sfx('dig', BLOCKS[h.id].tool, BLOCKS[h.id]);
         if (cr.hunger) P.hunger = Math.max(0, P.hunger - dt * .004);
         if (ix.prog >= 1) { breakBlock(h, bt.ok); ix.prog = 0; ix.key = ''; if (!bt.ok && BLOCKS[h.id].tier) toast('You need a Tier ' + TIER_N[blockTierN(BLOCKS[h.id].tier)] + ' pick or better for ' + BLOCKS[h.id].name.toLowerCase()); }
@@ -582,7 +582,7 @@ function growCrops(dt) {
 // till, plant and water; returns true when it used the action
 function farmUse(h, it) {
   const w = game.w, id = h.id, above = w.get(h.x, h.y + 1, h.z), crop = id >= B.wheat_0 && id <= B.wheat_3;
-  if (it && it.tool && it.tool.type === 'shovel' && (id === B.grass || id === B.dirt) && above === B.air && canEdit(h.x, h.y, h.z, true)) { w.set(h.x, h.y, h.z, waterNear(w, h.x, h.y, h.z) ? B.farmland_wet : B.farmland); sfx('dig', 'shovel'); vm.userData.swing = 1; return true; }
+  if (it && it.tool && it.tool.type === 'shovel' && (id === B.grass || id === B.dirt) && above === B.air && canEdit(h.x, h.y, h.z, true)) { w.set(h.x, h.y, h.z, waterNear(w, h.x, h.y, h.z) ? B.farmland_wet : B.farmland); sfx('dig', 'shovel'); vm.userData.swing = 1; vm.userData.calm = .5; return true; }
   if (it && it.key === 'wheat_seeds' && (id === B.farmland || id === B.farmland_wet) && above === B.air && canEdit(h.x, h.y + 1, h.z, true)) { w.set(h.x, h.y + 1, h.z, B.wheat_0); addCrop(h.x, h.y + 1, h.z); useHeld(); sfx('place'); return true; }
   const sy = crop ? h.y - 1 : h.y;
   if (it && it.key === 'water_vial' && (crop || id === B.farmland) && w.get(h.x, sy, h.z) === B.farmland) { w.set(h.x, sy, h.z, B.farmland_wet); useHeld(); addItem(I.vial, 1); toast('You water the soil'); sfx('splash'); return true; }
