@@ -1002,7 +1002,7 @@ setInterval(() => { const s = document.getElementById('settings'); if (s && !s.c
 function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
 function padHelp() {
   const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
-  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Tap to dodge, hold to sneak or fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' closes']];
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Tap to dodge, hold to sneak or fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'D-pad jumps between buttons, sliders, lists and slots, left and right change a slider or list. Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' goes back'], ['In the bag', 'Hold ' + L(0) + ' to send to the hotbar, press ' + L(0) + ' twice for an empty slot, ' + L(3) + ' moves across, ' + L(5) + ' moves all of a kind']];
   el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
 }
 function padRumble(strong, weak, ms) {
@@ -1062,7 +1062,8 @@ function pollPad(dt) {
     if (hit(15) && !hb) { P.shape = (P.shape + 1) % SHAPES.length; toast('Build shape: ' + SHAPES[P.shape]); }
     if (hit(13) && !hb && R().fly) { P.fly = !P.fly; toast(P.fly ? 'Flying' : 'Walking'); }
     if (hit(9)) pauseGame();
-  } else if (any || (PAD.el && PAD.el.style.display !== 'none')) {
+  } else if (any || (PAD.el && PAD.el.style.display !== 'none') || IUI.on) {
+    if (padUI(g, b, hit, lx, ly, ry, dt, st)) { PAD.prev = g.buttons.map(x => !!(x && (x.pressed || x.value > .5))); return; }
     // menus, the bag and other screens: a pointer you steer with the stick
     const sp = 900 * dt; let dx = lx, dy = ly; if (b(14)) dx = -1; if (b(15)) dx = 1; if (b(12)) dy = -1; if (b(13)) dy = 1;
     const slid = (hit(14) && padSlide(-1)) || (hit(15) && padSlide(1));
