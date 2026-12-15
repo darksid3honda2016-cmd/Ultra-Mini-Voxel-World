@@ -144,6 +144,8 @@ function meshPut(c, lod, r) {
   meshes.set(key, m);
 }
 function neighborsReady(cx, cz) { const w = game.w; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!w.chunks.has(ck(cx + a, cz + b))) return false; return true; }
+// full detail out to this many chunks (everything a player normally looks at); past it chunks drop extra plants and leaf backs
+const LOD_RING = PCQ ? 6 : MOBILE ? 4 : 5;
 function stream(px, pz, budget) {
   const w = game.w, R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), t0 = performance.now();
   for (const [key, c] of w.chunks) if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > R + 2) { w.unload(key); dropMesh(key); }
@@ -155,7 +157,7 @@ function stream(px, pz, budget) {
     const ring = Math.max(Math.abs(a), Math.abs(b)); if (ring > R) continue; if (performance.now() - t0 > budget * 1.6 && msh) break;
     if (ring > 1 && FT.heavy && FT.alt && game.state === 'play') break; // far chunks wait a frame while the game is running slow
     const cx = pcx + a, cz = pcz + b, c = w.chunks.get(ck(cx, cz)); if (!c) continue;
-    const lod = Math.max(Math.abs(a), Math.abs(b)) >= 3 ? 1 : 0, m = meshes.get(ck(cx, cz));
+    const lod = Math.max(Math.abs(a), Math.abs(b)) >= LOD_RING ? 1 : 0, m = meshes.get(ck(cx, cz));
     if (!((c.dirty || !m || (m.lod !== lod && msh < 1) || (MJ && MJ.c === c)) && neighborsReady(cx, cz))) continue;
     // chunks next to the player and edited chunks are built at once; new and far chunks are spread over frames
     if (ring <= 1 || (c.dirty && m)) { meshOne(c, lod); msh++; continue; }
@@ -167,7 +169,7 @@ function stream(px, pz, budget) {
 }
 // chunks whose far corner is inside the edge-dissolve ring use the shader without it
 function edgeMats(px, pz) {
-  if (PCQ) return; const lim = UNI.uEdge.value * .82;
+  if (PCQ) return; const lim = UNI.uEdge.value * .88;
   for (const m of meshes.values()) if (m.o) { const dx = Math.max(Math.abs(m.x0 - px), Math.abs(m.x0 + CS - px)), dz = Math.max(Math.abs(m.z0 - pz), Math.abs(m.z0 + CS - pz)), mt = dx * dx + dz * dz < lim * lim ? matSN : matS; if (m.o.material !== mt) m.o.material = mt; }
 }
 function streamDone(px, pz) { const R = game.R, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS); let need = 0, have = 0; for (const [a, b] of RING) { if (Math.max(Math.abs(a), Math.abs(b)) > R) continue; need++; if (meshes.has(ck(pcx + a, pcz + b))) have++; } return have / need; }
@@ -268,7 +270,7 @@ function startWorld(cfg, save) {
   clearMobs(); clearFlames(); clearComics(); clearMeshes(); resetPlayer();
   game.mode = cfg.mode; game.meta = { id: cfg.id, name: cfg.name, seedText: cfg.seedText, hc: cfg.hc, mapId: cfg.mapId, mapJson: cfg.mapJson, dead: false };
   game.R = Math.min(cfg.R || settings.dist, PCQ ? 10 : 6); buildRing(game.R);
-  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 5;
+  const w = game.w = new World(cfg.seed); w.gv = save ? (save.gv || 1) : 6;
   w.fog = game.surfFog = new Map(save && save.fog ? Object.entries(save.fog) : []);
   game.rules = Object.assign({}, MODES[cfg.mode].rules);
   game.map = null; game.objIdx = 0; game.objState = {}; game.stats = { kills: 0 };
@@ -300,6 +302,7 @@ function startWorld(cfg, save) {
   } else {
     P.pos.set(spawn[0] + .5, WH, spawn[1] + .5); game.needDrop = true;
     if (cfg.mode === 'creative') { const kit = ['grass', 'stone', 'planks', 'log', 'glass', 'brick', 'torch', 'chisel', 'brush_raise']; kit.forEach((k, i) => { P.inv[i] = { id: I[k], n: ITEMS[I[k]].stack }; if (ITEMS[I[k]].tool) P.inv[i].dur = ITEMS[I[k]].tool.dur; }); kit.forEach(k => P.known.add(I[k])); P.brushMat = B.grass; }
+    else for (const k of ['workbench', 'kiln', 'campfire', 'iron_pick', 'iron_axe']) if (I[k] !== undefined) addItem(I[k], 1, ITEMS[I[k]].tool ? ITEMS[I[k]].tool.dur : undefined); // starter kit: bench, forge, campfire, metal pick and axe
     P.yaw = Math.PI * .75;
   }
   if (game.map) for (const mm of game.map.mobs || []) if (MOBDEF[mm[0]]) game.pendingMobs = (game.pendingMobs || []).concat([mm]);
@@ -569,7 +572,7 @@ function frame(now) {
     saveT += dt; if (saveT > 120) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
     if (game.map) { const o = curObj(); if (o && o.type === 'survive') { game.objState.t = (game.objState.t || 0) + dt; } }
   }
-  stream(P.pos.x, P.pos.z, MOBILE ? 5 : 7);
+  stream(P.pos.x, P.pos.z, FT.heavy ? 2.5 : MOBILE ? 4 : 6); // the builder backs off when frames run long so moving stays smooth
   // camera
   const sneak = keys.KeyC && !P.fly && st === 'play';
   camPos.set(P.pos.x, P.pos.y + EYE - (sneak ? .14 : 0), P.pos.z);

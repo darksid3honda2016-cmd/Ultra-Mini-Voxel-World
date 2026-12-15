@@ -231,7 +231,7 @@ function farTick(w, cp, day) {
     const m = new THREE.MeshBasicMaterial({ vertexColors: true });
     m.onBeforeCompile = sh => { sh.uniforms.uEdge = UNI.uEdge; sh.uniforms.uFog = UNI.uFog; sh.uniforms.uCamP = { value: camera.position }; // three only feeds cameraPosition to some materials
       sh.vertexShader = 'attribute float aW;varying float vW;varying vec3 vFw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFw=(modelMatrix*vec4(transformed,1.0)).xyz;vW=aW;');
-      sh.fragmentShader = 'uniform float uEdge;uniform vec3 uFog;uniform vec3 uCamP;varying float vW;varying vec3 vFw;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif(length(vFw.xz-uCamP.xz)<uEdge*.8)discard;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'if(vW>.5){vec3 vd=normalize(vFw-uCamP);float fr=.04+.96*pow(1.0-abs(vd.y),5.0);outgoingLight=mix(outgoingLight,uFog,fr*.75);}\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
+      sh.fragmentShader = 'uniform float uEdge;uniform vec3 uFog;uniform vec3 uCamP;varying float vW;varying vec3 vFw;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif(length(vFw.xz-uCamP.xz)<uEdge*.86)discard;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'if(vW>.5){vec3 vd=normalize(vFw-uCamP);float fr=.04+.96*pow(1.0-abs(vd.y),5.0);outgoingLight=mix(outgoingLight,uFog,fr*.75);}\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
     FARL.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); FARL.mesh.frustumCulled = false; FARL.mesh.visible = false; scene.add(FARL.mesh);
   }
   const b = .16 + .84 * day; FARL.mesh.material.color.setRGB(b, b, Math.min(1, b * 1.08));

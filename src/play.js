@@ -40,6 +40,16 @@ function moveBody(b, dt, noclip) {
 P.body = { pos: P.pos, vel: P.vel, hw: PW, h: PH, step: true };
 const fwd = new THREE.Vector3(), rgt = new THREE.Vector3();
 let lastJump = 0, jumpWas = false;
+// Leaves count as climbable only while they are part of a tree the world grew (a leaf block a player placed is stored as an edit)
+let LEAFK = [];
+function treeLeaf(w, x, y, z) {
+  if (LEAFK.length !== BLOCKS.length) LEAFK = BLOCKS.map(b => /leaves|needles/.test(b.key || ''));
+  if (!LEAFK[w.get(x, y, z)]) return false;
+  const cx = Math.floor(x / CS), cz = Math.floor(z / CS), e = w.edits.get(ck(cx, cz));
+  return !e || !e.has(cidx(x - cx * CS, y, z - cz * CS));
+}
+function leafAt(w, dx, dz) { const r = PW + .14, x = Math.floor(P.pos.x + dx * r), z = Math.floor(P.pos.z + dz * r); return treeLeaf(w, x, Math.floor(P.pos.y + .3), z) || treeLeaf(w, x, Math.floor(P.pos.y + 1.2), z); }
+function leafNear(w) { return leafAt(w, 1, 0) || leafAt(w, -1, 0) || leafAt(w, 0, 1) || leafAt(w, 0, -1); }
 function updatePlayer(dt) {
   const w = game.w, cr = R();
   const bx = Math.floor(P.pos.x), bz = Math.floor(P.pos.z);
@@ -66,6 +76,11 @@ function updatePlayer(dt) {
   if (P.fly || P.spectator) { const ty = (jump ? 1 : 0) - (down ? 1 : 0); P.vel.y += (ty * speed * .8 - P.vel.y) * Math.min(1, 10 * dt); }
   else if (P.inWater) { P.vel.y -= 7 * dt; P.vel.y *= Math.pow(.2, dt); if (jump) P.vel.y = Math.min(P.vel.y + 22 * dt, 3.6); }
   else { P.vel.y -= 27 * dt; if (P.vel.y < -55) P.vel.y = -55; if (jump && P.onGround) { P.vel.y = 8.4; if (cr.hunger) { P.stamina = Math.max(0, P.stamina - 4); P.hunger = Math.max(0, P.hunger - .03); } } }
+  if (!P.fly && !P.spectator && !P.inWater && !RIDE.e) { // leaves still on a tree climb like a ladder: walk into them or hold jump
+    const sp = Math.hypot(tx, tz), into = sp > .5 && leafAt(w, tx / sp, tz / sp), near = into || jump && leafNear(w);
+    if (into || jump && near) { P.vel.y = sneak ? 0 : 3.4; P.peakY = P.pos.y; }
+    else if (!P.onGround && P.vel.y < 0 && leafNear(w)) { P.vel.y = sneak ? 0 : Math.max(P.vel.y, -2.4); P.peakY = P.pos.y; }
+  }
   const prevY = P.pos.y, wasGround = P.onGround;
   moveBody(P.body, dt, P.spectator); P.onGround = P.body.onGround;
   if (P.fly && P.onGround && !jump && cr.fly && down) P.fly = false;

@@ -4,7 +4,7 @@ let renderer, scene, camera, matO, matW, matG, matS, matSN, shadowRT, shadowCam,
 const EDITION = typeof UMV_EDITION === 'string' ? UMV_EDITION : 'phone', PCQ = EDITION === 'pc' && !MOBILE;
 // Vivid look (always on): sun and moon shadows from a shadow map, directional sun light with a sky ambient,
 // tone mapping with a little extra colour, sun-tinted fog and reflective water.
-const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 72 : MOBILE ? 36 : 52, every: MOBILE ? 2 : 1 };
+const SHQ = { size: PCQ ? 4096 : MOBILE ? 1024 : 2048, half: PCQ ? 96 : MOBILE ? 46 : 64, every: MOBILE ? 2 : 1 };
 // ores glow in the dark: each ore's tile, the colour of its flecks, and the colour it glows
 const ORE_GLOW = [['coal_ore', '#1d1c1c', '#ffae5a'], ['copper_ore', '#e08a3a', '#ff9a4a'], ['tin_ore', '#9cbcff', '#a8c4ff'], ['iron_ore', '#d8b49a', '#ffc2a0'], ['glow_ore', '#5ee87c', '#3cff6a'], ['amethyst_ore', '#b07cff', '#c58aff'], ['gold_ore', '#ffd04a', '#ffc832'], ['silver_ore', '#e6eef6', '#dff2ff'], ['stardust_ore', '#a070ff', '#c08aff'], ['voidheart_ore', '#6ad8ff', '#5ae8ff'], ['voidsteel_ore', '#8a5cf0', '#b46cff'], ['magma', '#ffa53a', '#ff6a1a']];
 const oreV = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
@@ -70,7 +70,7 @@ s+=mix(mix(sTap(cq,p.z),sTap(cq+vec2(px,0),p.z),fq.x),mix(sTap(cq+vec2(0,px),p.z
 #else
 float s=mix(mix(sTap(c,p.z),sTap(c+vec2(px,0),p.z),f.x),mix(sTap(c+vec2(0,px),p.z),sTap(c+vec2(px,px),p.z),f.x),f.y);
 #endif
-vec2 e=min(p.xy,1.0-p.xy);float edge=smoothstep(0.0,.06,min(e.x,e.y));return mix(1.0,s,edge*uShadowOn);}
+vec2 e=min(p.xy,1.0-p.xy);float edge=smoothstep(0.0,.2,min(e.x,e.y));return mix(1.0,s,edge*uShadowOn);}
 vec2 lvH(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
 vec3 lavaCol(vec3 wp,vec3 n){bool top=abs(n.y)>.5;float tt=uTime;
 vec2 p=top?wp.xz*1.1+vec2(tt*.05,tt*.035):vec2(dot(wp.xz,abs(n.zx)*vec2(1.0,1.0)),wp.y)*1.1+vec2(0.0,tt*.55);
@@ -137,7 +137,7 @@ float pd=up*smoothstep(.1,.55,sin(vWp.x*.53+sin(vWp.z*.41)*1.7)*sin(vWp.z*.47+si
 vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);float rp=sin(rl*40.0-uTime*11.0)*uRainNow*.05*(1.0-smoothstep(.05,.45,rl))*pd;
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
 col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
-col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
+col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;${PCQ ? '' : 'float pw=up*smoothstep(.25,.55,w)*smoothstep(.3,.6,pd*(.6+w*.6));col=mix(col,mix(col*.42,refl,.25+.6*fr),pw*.9)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),160.0)*pw*sh*1.8;'}}
 if(uWater<.5&&vShore>.5){{vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;vec2 gtx=floor(guv*16.0*uTexRes);float gsp=pow(max(sin(uTime*2.3+fract(sin(dot(gtx,vec2(41.3,289.1)))*917.3)*60.0),0.0),36.0)*step(.3,max(e.r,max(e.g,e.b)));col+=e*gsp*(1.0+dk*2.2);}}
 if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){col=mix(c.rgb*1.25,lavaCol(vWp,normalize(vNb+vec3(0.0,.001,0.0))),.38);}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32-.12*uReal),0.0);
@@ -145,7 +145,7 @@ if(uReal>.5){col=mix(col,col*vec3(.84,.88,1.16)+vec3(.006,.004,.016),(1.0-smooth
 col=aces(col*(.98+.06*uReal));
 
 #ifndef NOEDGE
-float eD=smoothstep(uEdge*.82,uEdge*.98,length(vWp.xz-cameraPosition.xz));if(eD>0.0&&eD>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+float eD=smoothstep(uEdge*.88,uEdge*.99,length(vWp.xz-cameraPosition.xz));if(eD>0.0&&eD>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
 #endif
 
 float f=smoothstep(uFogNear,uFogFar,vFog);vec3 fogc=mix(uFog,uSunCol*vec3(1.05,.92,.78),clamp(vScat*.6,0.0,.6)*uReal);

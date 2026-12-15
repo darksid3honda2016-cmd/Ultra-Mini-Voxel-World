@@ -26,7 +26,7 @@ float lum=dot(c.rgb,vec3(.3,.59,.11)),avl=dot(texture2D(avgMap,(floor(guv*16.0)+
 th=mix(th,texture2D(pbrMap,guv).a,.7);
 #endif
 th=mix(th,.5,gk);if(abs(cl-4.0)<.5)th=smoothstep(.28,.72,th);
-float lvl=wv*1.3-.12;float cover=smoothstep(th-.06,th+.06,lvl)*step(.015,wv)*P.z;
+float lvl=wv*1.7-.05;float cover=smoothstep(th-.06,th+.06,lvl)*step(.015,wv)*P.z;
 float dmp=smoothstep(0.0,1.0,m)*(1.0-sn);float mud=P.w*smoothstep(.62,.95,m)*(1.0-th*.6)*(1.0-sn);
 col*=mix(1.0,P.x,dmp);col=mix(col,col*vec3(1.06,.9,.74),mud*.55);
 col*=1.0-.25*smoothstep(.1,0.0,abs(lvl-th))*step(.03,wv)*(1.0-cover);

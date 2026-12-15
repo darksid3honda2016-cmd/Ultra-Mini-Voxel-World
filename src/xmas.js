@@ -40,7 +40,7 @@ buildArt = function () {
 };
 
 // ----- where the wonderland's heart is (same numbers as World.xmasF) -----
-function xmAnchor(w) { const S = w.seed, a = hash3(31, 7, 5, S) * 6.2832, D = 220 + hash3(9, 31, 2, S) * 260; return [Math.round(Math.cos(a) * D), Math.round(Math.sin(a) * D)]; }
+function xmAnchor(w) { if (w.gv >= 6 && w.seed === 1) return [-500, -420]; const S = w.seed, a = hash3(31, 7, 5, S) * 6.2832, D = 220 + hash3(9, 31, 2, S) * 260; return [Math.round(Math.cos(a) * D), Math.round(Math.sin(a) * D)]; }
 
 // ----- the trees -----
 const XM_PAL = [[[1, .12, .1], [.1, 1, .2], [.15, .35, 1], [1, .78, .15], [1, .3, .8]], [[1, .82, .5]], [[1, .15, .12], [1, 1, 1]], [[.3, .6, 1], [.8, .95, 1], [1, 1, 1]], [[1, .78, .15], [1, .12, .1], [.1, 1, .2]]];
@@ -213,12 +213,22 @@ function xmDecor(dt) {
   if (P0.sl.length) S.instanceMatrix.needsUpdate = true;
   S.material.color.setRGB(1, .82 + .1 * Math.sin(t * 3), .23).multiplyScalar(1 + night * .6);
 }
-// a bulb or bauble goes when the needles it hangs on are cut
+// a bulb, bauble or star goes as soon as nothing of the tree is left next to it (cutting needles, logs or the peak)
 const _xmBreak = breakBlock;
+function xmHeld(w, x, y, z, r) {
+  for (let a = Math.floor(x - r); a <= Math.floor(x + r); a++) for (let c = Math.floor(z - r); c <= Math.floor(z + r); c++) for (let b = Math.floor(y - r); b <= Math.floor(y + r); b++) {
+    const id = w.get(a, b, c); if (BLOCKS[id].leafy || id === B.pine_log || id === B.xmas_glow || XM_ROOF.has(id)) return true; }
+  return false;
+}
 breakBlock = function (h, ok) {
   const r = _xmBreak(h, ok); const w = game.w;
-  if (h && w && w.get(h.x, h.y, h.z) !== h.id && (BLOCKS[h.id].leafy || h.id === B.pine_log || XM_ROOF.has(h.id))) { const k = pk(h.x, h.y, h.z);
-    for (const d of xmAllDec(w)) if (Math.abs(d.X - h.x) < 40 && Math.abs(d.Z - h.z) < 40) { const n0 = d.bulbs.length + d.orn.length; d.bulbs = d.bulbs.filter(q => q[8] !== k); d.orn = d.orn.filter(q => q[7] !== k); if (d.bulbs.length + d.orn.length !== n0) XM.dirty = true; } }
+  if (h && w && w.get(h.x, h.y, h.z) !== h.id && (BLOCKS[h.id].leafy || h.id === B.pine_log || h.id === B.xmas_glow || XM_ROOF.has(h.id))) {
+    const near = q => Math.abs(q[0] - h.x - .5) < 4.5 && Math.abs(q[1] - h.y - .5) < 4.5 && Math.abs(q[2] - h.z - .5) < 4.5;
+    for (const d of xmAllDec(w)) if (Math.abs(d.X - h.x) < 48 && Math.abs(d.Z - h.z) < 48) { const n0 = d.bulbs.length + d.orn.length + d.stars.length;
+      d.bulbs = d.bulbs.filter(q => !near(q) || xmHeld(w, q[0], q[1], q[2], 1.6));
+      d.orn = d.orn.filter(q => !near(q) || xmHeld(w, q[0], q[1], q[2], 1.6));
+      d.stars = d.stars.filter(q => Math.abs(q[0] - h.x - .5) > 3 || Math.abs(q[2] - h.z - .5) > 3 || xmHeld(w, q[0], q[1] - 2.2 - q[3], q[2], 1.2));
+      if (d.bulbs.length + d.orn.length + d.stars.length !== n0) { XM.dirty = true; XM.rt = 0; } } }
   return r;
 };
 // the nearest lit tree throws coloured, slowly changing light over the snow at night

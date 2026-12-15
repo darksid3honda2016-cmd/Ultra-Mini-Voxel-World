@@ -6,9 +6,9 @@
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
 const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: TPPC ? 128 : 64, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
 // Visual standard (docs/visual-standard.md): one block is 1 m, so a 128 px tile is about 8 mm per texel (the 10 mm tier), 256 px about 4 mm (5 mm tier).
-// PC starts on Ultra Mini HD at 128 px with every material map (256 and 512 px to choose), phones on 64 px albedo (128 px to choose).
+// PC starts on Ultra Mini HD at 128 px with every material map (256 px to choose), phones on 64 px albedo (128 px to choose).
 const TP_STD = 2, TP_HD = 'builtin:ultra-mini-hd';
-const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64, 128], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
+const TP_RES = TPPC ? [16, 32, 64, 128, 256] : [32, 64, 128], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
 const TP_REALMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-realistic', name: 'Realistic', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 256, inherits: 'ultra-mini-hd',

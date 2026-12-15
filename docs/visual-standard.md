@@ -22,7 +22,7 @@ Cells are powers of two so carved blocks stay exact in the octree; each tier is 
 |---|---|---|
 | Block tile, phone default | 64 px (phone standard; 128 px HD and 32 px classic to choose) | 15.6 mm (7.8 mm at 128 px) |
 | Block tile, PC default | 128 px | 7.8 mm (10 mm tier) |
-| Block tile, PC HD / ultra | 256 / 512 px | 3.9 mm (5 mm tier) / 2 mm |
+| Block tile, PC HD | 256 px | 3.9 mm (5 mm tier) |
 | Creatures, characters, props (up to about 2 m) | 1024 px | about 1 to 2 mm |
 | Large close-up assets (bosses, big structures) | 2048 px | about 1 mm |
 | Hero assets seen very close | 4096 px (PC only) | under 1 mm |

@@ -79,7 +79,7 @@ function rwStep(w, dtS) {
   const N = RW.N, H = RW.H, C = RW.C, M = RW.M, W = RW.W, S = RW.S, D = RW.D, L = RW.L;
   const cold = SZN.cold > .5, r = game.rain > .2 ? game.rain : 0, wetRain = cold ? 0 : r, snowFall = cold ? r : 0, day = game.dayF ?? .5;
   const T = SZN.air ?? 15, melt = T > MELT_C ? Math.min(1, (T - MELT_C) / 6) * (.4 + .6 * day) + wetRain * .5 : 0;
-  const frozen = UNI.uIce.value > .5, sun = .35 + .65 * day, addW = .016 * Math.pow(wetRain, 1.4) * dtS, addS = .01 * snowFall * dtS;
+  const frozen = UNI.uIce.value > .5, sun = .35 + .65 * day, addW = .034 * Math.pow(wetRain, 1.2) * dtS, addS = .01 * snowFall * dtS;
   let any = r > 0 || melt > 0;
   for (let i = 0; i < N * N; i++) {
     const cl = C[i]; if (cl === 0 || cl === 255) continue; const K = WET_PHYS[cl];

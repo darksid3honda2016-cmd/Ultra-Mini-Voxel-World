@@ -48,25 +48,41 @@ class World {
     let river = false;
     if (rv < .05) { const t = sstep(0, 1, rv / .05); const nh = lerp(SEA - 3, h, t); if (nh < h) { h = nh; river = t < .6; } }
     if (this.gv >= 5 && mMask < .5) { const lk = n.fbm2(x / 150 + 77, z / 150 - 210, 2); if (lk > .34) { const t = sstep(.34, .46, lk), nh = lerp(h, SEA - 4 - t * 2, t); if (nh < h) { h = nh; river = river || t > .4; } } } // newer worlds: lakes
+    const s1 = this.gv >= 6 && this.seed === 1; let I1 = null; // seed 1 (worlds made from Dec 15 2026 on): islands, see isle1
+    if (s1) { I1 = this.isle1(x, z); const land = Math.max(sstep(0, .12, I1.main), sstep(0, .14, I1.win), I1.far), isl = Math.max(I1.main, I1.win) > 0 && I1.far < 1;
+      if (isl) { h = Math.max(h, SEA + 3 + Math.abs(hills) * 4); river = false; }
+      if (land < 1) { h = lerp(SEA - 7 - Math.abs(hills) * 4, h, land); river = river && land > .9; }
+      if (I1.ld < 1) { const t = sstep(.72, 1, I1.ld); h = lerp(SEA - 6 - (1 - I1.ld) * 3, h, t); river = river || t < .6; } }
     let sc = 1, tb = 0, mb = 0; // newer worlds: each seed also sets how big its biomes are and how hot or wet it runs
     if (this.gv !== 1) { const v = this._bv || (this._bv = [.65 + hash3(1, 2, 3, this.seed) * .8, (hash3(4, 5, 6, this.seed) - .5) * .18, (hash3(7, 8, 9, this.seed) - .5) * .18]); sc = v[0]; tb = v[1]; mb = v[2]; }
-    const temp = n.fbm2(x / (520 * sc) + 999, z / (520 * sc), 2) + tb, moist = n.fbm2(x / (480 * sc) - 777, z / (480 * sc), 2) + mb;
+    let temp = n.fbm2(x / (520 * sc) + 999, z / (520 * sc), 2) + tb; const moist = n.fbm2(x / (480 * sc) - 777, z / (480 * sc), 2) + mb;
     // Christmas wonderland: newer worlds all have one (seed 24 is nothing else); it keeps to dry, snowy ground
     const xm = this.gv >= 5 ? this.xmasF(x, z) : 0;
+    if (this.gv >= 6) { // newer worlds keep their climates apart: the land round a wonderland turns cold (tundra, then taiga) before it warms up
+      const hl = s1 ? 0 : this.xmasF(x, z, true); if (hl > 0) temp = lerp(temp, Math.min(temp, -.62), hl);
+      if (s1) { if (I1.win > -.35 && I1.far < 1) temp = Math.min(temp, lerp(temp, -.7, sstep(-.35, 0, I1.win))); else if (I1.far < 1) temp = Math.max(temp, -.2); } }
     if (xm > .5) {
       if (h < SEA + 2 && !river) h = lerp(h, SEA + 2 + Math.abs(hills) * 3, sstep(.5, .8, xm));
       if (this.seed === 24 && h > SEA + 30) h = SEA + 30 + (h - SEA - 30) * .4;
       return { h: Math.floor(clamp(h, 3, WH - 6)), bio: 'xmas', temp: Math.min(temp, -.2), moist, river, xm };
     }
     let bio = 'plains', vol = 0;
+    if (s1 && I1.vd < 1) { // seed 1's giant volcano: a wide cone up to the sky limit with a lava-filled crater
+      vol = 1 - I1.vd; const crater = vol > .9 ? (vol - .9) * 130 : 0; h = Math.floor(clamp(Math.max(h, SEA + 2 + 34 * Math.pow(vol, 1.5) - crater), 3, WH - 6));
+      return { h, bio: 'volcanic', temp, moist, river: false, vol };
+    }
     if (this.gv !== 1) { // newer worlds: volcanic peaks, low swamps and hot jungles
       const v = n.n2(x / (340 * sc) + 222, z / (340 * sc) - 88);
-      if (temp > .05 && v > .52 && !river) { vol = sstep(.52, .82, v); const cone = vol * vol * 26, rim = vol > .82 ? (vol - .82) * 90 : 0; h = Math.max(h, SEA + 3 + cone - rim); bio = 'volcanic'; }
-      else if (moist > .2 && temp > -.15 && c < .1) { h = lerp(h, SEA + .6 + hills * 1.6, sstep(.2, .32, moist) * .9); bio = 'swamp'; }
+      if (temp > .05 && v > .52 && !river && !(s1 && I1.far < 1)) { vol = sstep(.52, .82, v); const cone = vol * vol * 26, rim = vol > .82 ? (vol - .82) * 90 : 0; h = Math.max(h, SEA + 3 + cone - rim); bio = 'volcanic'; }
+      else if (moist > .2 && temp > -.15 && c < .1 && !(s1 && h < SEA - 3)) { h = lerp(h, SEA + .6 + hills * 1.6, sstep(.2, .32, moist) * .9); bio = 'swamp'; }
       else if (temp > .16 && moist > .1 && c < .25) bio = 'jungle';
     }
     h = Math.floor(clamp(h, 3, WH - 6));
     if (bio !== 'plains') { if (bio === 'swamp' && h <= SEA - 3) bio = 'beach'; return { h, bio, temp, moist, river, vol }; }
+    if (this.gv >= 6) { // temperature first, so snow never sits next to sand: tundra, taiga, then the warm biomes (cold shores stay snowy)
+      bio = h > SEA + 25 ? 'mountain' : temp < -.44 ? 'tundra' : temp < -.3 ? 'taiga' : h <= SEA + 1 ? 'beach' : temp > .26 && moist < .05 ? 'desert' : moist > .1 ? 'forest' : 'plains';
+      return { h, bio, temp, moist, river };
+    }
     if (h > SEA + 25) bio = 'mountain'; else if (h <= SEA + 1) bio = 'beach'; else if (temp > .26 && moist < .05) bio = 'desert'; else if (moist > .1) bio = 'forest'; else if (temp < -.44) bio = 'tundra'; else if (temp < -.3) bio = 'taiga';
     // (the giant crystal fields biome was removed on Dec 12 at the user's request; giantSite now never finds a site)
     return { h, bio, temp, moist, river };
@@ -75,13 +91,23 @@ class World {
   // how strongly (0 to 1) a spot is Christmas wonderland. Every newer world has a big wonderland 220 to 480 blocks from the
   // centre, with its direction, distance, size and outline set by the seed, plus smaller ones scattered further out.
   // Seed 24 is Christmas everywhere.
-  xmasF(x, z) {
-    if (this.seed === 24) return 1;
+  xmasF(x, z, halo) {
+    if (this.seed === 24) return halo ? 0 : 1;
+    if (this.gv >= 6 && this.seed === 1) { const I = this.isle1(x, z); return halo ? 0 : sstep(.3, .55, I.win) * (1 - I.far); } // seed 1: the wonderland is the winter island's heart
     const S = this.seed, a = hash3(31, 7, 5, S) * 6.2832, D = 220 + hash3(9, 31, 2, S) * 260, R = 72 + hash3(3, 3, 41, S) * 46, n = this.nz;
     const d = Math.hypot(x - Math.cos(a) * D, z - Math.sin(a) * D) / (R * (1 + .32 * n.n2(x / 45 + 71, z / 45 - 13)));
+    const v = n.n2(x / 420 + 3331, z / 420 - 1717);
+    if (halo) return Math.max(d < 1 ? 1 : d > 2.3 ? 0 : (2.3 - d) / 1.3, v > .6 ? 1 : v > .42 ? (v - .42) / .18 : 0); // how cold the land round it runs
     let f = d < .82 ? 1 : d > 1 ? 0 : (1 - d) / .18;
-    const v = n.n2(x / 420 + 3331, z / 420 - 1717); if (v > .6) f = Math.max(f, Math.min(1, (v - .6) / .07));
+    if (v > .6) f = Math.max(f, Math.min(1, (v - .6) / .07));
     return f;
+  }
+  // seed 1 map: a big island round the centre with a giant volcano (east) beside a lake (south), a winter island 60 to 100
+  // blocks of sea away to the north-west, open ocean round both, and ordinary land again past about 1200 blocks out
+  isle1(x, z) {
+    const n = this.nz, wob = 1 + .14 * n.n2(x / 90 + 41, z / 90 - 7) + .06 * n.n2(x / 30, z / 30 + 19);
+    return { main: 1 - Math.hypot(x, z * 1.1) / (430 * wob), win: 1 - Math.hypot(x + 500, z + 420) / (190 * wob), far: sstep(1150, 1300, Math.hypot(x, z)),
+      vd: Math.hypot(x - 175, z + 60) / 150, ld: Math.hypot(x - 15, z - 150) / (62 * (1 + .12 * n.n2(x / 25, z / 25))) };
   }
   // ---------- access ----------
   chunkAt(x, z) { return this.chunks.get(ck(Math.floor(x / CS), Math.floor(z / CS))); }
@@ -160,7 +186,7 @@ class World {
           else if (col.bio === 'volcanic') id = dp === 0 ? (hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
           else if (col.bio === 'swamp') id = dp < 2 ? (h >= SEA ? (o.n2(wx / 5, wz / 5) > .15 ? B.mud : B.grass) : B.mud) : dp < 4 ? B.clay : dp < 6 ? B.dirt : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
-          else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
+          else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 && !(this.gv >= 6 && col.temp > .15) ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;
           else id = dp === 0 ? (h >= SEA ? (col.bio === 'tundra' ? B.snow : B.grass) : (col.river && o.n2(wx / 6, wz / 6) > .2 ? B.clay : B.sand)) : dp < 4 ? B.dirt : B.stone;
           // depth layers: common ore high up, metals in the middle, the rarest ore in dark deepstone at the bottom
           if (id === B.stone && y > 1 && y < 8 + Math.floor(o.n2(wx / 13, wz / 13) * 3)) id = B.deepstone;
@@ -859,8 +885,8 @@ function* meshGen(w, c, lod, S) {
           quad([B1[i], B1[j], tip, tip], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .999], [(u0 + u1) / 2, .999]], ls, false, false, t, fOf(nz([mid[0] + ax[0] * R * 2, mid[1] + ax[1] * R * 2, mid[2] + ax[2] * R * 2]))); }
       }
     } else if (b.shape === 'cross') {
-      if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .8 : .45)) continue; // extra ground plants: fewer on phone and far away
-      if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
+      if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .65 : .45)) continue; // extra ground plants: fewer on phone and far away
+      if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .45) continue; // far chunks keep 55% of small plants
       cross(x, y, z, id === B.berry_bush && game.state === 'play' && !berrySeason() ? BLOCKS[B.bush_empty].faces[0] : b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
       const m = w.getMicro(ox + x, y, oz + z); if (m) octMesh(x, y, z, m);
@@ -905,7 +931,7 @@ function* meshGen(w, c, lod, S) {
       else if (b.shape === 'candle') { const T6 = Array(6).fill(tile('torch_iron')), C6 = Array(6).fill(tile('candle_flame'));
         box(x, y, z, [.36, 0, .36], [.64, .04, .64], T6, null, lt); box(x, y, z, [.42, .04, .42], [.58, .3, .58], F6, null, lt); box(x, y, z, [.49, .3, .49], [.51, .34, .51], T6, null, lt); box(x, y, z, [.47, .33, .47], [.53, .42, .53], C6, null, [lt[0], 1]); }
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
-      else if (b.shape === 'boxes') { if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .8 : .45)) continue; for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
+      else if (b.shape === 'boxes') { if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .65 : .45)) continue; for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
       else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }
     }
   }
