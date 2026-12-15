@@ -158,7 +158,7 @@ void main(){vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;vec4 wp=modelMat
 const SFS = `#include <packing>
 uniform sampler2D map;uniform float uCut;varying vec2 vUv;varying float vT;void main(){if(uCut>.5){float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));if(texture2D(map,(o+clamp(fract(vUv),.0015,.9985))/16.0).a<.5)discard;}gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`;
 function spriteTex(draw, s = 64) { const c = document.createElement('canvas'); c.width = c.height = s; draw(c.getContext('2d'), s); const t = new THREE.CanvasTexture(c); return t; }
-const VARY_TURN = /^(stone|bedrock|cobble|dirt|grass_top|sand|gravel|clay|sandstone|snow|moss_stone|lichen_stone|cracked_stone|mud|basalt|ash|obsidian|deepstone|packed_snow|moss_block|magma|[a-z_]+_ore|[a-z_]*leaves|[a-z_]*foliage|ice|packed_ice|red_sand|coarse_dirt|podzol)$/;
+const VARY_TURN = /^(stone|bedrock|cobble|dirt|grass_top|sand|gravel|clay|sandstone|snow|moss_stone|lichen_stone|cracked_stone|mud|basalt|ash|obsidian|deepstone|packed_snow|moss_block|[a-z_]+_ore|[a-z_]*leaves|[a-z_]*foliage|ice|packed_ice|red_sand|coarse_dirt|podzol)$/;
 const VARY_FLIP = /^(grass_side|snow_side|log_[a-z_]*|pine_side|[a-z_]*planks?|brick|[a-z_]*bricks|concrete[a-z_]*|gold_block|metal_block|silver_block|wool[a-z_]*|hay[a-z_]*|[a-z_]*stone[a-z_]*|thatch[a-z_]*)$/;
 function varyMark(av) { // av is the 16x16 tile-average texture in GL row order
   for (const n in TILES) { const i = TILES[n], o = ((ATW - 1 - Math.floor(i / ATW)) * ATW + i % ATW) * 4; if (av[o + 3] < 250) continue;

@@ -157,7 +157,7 @@ class World {
           if (col.bio === 'crystal') id = dp < 4 ? (dp === 0 && hash3(wx, 2, wz, S + 31) < .22 ? B.basalt : B.shardrock) : B.stone;
           else if (col.bio === 'xmas') id = dp === 0 ? (h >= SEA ? B.snow : B.gravel) : dp < 4 ? B.dirt : B.stone;
           else if (col.bio === 'desert') id = dp < 3 ? B.sand : dp < 8 ? B.sandstone : B.stone;
-          else if (col.bio === 'volcanic') id = dp === 0 ? (col.vol > .86 ? B.magma : hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
+          else if (col.bio === 'volcanic') id = dp === 0 ? (hash3(wx, 1, wz, S + 9) < .3 ? B.ash : B.basalt) : dp < 6 ? B.basalt : B.stone;
           else if (col.bio === 'swamp') id = dp < 2 ? (h >= SEA ? (o.n2(wx / 5, wz / 5) > .15 ? B.mud : B.grass) : B.mud) : dp < 4 ? B.clay : dp < 6 ? B.dirt : B.stone;
           else if (col.bio === 'beach') id = dp < 3 ? (h < SEA - 1 && o.n2(wx / 9, wz / 9) > .3 ? B.gravel : (h <= SEA && o.n2(wx / 7 + 9, wz / 7) > .45 ? B.clay : B.sand)) : dp < 5 ? B.dirt : B.stone;
           else if (col.bio === 'mountain') id = dp === 0 ? (h > SEA + 33 ? B.snow : (hash3(wx, 0, wz, S + 5) < .3 ? B.lichen_stone : B.stone)) : B.stone;

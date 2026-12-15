@@ -9,15 +9,6 @@
       "height": "terrain/ores/glow_ore_height.png",
       "emissive": "terrain/ores/glow_ore_emissive.png"
     },
-    "terrain.magma": {
-      "albedo": "terrain/magma.png",
-      "normal": "terrain/magma_normal.png",
-      "roughness": "terrain/magma_roughness.png",
-      "metallicValue": 0,
-      "ao": "terrain/magma_ao.png",
-      "height": "terrain/magma_height.png",
-      "emissive": "terrain/magma_emissive.png"
-    },
     "terrain.ore.amethyst": {
       "albedo": "terrain/ores/amethyst_ore.png",
       "normal": "terrain/ores/amethyst_ore_normal.png",

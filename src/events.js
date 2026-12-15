@@ -61,10 +61,9 @@ function wevTick(dt) {
   } else { WEV.next -= dt; if (WEV.next <= 0) { const k = pickEvent(); if (k) startEvent(k); else WEV.next = 300 + Math.random() * 400; } }
   WEV.tick -= dt; if (WEV.tick > 0) return; WEV.tick = 1;
   fireTick(game.rain);
-  // standing in fire or on magma burns
+  // standing in fire or burns
   const w = game.w, fx = Math.floor(P.pos.x), fy = Math.floor(P.pos.y), fz = Math.floor(P.pos.z), under = w.get(fx, fy - 1, fz);
   if (w.get(fx, fy, fz) === B.wildfire || w.get(fx, fy + 1, fz) === B.wildfire) damage(2, 'heat');
-  else if (under === B.magma && P.onGround !== false) { damage(1, 'heat'); if (!WEV.magmaTold) { WEV.magmaTold = true; toast('Magma rock burns. Sneak past or lay a block over it'); } }
 }
 const _awT = airTemp;
 airTemp = function (x, y, z) { let t = _awT(x, y, z); if (WEV.kind === 'heat') t += 11; else if (WEV.kind === 'blizzard') t -= 12; return t; };

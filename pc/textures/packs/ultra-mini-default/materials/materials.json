@@ -135,10 +135,6 @@
   "terrain.ash": {
    "albedo": "terrain/ash.png"
   },
-  "terrain.magma": {
-   "albedo": "terrain/magma.png",
-   "emissive": "terrain/magma_emissive.png"
-  },
   "terrain.lava": {
    "albedo": "terrain/lava.png"
   },

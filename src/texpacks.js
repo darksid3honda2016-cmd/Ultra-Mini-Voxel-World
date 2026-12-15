@@ -9,7 +9,7 @@ const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'text
 // PC starts on Ultra Mini HD at 128 px with every material map (256 and 512 px to choose), phones on 64 px albedo (128 px to choose).
 const TP_STD = 2, TP_HD = 'builtin:ultra-mini-hd';
 const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64, 128], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
-const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
+const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
 const TP_REALMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-realistic', name: 'Realistic', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 256, inherits: 'ultra-mini-hd',
   description: 'Normal, roughness and depth maps made from the game\'s own art, soft sun shadows, shiny water and metal, glossy stone in the rain, and photo-style colour. PC only.' };
@@ -346,7 +346,7 @@ async function tpPreview(key) {
   const pk = TP.packs.find(p => p.key === key), box = $('tlPrev'); if (!pk) return;
   while (tpUrls.length) URL.revokeObjectURL(tpUrls.pop()); box.innerHTML = '<h3>' + tpEsc(pk.manifest.name || pk.manifest.id) + '</h3>';
   const grid = document.createElement('div'); grid.className = 'tlGrid'; box.appendChild(grid);
-  if (pk.procedural || pk.real) { if (pk.real) box.insertAdjacentHTML('beforeend', '<p class="note">Made in code from the art below and the HD pack: normal, roughness, metal, ambient occlusion and depth maps.</p>'); for (const n of ['grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'log_side', 'leaves', 'planks', 'magma', 'gold_ore', 'amethyst_ore', 'brick']) { const f = document.createElement('figure'), c = tileCanvas(TILES[n]); c.className = 'tlP'; f.appendChild(c); f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(tpId(n)) + '</figcaption>'); grid.appendChild(f); } return; }
+  if (pk.procedural || pk.real) { if (pk.real) box.insertAdjacentHTML('beforeend', '<p class="note">Made in code from the art below and the HD pack: normal, roughness, metal, ambient occlusion and depth maps.</p>'); for (const n of ['grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'log_side', 'leaves', 'planks', 'gold_ore', 'amethyst_ore', 'brick']) { const f = document.createElement('figure'), c = tileCanvas(TILES[n]); c.className = 'tlP'; f.appendChild(c); f.insertAdjacentHTML('beforeend', '<figcaption>' + tpEsc(tpId(n)) + '</figcaption>'); grid.appendChild(f); } return; }
   if (pk.ok) await tpMaterials(pk);
   if (!pk.ok) { box.insertAdjacentHTML('beforeend', '<p class="tlErr">' + pk.errors.slice(0, 8).map(tpEsc).join('<br>') + '</p>'); tpUI(); return; }
   const ids = Object.keys(pk.mats).filter(i => pk.mats[i] && tpSafe(pk.mats[i].albedo) && tpKind(pk.mats[i].albedo) === 'img').slice(0, 16);
