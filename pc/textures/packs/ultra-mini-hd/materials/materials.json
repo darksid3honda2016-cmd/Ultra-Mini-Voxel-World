@@ -209,6 +209,14 @@
       "ao": "terrain/lava_ao.png",
       "height": "terrain/lava_height.png",
       "emissive": "terrain/lava_emissive.png"
+    },
+    "terrain.basalt": {
+      "albedo": "terrain/basalt.png",
+      "normal": "terrain/basalt_normal.png",
+      "roughness": "terrain/basalt_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/basalt_ao.png",
+      "height": "terrain/basalt_height.png"
     }
   }
 }
