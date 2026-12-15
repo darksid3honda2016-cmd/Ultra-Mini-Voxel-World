@@ -5252,12 +5252,12 @@ function buildArt() {
   const dirtReal = (x, y, r) => { let c = jit(DIRT, r, .12); c = sh(c, .9 + N2(x * .7, y * .7, 5) * .17 + N2(x * 2.6, y * 2.6, 1.4) * .09); if (N2(x * 1.3 + 17, y * 1.3, 3) < -.42) c = sh(c, .76);
     const pb = pebAt(x, y); if (pb) { if (pb.d < 1) { c = jit(pb.c, r, .1); c = sh(c, 1.12 - (pb.dx + pb.dy) * .22 - pb.d * pb.d * .18); } else if (pb.dx + pb.dy > 0) c = sh(c, .66); }
     if (r() < .018) c = sh(c, 1.45); return c; };
-  drawTile('dirt', dirtReal, true);
+  drawTile('dirt', artTile('dirt'), true);
   const GRD = hexRGB('#3f7426'), GRL = hexRGB('#93c95a');
   const grassReal = (x, y, r) => { const st = N2(x * 1.9, y * .38, 1.2) * .5 + .5, tip = hash3(x, y >> 1, 2, 8); let k = clamp(st * .85 + N2(x, y, 4) * .25 + (tip > .9 ? .3 : 0), 0, 1);
     let c = [GRD[0] + (GRL[0] - GRD[0]) * k, GRD[1] + (GRL[1] - GRD[1]) * k, GRD[2] + (GRL[2] - GRD[2]) * k]; if (tip < .06) c = sh(c, .62); return jit(c, r, .08); };
   drawTile('grass_top', grassReal, true);
-  drawTile('grass_side', (x, y, r) => { const edge = 5 + Math.round(N2(x * 2.3, 0, 3) * 2.5 + hash3(x, 0, 0, 3) * 3) + (hash3(x, 2, 0, 5) < .3 ? 4 : 0); if (y < edge) return sh(grassReal(x, y, r), y >= edge - 2 ? .7 : 1 - y * .015); if (y < edge + 2) return sh(dirtReal(x, y, r), .6); return dirtReal(x, y, r); }, true);
+  drawTile.art = 1; drawTile('grass_side', artTile('grass_side'), true); drawTile.art = 0;
   // grass tufts (cut-out blades) that stand on grass blocks and lean with the wind
   for (const [nm, sd, nb] of [['grass_tuft_a', 51, 15], ['grass_tuft_b', 52, 12]]) { const rr = mulberry32(sd), buf = new Array(1024).fill(null);
     for (let i = 0; i < nb; i++) { const x0 = 2 + rr() * 28, h = 14 + rr() * 17, lean = (rr() - .5) * 12, w0 = 1.2 + rr() * 1.2, tone = .75 + rr() * .45;
