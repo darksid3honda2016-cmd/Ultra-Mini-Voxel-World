@@ -123,7 +123,7 @@ function bodyTick(dt, bx, bz) {
   const shut = BODY.roof ? .3 + .62 * BODY.walls : sky < .6 ? .3 : 0; // a roof and closed walls keep the weather out
   let felt = air + (20 - air) * shut;
   felt += w.blockLightAt(P.pos.x, P.pos.y + 1, P.pos.z) * 6; // torch light takes the edge off
-  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 10) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln) continue; const R2 = BODY.roof && BODY.walls > .7 ? 10 : 6; if (d < R2) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / (R2 - 1.5))); } } // a fire heats a closed room further
+  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 10) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln && id !== B.cooking_pot_lit) continue; const R2 = BODY.roof && BODY.walls > .7 ? 10 : 6; if (d < R2) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / (R2 - 1.5))); } } // a fire heats a closed room further
   if (BODY.fire > 0) felt = Math.max(felt, Math.min(26, felt + BODY.fire)); // a fire warms you to comfort but not past it
   const gs = gearStats();
   if (felt < 20) felt = Math.min(20, felt + gs.cold * 1.2); else if (felt > 27) felt = Math.max(27, felt - gs.heat * 1.2);
@@ -241,6 +241,8 @@ function blockDrops(id, x, y, z) {
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'campfire') out.push(['stick', 2], ['log', 1]);
+  else if (/^(log|log_x|log_z|pine_log)$/.test(k)) { const t = heldItem() && heldItem().tool && heldItem().tool.type; // trees give thatch too: a pick strips more thatch, an axe keeps more wood
+    if (t === 'pick') { if (r < .35) out.push(['log', 1]); out.push(['thatch', 1 + (Math.random() < .5 ? 1 : 0)]); } else { out.push(['log', 1]); if (Math.random() < (t === 'axe' ? .2 : .35)) out.push(['thatch', 1]); } }
   else if (k === 'cactus') out.push(['cactus', 1]);
   else if (k === 'deadbush') out.push(['stick', 1 + (r < .5 ? 1 : 0)]);
   else if (k === 'seagrass') out.push(['kelp', 1]);
@@ -364,12 +366,14 @@ function useAction() {
     const id = h.id;
     // buckets: an empty bucket scoops still lava or water; a full bucket pours it back out, and it flows
     if (it && it.key === 'bucket' && (id === B.lava || id === B.water)) { if (!canEdit(h.x, h.y, h.z)) return toast('This place is protected by the map rules'); w.set(h.x, h.y, h.z, B.air); useHeld(); { const bi = id === B.lava ? I.lava_bucket : I.water_bucket; if (addItem(bi, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, bi, 1); } sfx('pick'); toast(id === B.lava ? 'Filled a lava bucket' : 'Filled a water bucket'); return; }
+    if (it && it.key === 'bucket' && snowScoop(h)) return; // an empty bucket scoops snow (cookpot.js)
     if (it && (it.key === 'lava_bucket' || it.key === 'water_bucket')) { const c = isLiquid(id) ? [h.x, h.y, h.z] : [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]]; if (!canEdit(c[0], c[1], c[2], true) || !freeForPlace(c[0], c[1], c[2], false)) return; w.set(c[0], c[1], c[2], it.key === 'lava_bucket' ? B.lava : B.water); useHeld(); if (addItem(I.bucket, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, I.bucket, 1); sfx('place'); return; }
     if (id === B.chest || id === B.barrel || id === B.crate) return openInv({ chest: pk(h.x, h.y, h.z), store: id });
     if (isDoor(id)) { const tog = { [B.door_cx]: B.door_ox, [B.door_cz]: B.door_oz, [B.door_ox]: B.door_cx, [B.door_oz]: B.door_cz }[id]; w.set(h.x, h.y, h.z, tog); for (const dy of [-1, 1]) if (isDoor(w.get(h.x, h.y + dy, h.z))) w.set(h.x, h.y + dy, h.z, tog); sfx('place'); return; }
     if (id === B.workbench) return openInv({ station: 'bench' });
     if (id === B.chemist_bench) return openInv({ station: 'chem' });
     if (id === B.kiln) return openInv({ station: 'kiln', m: machineAt(h.x, h.y, h.z, 'kiln') });
+    if (id === B.cooking_pot || id === B.cooking_pot_lit) { const m = machineAt(h.x, h.y, h.z, 'pot'); if (it && feedMachine(m, it)) return; return openInv({ station: 'pot', m }); }
     if (id === B.campfire && !(it && it.block !== undefined && !COOK[it.id])) { const m = machineAt(h.x, h.y, h.z, 'fire'); if (it && feedMachine(m, it)) return; return openInv({ station: 'fire', m }); }
     if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
     if (id === B.bed || id === B.bedroll) return trySleep(h);
@@ -383,7 +387,7 @@ function useAction() {
     if (it) { useHeld(); addItem(I.water_vial, 1); toast('Filled a water vial'); sfx('pick'); } else if (P.water < 20) { drink(3, .3); toast('You drink some water'); } return;
   }
   if (it && it.use === 'drink') { if (P.water < 20 || P.temp > 37.5) { drink(it.drink, .8); useHeld(); if (!R().unlimited) addItem(I.vial, 1); toast('Refreshing'); } return; }
-  if (it && it.food) { if (P.hunger < 20 || P.hp < 20) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
+  if (it && it.food) { if (P.hunger < 20 || P.hp < 20 || (it.food.water && P.water < 20)) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); if (it.food.water) P.water = Math.min(20, P.water + it.food.water); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
   if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } if (it.fx === 'cool') P.temp = Math.min(P.temp, 37); useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
   if (it && it.use === 'cosmic') { // the cosmic compass: points to the nearest cosmic well, and in Creative takes you there
     const w = game.w; if (w.layer) return toast('The compass only stirs on the surface world');
@@ -392,6 +396,7 @@ function useAction() {
     if (game.mode === 'creative') { P.pos.set(s.X + 11.5, s.yF + 1.2, s.Z + .5); P.vel.set(0, 0, 0); P.fly = true; P.peakY = P.pos.y; toast('Welcome to the cosmic well. The Cosmic Tree stands just ahead'); return; }
     const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dirs = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
     toast('Cosmic well: ' + dist + ' blocks ' + dirs[Math.round(ang / 45) % 8] + '. Look for a deep round shaft'); return; }
+  if (it && it.use === 'soap') { if (P.hp < 20 || P.cold > 0) { P.hp = Math.min(20, P.hp + it.heal); P.cold = 0; useHeld(); sfx('pick'); toast('Washed up with soap'); } return; }
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
@@ -597,6 +602,7 @@ function farmUse(h, it) {
 }
 // ---------- machines: forge, campfire, drying rack ----------
 const MSLOTS = { kiln: 3, fire: 4, rack: 4 }, MBLOCK = { kiln: 'kiln', fire: 'campfire', rack: 'drying_rack' };
+const mBlockOk = (m, id) => id === B[MBLOCK[m.t]] || (m.t === 'pot' && id === B.cooking_pot_lit);
 function machineAt(x, y, z, t) {
   const w = game.w, k = pk(x, y, z); let m = w.machines.get(k);
   if (!m || m.t !== t) { m = { t, x, y, z, s: Array(MSLOTS[t]).fill(null), tm: [0, 0, 0, 0], burn: 0, burnMax: 0, prog: 0 }; w.machines.set(k, m); }
@@ -624,7 +630,7 @@ function updateMachines(dt) {
   const w = game.w; if (!w || !w.machines) return;
   growCrops(dt);
   for (const [k, m] of w.machines) {
-    if (w.loaded(m.x, m.z) && w.get(m.x, m.y, m.z) !== B[MBLOCK[m.t]]) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
+    if (w.loaded(m.x, m.z) && !mBlockOk(m, w.get(m.x, m.y, m.z))) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
     machineTick(m, dt);
   }
   if (game.state === 'ui' && invCtx.m) { machT += dt; if (machT > .25) { machT = 0; renderTop(); } }
@@ -715,7 +721,7 @@ function grids() {
     craft: { n: invCtx.grid ? invCtx.grid.length : 0, get: i => invCtx.grid[i], set: (i, v) => invCtx.grid[i] = v },
   };
   if (invCtx.chest) { const ch = game.w.chests.get(invCtx.chest); g.chest = { n: ch.length, get: i => ch[i], set: (i, v) => ch[i] = v }; }
-  if (invCtx.m) { const m = invCtx.m; g.m = { n: m.s.length, get: i => m.s[i], set: (i, v) => { m.s[i] = v; if (m.t !== 'kiln') m.tm[i] = 0; }, ok: (s, i) => mAccept(m, s, i), max: () => m.t === 'kiln' ? 99 : 1 }; }
+  if (invCtx.m) { const m = invCtx.m; g.m = { n: m.s.length, get: i => m.s[i], set: (i, v) => { m.s[i] = v; if (m.t !== 'kiln') m.tm[i] = 0; }, ok: (s, i) => mAccept(m, s, i), max: i => m.t === 'kiln' || (m.t === 'pot' && i !== 3) ? 99 : 1 }; }
   return g;
 }
 function mAccept(m, s, i) { if (m.t === 'kiln') return i === 0 ? !!SMELT[s.id] : i === 1 ? !!FUEL[s.id] : false; return !!(m.t === 'fire' ? COOK : DRY)[s.id]; }
@@ -818,7 +824,8 @@ function renderTop() {
   if (invCtx.chest) h = `<h3>Chest</h3><div class="sgrid">${N(G.chest.n, i => S('chest', i))}</div>`;
   else if (invCtx.m) {
     const m = invCtx.m;
-    if (m.t === 'kiln') { const fl = m.burnMax ? m.burn / m.burnMax : 0, r = m.s[0] && SMELT[m.s[0].id], pr = r ? m.prog / r[2] : 0;
+    if (m.t === 'pot') h = potUI(m, S, N);
+    else if (m.t === 'kiln') { const fl = m.burnMax ? m.burn / m.burnMax : 0, r = m.s[0] && SMELT[m.s[0].id], pr = r ? m.prog / r[2] : 0;
       h = `<h3>Forge</h3><div class="forge"><div class="fcol">${S('m', 0, 'Input')}<div class="flame"><i style="height:${fl * 100}%"></i></div>${S('m', 1, 'Fuel')}</div><div class="parr"><i style="width:${pr * 100}%"></i></div>${S('m', 2).replace('class="slot', 'class="slot big')}</div><p class="note">Top: ore, sand, clay, cobble, logs or raw meat. Bottom: fuel, such as coal, logs, planks or sticks.</p>`; }
     else { const T = m.t === 'fire' ? COOK : DRY, rate = m.t === 'rack' ? rackRate(m) : 1;
       h = `<h3>${m.t === 'fire' ? 'Campfire' : 'Meat drying rack'}</h3><div class="mrow">${N(4, i => { const s = m.s[i], r = s && T[s.id]; return `<div class="mcell">${S('m', i, m.t === 'fire' ? 'Food' : 'Meat')}<div class="tbar"><i style="width:${r ? m.tm[i] / r[1] * 100 : s ? 100 : 0}%"></i></div></div>`; })}</div>`

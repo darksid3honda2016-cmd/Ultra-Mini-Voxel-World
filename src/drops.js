@@ -143,10 +143,10 @@ function flameScan() {
     for (const e of w.lights.values()) {
       const dx = e.x - P.pos.x, dy = e.y - P.pos.y, dz = e.z - P.pos.z, d = dx * dx + dy * dy + dz * dz; if (d > R * R) continue;
       const fy = Math.floor(e.y), id = w.get(Math.floor(e.x), fy, Math.floor(e.z));
-      if (id === B.torch) list.push([d, e.x, fy + .64, e.z, 0]); else if (id === B.campfire) list.push([d, e.x, fy + .16, e.z, 1]); else if (id === B.brazier_lit) list.push([d, e.x, fy + 1.02, e.z, 1]);
+      if (id === B.torch) list.push([d, e.x, fy + .64, e.z, 0]); else if (id === B.campfire) list.push([d, e.x, fy + .16, e.z, 1]); else if (id === B.brazier_lit) list.push([d, e.x, fy + 1.02, e.z, 1]); else if (id === B.cooking_pot_lit) list.push([d, e.x, fy + .05, e.z, .42]);
     }
     list.sort((a, b) => a[0] - b[0]);
-    for (const s of list) { const K = s[4] ? F.kF : F.kT; if (k + K > F.max) break; put(s[1], s[2], s[3], s[4], K); }
+    for (const s of list) { const K = s[4] ? Math.round(F.kF * Math.min(1, s[4] + .3)) : F.kT; if (k + K > F.max) break; put(s[1], s[2], s[3], s[4], K); }
   }
   F.geo.instanceCount = k; F.pos.updateRange.offset = 0; F.pos.updateRange.count = -1; F.pos.needsUpdate = F.seed.needsUpdate = true;
 }

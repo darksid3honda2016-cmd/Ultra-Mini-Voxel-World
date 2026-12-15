@@ -618,6 +618,7 @@ class World {
         if (b.shape === 'pearl') return [[.18, 0, .18, .82, .58, .82]];
         if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
         if (b.shape === 'campfire') return [[.05, 0, .05, .95, .4, .95]];
+        if (b.shape === 'cookpot') return [[.08, 0, .08, .92, 1, .92]];
         if (b.shape === 'lantern') return [[.3, 0, .3, .7, .6, .7]];
         if (b.shape === 'candle') return [[.38, 0, .38, .62, .42, .62]];
         if (b.shape === 'charge') return [[.25, 0, .25, .75, .5, .75]];
@@ -873,6 +874,30 @@ function* meshGen(w, c, lod, S) {
         box(x, y, z, [.37, .68, .37], [.63, .71, .41], I6, null, lt); box(x, y, z, [.37, .68, .59], [.63, .71, .63], I6, null, lt); box(x, y, z, [.37, .68, .41], [.41, .71, .59], I6, null, lt); box(x, y, z, [.59, .68, .41], [.63, .71, .59], I6, null, lt); }
       else if (b.shape === 'mat') box(x, y, z, [0, 0, 0], [1, .18, 1], F6, cullEdge, lt);
       else if (b.shape === 'door') { const Td = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [Td, 1, 1]] : [[0, 0, 0], [1, 1, Td]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
+      else if (b.shape === 'cookpot') { // the owner's cooking pot sheet, as voxel block parts (cell sizes 1-10 cm)
+        const T = t => { t = typeof t === 'number' ? t : tile(t); return [t, t, t, t, t, t]; }, q = (a, c, t, s) => box(x, y, z, a, c, t, null, lt, s || 1);
+        const LG = T(BLOCKS[B.log].faces[4]), RP = T('thatch'), ST = T('stone'), MS = T('moss_block'), IR = T('basalt'), CH = T('metal_block'), SW = T('brick'), FB = T(b.light ? 'embers' : 'ash');
+        for (let i = 0; i < 12; i++) { // fire ring: twelve stones, moss on every third
+          const a = i / 12 * 6.2832 + .3, cx = .5 + Math.cos(a) * .385, cz = .5 + Math.sin(a) * .385, r = .056 + (i % 3) * .006, hh = .075 + (i % 2) * .02;
+          q([cx - r, 0, cz - r], [cx + r, hh, cz + r], ST, .92 + (i % 3) * .06); q([cx - r * .62, hh, cz - r * .62], [cx + r * .62, hh + .025, cz + r * .62], i % 3 ? ST : MS, 1.04);
+          if (i % 3 === 0) q([cx - r - .006, hh * .4, cz - r * .5], [cx - r + .012, hh * .9, cz + r * .5], MS); }
+        q([.27, 0, .27], [.73, .03, .73], FB); q([.3, .03, .45], [.7, .085, .53], LG); q([.45, .03, .3], [.53, .085, .7], LG, .9); // ash or embers, crossed firewood
+        for (const [ex, ez, s] of [[.36, .36, .028], [.6, .38, .024], [.4, .62, .03], [.63, .6, .026], [.5, .32, .02]]) q([ex - s, .03, ez - s], [ex + s, .03 + s * 1.6, ez + s], FB, 1.1);
+        for (let k = 0; k < 3; k++) { // three lashed log legs, stepped voxel by voxel up to a crossed tip
+          const a = 1.5708 + k * 2.0944, bx = .5 + Math.cos(a) * .4, bz = .5 + Math.sin(a) * .4, ax = .5, ay = .9, N = 12;
+          for (let j = 0; j <= N; j++) { const t = j / N * 1.12, px = bx + (ax - bx) * t, py = ay * t, pz = bz + (.5 - bz) * t, s = .036;
+            if (py > 1.04) break; q([px - s, Math.max(0, py - s), pz - s], [px + s, py + s, pz + s], LG, .86 + (j % 3) * .07); }
+          for (const [t, m] of [[.14, MS], [.38, RP], [.43, RP], [.64, RP]]) { const px = bx + (ax - bx) * t, py = ay * t, pz = bz + (.5 - bz) * t, s = .046; q([px - s, py - .018, pz - s], [px + s, py + .018, pz + s], m, m === RP ? 1.06 : 1); } }
+        q([.43, .82, .43], [.57, .87, .57], RP, 1.08); q([.445, .87, .445], [.555, .92, .555], RP, .94); // lashing at the top
+        for (let j = 0; j < 5; j++) { const y1 = .82 - j * .045, y0 = y1 - .05; j % 2 ? q([.485, y0, .493], [.515, y1, .507], CH, .7) : q([.493, y0, .485], [.507, y1, .515], CH, .82); } // chain
+        q([.37, .575, .493], [.385, .61, .507], CH, .75); q([.615, .575, .493], [.63, .61, .507], CH, .75); q([.385, .61, .493], [.615, .625, .507], CH, .85); // bail handle
+        for (const [y0, y1, r, s] of [[.29, .33, .085, .62], [.33, .37, .125, .72], [.37, .43, .145, .82], [.43, .5, .148, .9], [.5, .54, .128, .84], [.54, .57, .138, 1.12]]) {
+          q([.5 - r, y0, .5 - r * .62], [.5 + r, y1, .5 + r * .62], IR, s); q([.5 - r * .62, y0, .5 - r], [.5 + r * .62, y1, .5 + r], IR, s); } // round iron pot, rim on top
+        for (const [fx, fz] of [[.43, .45], [.57, .45], [.5, .58]]) q([fx - .016, .26, fz - .016], [fx + .016, .29, fz + .016], IR, .6); // feet
+        q([.33, .46, .485], [.355, .5, .515], IR, .7); q([.645, .46, .485], [.67, .5, .515], IR, .7); // side lugs
+        q([.44, .42, .344], [.47, .44, .352], CH, 1.25); q([.47, .44, .344], [.53, .465, .352], CH, 1.3); q([.53, .42, .344], [.56, .44, .352], CH, 1.25); // the chevron mark on the front
+        q([.4, .548, .43], [.6, .562, .57], SW, 1.12); q([.43, .548, .4], [.57, .562, .6], SW, 1.12); // stew
+        for (const [vx, vz, m, s] of [[.45, .47, MS, 1.2], [.54, .52, SW, 1.5], [.5, .44, MS, 1.05], [.47, .55, SW, 1.6], [.56, .46, RP, 1.2]]) q([vx - .012, .562, vz - .012], [vx + .012, .574, vz + .012], m, s); }
       else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'candle') { const T6 = Array(6).fill(tile('torch_iron')), C6 = Array(6).fill(tile('candle_flame'));

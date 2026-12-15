@@ -231,6 +231,9 @@ const GIANT = [['azure', 'Azure', '#3ad8ff', '#e8fcff', '#0a3a5a', [80, 215, 255
   ['rose', 'Rose', '#ff5aa8', '#ffe0f0', '#5a0a30', [255, 95, 175], 10], ['emerald', 'Emerald', '#2fe070', '#dcffe8', '#064a22', [60, 255, 125], 8], ['amber', 'Amber', '#ffb02a', '#fff2c8', '#5a2a04', [255, 175, 55], 11]];
 const GIANT_F = .42; // crystal field noise threshold (higher: rarer fields)
 defB('shardrock', 'Shardrock', { hard: 6, tool: 'pick', tier: 1 });
+// cooking pot (cookpot.js): lashed log tripod, chain, iron pot over a stone and moss fire ring; the lit copy glows while it burns
+defB('cooking_pot', 'Cooking pot', { solid: false, opaque: false, shape: 'cookpot', hard: 1.5, tool: 'pick', tex: 'log_side', drop: 'cooking_pot' });
+defB('cooking_pot_lit', 'Lit cooking pot', { solid: false, opaque: false, shape: 'cookpot', hard: 1.5, tool: 'pick', light: 13, tex: 'log_side', drop: 'cooking_pot' });
 for (const g of GIANT) defB('giant_' + g[0], g[1] + ' giant crystal', { hard: 16, tool: 'pick', tier: 4, giant: g[0], oreLight: { s: 10, h: g[6] }, drop: g[0] + '_prism', tex: 'giant_' + g[0] });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'autumn_snow_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
@@ -246,7 +249,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3', 'cooking_pot_lit']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true; ITEMS[B.magma].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('snowball', 'Snowball'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -386,7 +389,7 @@ function itemCat(it) {
   const k = it.key;
   if (it.tool || it.armor || it.brush) return 'Tools';
   if (it.food || it.use) return 'Food';
-  if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
+  if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'cooking_pot', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
   if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
   return 'Materials';
 }
@@ -894,7 +897,7 @@ function itemIcon(id) {
       x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
       x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
     }
-  } else if (it.key.endsWith('bucket')) { const f = it.key === 'lava_bucket' ? ['#ff7a1e', '#ffd35a'] : it.key === 'water_bucket' ? ['#2f6fd0', '#8fc8ff'] : null; c = pix(p => { p('#6a6e74', [3, 5, 10, 1], [4, 6, 1, 8], [11, 6, 1, 8], [5, 13, 6, 1]); p('#aeb3ba', [5, 6, 6, 7]); p('#8a8f96', [4, 2, 1, 3], [11, 2, 1, 3], [5, 1, 6, 1]); if (f) p(f[0], [5, 6, 6, 3]), p(f[1], [6, 6, 3, 1]); });
+  } else if (it.key.endsWith('bucket')) { const f = it.key === 'lava_bucket' ? ['#ff7a1e', '#ffd35a'] : it.key === 'water_bucket' ? ['#2f6fd0', '#8fc8ff'] : it.key === 'snow_bucket' ? ['#dfe8f2', '#ffffff'] : null; c = pix(p => { p('#6a6e74', [3, 5, 10, 1], [4, 6, 1, 8], [11, 6, 1, 8], [5, 13, 6, 1]); p('#aeb3ba', [5, 6, 6, 7]); p('#8a8f96', [4, 2, 1, 3], [11, 2, 1, 3], [5, 1, 6, 1]); if (f) p(f[0], [5, 6, 6, 3]), p(f[1], [6, 6, 3, 1]); });
   } else if (it.crys) { const cr = CRYS.find(q => q[0] === it.crys), [b0, h0, l0] = [cr[1], cr[2], cr[3]]; c = pix(p => { p(l0, [7, 12, 3, 3], [4, 11, 2, 3], [11, 10, 2, 4]); p(b0, [7, 4, 3, 8], [4, 7, 2, 4], [11, 6, 2, 4]); p(h0, [8, 2, 1, 3], [7, 4, 1, 6], [4, 6, 1, 2], [11, 5, 1, 2]); });
   } else if (it.tool) { const m = it.key.split('_')[0]; c = toolIcon(it.tool.type, m === 'club' || m === 'wood' ? 'wood' : m); }
   else {

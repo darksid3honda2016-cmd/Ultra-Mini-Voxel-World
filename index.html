@@ -4878,6 +4878,9 @@ const GIANT = [['azure', 'Azure', '#3ad8ff', '#e8fcff', '#0a3a5a', [80, 215, 255
   ['rose', 'Rose', '#ff5aa8', '#ffe0f0', '#5a0a30', [255, 95, 175], 10], ['emerald', 'Emerald', '#2fe070', '#dcffe8', '#064a22', [60, 255, 125], 8], ['amber', 'Amber', '#ffb02a', '#fff2c8', '#5a2a04', [255, 175, 55], 11]];
 const GIANT_F = .42; // crystal field noise threshold (higher: rarer fields)
 defB('shardrock', 'Shardrock', { hard: 6, tool: 'pick', tier: 1 });
+// cooking pot (cookpot.js): lashed log tripod, chain, iron pot over a stone and moss fire ring; the lit copy glows while it burns
+defB('cooking_pot', 'Cooking pot', { solid: false, opaque: false, shape: 'cookpot', hard: 1.5, tool: 'pick', tex: 'log_side', drop: 'cooking_pot' });
+defB('cooking_pot_lit', 'Lit cooking pot', { solid: false, opaque: false, shape: 'cookpot', hard: 1.5, tool: 'pick', light: 13, tex: 'log_side', drop: 'cooking_pot' });
 for (const g of GIANT) defB('giant_' + g[0], g[1] + ' giant crystal', { hard: 16, tool: 'pick', tier: 4, giant: g[0], oreLight: { s: 10, h: g[6] }, drop: g[0] + '_prism', tex: 'giant_' + g[0] });
 // leaves are drawn as clusters of micro-cubes up close, logs get raised bark ridges and root flares
 for (const k of ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'autumn_snow_leaves', 'snow_leaves', 'cosmic_leaves']) BLOCKS[B[k]].leafy = true; for (const k of ['log', 'pine_log', 'cosmic_wood']) BLOCKS[B[k]].bark = true;
@@ -4893,7 +4896,7 @@ function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 6
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
 ITEMS[B.air].hidden = true;
-for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3']) ITEMS[B[k]].hidden = true;
+for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3', 'cooking_pot_lit']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true; ITEMS[B.magma].hidden = true;
 const tl = (type, tier, power, dmg, dur, extra) => Object.assign({ stack: 1, tool: { type, tier, power, dmg, dur } }, extra || {});
 defI('stick', 'Stick'); defI('flint', 'Flint'); defI('fiber', 'Plant fiber'); defI('snowball', 'Snowball'); defI('hide', 'Hide'); defI('bone', 'Bone');
@@ -5033,7 +5036,7 @@ function itemCat(it) {
   const k = it.key;
   if (it.tool || it.armor || it.brush) return 'Tools';
   if (it.food || it.use) return 'Food';
-  if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
+  if (['workbench', 'kiln', 'chemist_bench', 'drying_rack', 'campfire', 'cooking_pot', 'chest', 'bed', 'bedroll', 'torch', 'lantern', 'door', 'blast_charge'].includes(k)) return 'Stations';
   if (it.block !== undefined) return BLOCKS[it.block].natural || BLOCKS[it.block].shape === 'cross' || ['leaves', 'pine_leaves', 'jungle_leaves', 'autumn_leaves', 'snow_leaves', 'water'].includes(k) ? 'Nature' : 'Building';
   return 'Materials';
 }
@@ -5541,7 +5544,7 @@ function itemIcon(id) {
       x.setTransform(.85, .45, 0, .95 * sy, 2.4, 8.2 + (1 - sy) * 14); x.drawImage(side, 0, 0); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, 16, 16);
       x.setTransform(.85, -.45, 0, .95 * sy, 16, 15.4 + (1 - sy) * 14); x.drawImage(side2, 0, 0); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 0, 16, 16);
     }
-  } else if (it.key.endsWith('bucket')) { const f = it.key === 'lava_bucket' ? ['#ff7a1e', '#ffd35a'] : it.key === 'water_bucket' ? ['#2f6fd0', '#8fc8ff'] : null; c = pix(p => { p('#6a6e74', [3, 5, 10, 1], [4, 6, 1, 8], [11, 6, 1, 8], [5, 13, 6, 1]); p('#aeb3ba', [5, 6, 6, 7]); p('#8a8f96', [4, 2, 1, 3], [11, 2, 1, 3], [5, 1, 6, 1]); if (f) p(f[0], [5, 6, 6, 3]), p(f[1], [6, 6, 3, 1]); });
+  } else if (it.key.endsWith('bucket')) { const f = it.key === 'lava_bucket' ? ['#ff7a1e', '#ffd35a'] : it.key === 'water_bucket' ? ['#2f6fd0', '#8fc8ff'] : it.key === 'snow_bucket' ? ['#dfe8f2', '#ffffff'] : null; c = pix(p => { p('#6a6e74', [3, 5, 10, 1], [4, 6, 1, 8], [11, 6, 1, 8], [5, 13, 6, 1]); p('#aeb3ba', [5, 6, 6, 7]); p('#8a8f96', [4, 2, 1, 3], [11, 2, 1, 3], [5, 1, 6, 1]); if (f) p(f[0], [5, 6, 6, 3]), p(f[1], [6, 6, 3, 1]); });
   } else if (it.crys) { const cr = CRYS.find(q => q[0] === it.crys), [b0, h0, l0] = [cr[1], cr[2], cr[3]]; c = pix(p => { p(l0, [7, 12, 3, 3], [4, 11, 2, 3], [11, 10, 2, 4]); p(b0, [7, 4, 3, 8], [4, 7, 2, 4], [11, 6, 2, 4]); p(h0, [8, 2, 1, 3], [7, 4, 1, 6], [4, 6, 1, 2], [11, 5, 1, 2]); });
   } else if (it.tool) { const m = it.key.split('_')[0]; c = toolIcon(it.tool.type, m === 'club' || m === 'wood' ? 'wood' : m); }
   else {
@@ -6282,6 +6285,7 @@ class World {
         if (b.shape === 'pearl') return [[.18, 0, .18, .82, .58, .82]];
         if (b.shape === 'torch') return [[.36, 0, .36, .64, .74, .64]];
         if (b.shape === 'campfire') return [[.05, 0, .05, .95, .4, .95]];
+        if (b.shape === 'cookpot') return [[.08, 0, .08, .92, 1, .92]];
         if (b.shape === 'lantern') return [[.3, 0, .3, .7, .6, .7]];
         if (b.shape === 'candle') return [[.38, 0, .38, .62, .42, .62]];
         if (b.shape === 'charge') return [[.25, 0, .25, .75, .5, .75]];
@@ -6537,6 +6541,30 @@ function* meshGen(w, c, lod, S) {
         box(x, y, z, [.37, .68, .37], [.63, .71, .41], I6, null, lt); box(x, y, z, [.37, .68, .59], [.63, .71, .63], I6, null, lt); box(x, y, z, [.37, .68, .41], [.41, .71, .59], I6, null, lt); box(x, y, z, [.59, .68, .41], [.63, .71, .59], I6, null, lt); }
       else if (b.shape === 'mat') box(x, y, z, [0, 0, 0], [1, .18, 1], F6, cullEdge, lt);
       else if (b.shape === 'door') { const Td = .16; const bb = id === B.door_cx ? [[0, 0, .42], [1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0], [.58, 1, 1]] : id === B.door_ox ? [[0, 0, 0], [Td, 1, 1]] : [[0, 0, 0], [1, 1, Td]]; box(x, y, z, bb[0], bb[1], F6, cullEdge, lt); }
+      else if (b.shape === 'cookpot') { // the owner's cooking pot sheet, as voxel block parts (cell sizes 1-10 cm)
+        const T = t => { t = typeof t === 'number' ? t : tile(t); return [t, t, t, t, t, t]; }, q = (a, c, t, s) => box(x, y, z, a, c, t, null, lt, s || 1);
+        const LG = T(BLOCKS[B.log].faces[4]), RP = T('thatch'), ST = T('stone'), MS = T('moss_block'), IR = T('basalt'), CH = T('metal_block'), SW = T('brick'), FB = T(b.light ? 'embers' : 'ash');
+        for (let i = 0; i < 12; i++) { // fire ring: twelve stones, moss on every third
+          const a = i / 12 * 6.2832 + .3, cx = .5 + Math.cos(a) * .385, cz = .5 + Math.sin(a) * .385, r = .056 + (i % 3) * .006, hh = .075 + (i % 2) * .02;
+          q([cx - r, 0, cz - r], [cx + r, hh, cz + r], ST, .92 + (i % 3) * .06); q([cx - r * .62, hh, cz - r * .62], [cx + r * .62, hh + .025, cz + r * .62], i % 3 ? ST : MS, 1.04);
+          if (i % 3 === 0) q([cx - r - .006, hh * .4, cz - r * .5], [cx - r + .012, hh * .9, cz + r * .5], MS); }
+        q([.27, 0, .27], [.73, .03, .73], FB); q([.3, .03, .45], [.7, .085, .53], LG); q([.45, .03, .3], [.53, .085, .7], LG, .9); // ash or embers, crossed firewood
+        for (const [ex, ez, s] of [[.36, .36, .028], [.6, .38, .024], [.4, .62, .03], [.63, .6, .026], [.5, .32, .02]]) q([ex - s, .03, ez - s], [ex + s, .03 + s * 1.6, ez + s], FB, 1.1);
+        for (let k = 0; k < 3; k++) { // three lashed log legs, stepped voxel by voxel up to a crossed tip
+          const a = 1.5708 + k * 2.0944, bx = .5 + Math.cos(a) * .4, bz = .5 + Math.sin(a) * .4, ax = .5, ay = .9, N = 12;
+          for (let j = 0; j <= N; j++) { const t = j / N * 1.12, px = bx + (ax - bx) * t, py = ay * t, pz = bz + (.5 - bz) * t, s = .036;
+            if (py > 1.04) break; q([px - s, Math.max(0, py - s), pz - s], [px + s, py + s, pz + s], LG, .86 + (j % 3) * .07); }
+          for (const [t, m] of [[.14, MS], [.38, RP], [.43, RP], [.64, RP]]) { const px = bx + (ax - bx) * t, py = ay * t, pz = bz + (.5 - bz) * t, s = .046; q([px - s, py - .018, pz - s], [px + s, py + .018, pz + s], m, m === RP ? 1.06 : 1); } }
+        q([.43, .82, .43], [.57, .87, .57], RP, 1.08); q([.445, .87, .445], [.555, .92, .555], RP, .94); // lashing at the top
+        for (let j = 0; j < 5; j++) { const y1 = .82 - j * .045, y0 = y1 - .05; j % 2 ? q([.485, y0, .493], [.515, y1, .507], CH, .7) : q([.493, y0, .485], [.507, y1, .515], CH, .82); } // chain
+        q([.37, .575, .493], [.385, .61, .507], CH, .75); q([.615, .575, .493], [.63, .61, .507], CH, .75); q([.385, .61, .493], [.615, .625, .507], CH, .85); // bail handle
+        for (const [y0, y1, r, s] of [[.29, .33, .085, .62], [.33, .37, .125, .72], [.37, .43, .145, .82], [.43, .5, .148, .9], [.5, .54, .128, .84], [.54, .57, .138, 1.12]]) {
+          q([.5 - r, y0, .5 - r * .62], [.5 + r, y1, .5 + r * .62], IR, s); q([.5 - r * .62, y0, .5 - r], [.5 + r * .62, y1, .5 + r], IR, s); } // round iron pot, rim on top
+        for (const [fx, fz] of [[.43, .45], [.57, .45], [.5, .58]]) q([fx - .016, .26, fz - .016], [fx + .016, .29, fz + .016], IR, .6); // feet
+        q([.33, .46, .485], [.355, .5, .515], IR, .7); q([.645, .46, .485], [.67, .5, .515], IR, .7); // side lugs
+        q([.44, .42, .344], [.47, .44, .352], CH, 1.25); q([.47, .44, .344], [.53, .465, .352], CH, 1.3); q([.53, .42, .344], [.56, .44, .352], CH, 1.25); // the chevron mark on the front
+        q([.4, .548, .43], [.6, .562, .57], SW, 1.12); q([.43, .548, .4], [.57, .562, .6], SW, 1.12); // stew
+        for (const [vx, vz, m, s] of [[.45, .47, MS, 1.2], [.54, .52, SW, 1.5], [.5, .44, MS, 1.05], [.47, .55, SW, 1.6], [.56, .46, RP, 1.2]]) q([vx - .012, .562, vz - .012], [vx + .012, .574, vz + .012], m, s); }
       else if (b.shape === 'campfire') { const lg = BLOCKS[B.log].faces[4], T6 = [lg, lg, lg, lg, lg, lg]; box(x, y, z, [.08, 0, .36], [.92, .18, .64], T6, null, lt); box(x, y, z, [.36, .18, .08], [.64, .34, .92], T6, null, lt); box(x, y, z, [.3, .3, .3], [.7, .36, .7], [tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers'), tile('embers')], null, lt); }
       else if (b.shape === 'lantern') box(x, y, z, [.3, 0, .3], [.7, .55, .7], F6, null, [lt[0], 1]);
       else if (b.shape === 'candle') { const T6 = Array(6).fill(tile('torch_iron')), C6 = Array(6).fill(tile('candle_flame'));
@@ -6623,6 +6651,55 @@ function* meshGen(w, c, lod, S) {
   yield; const go = geo(P, U, L, T, X); yield;
   return { opaque: go, water: geo(WP, WU, WL, WT, WX), glass: geo(GP, GU, GL, GT, GX), cut: geo(CP, CU, CL, CT, CX), tris: (X.length + WX.length + GX.length + CX.length) / 3 };
 }
+// ===== PC only: shader code for wet ground, puddles, rain ripples and snow drifts =====
+// rainfx.js keeps a small map around the player (one texel per block column): R soil moisture, G standing water,
+// B ground class * 32 + snow depth (0-31), A height of the ground block. Only the top face of that block reads it,
+// so roofs, bridges and cave floors stay as they are. The phone shader never includes this code.
+const WET_U = `uniform sampler2D uWM;uniform vec4 uWMO;uniform float uWMA;uniform float uWQ;uniform vec4 uWP[7];uniform float uSnT;
+float wmH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec4 wmAt(vec2 ci){return texture2D(uWM,(ci+.5)*uWMO.w);}
+float wmTop(out vec4 s0,out vec2 ci){s0=vec4(0.0);ci=floor(vWp.xz-uWMO.xy);if(uWMA<.5||uWater>.5||vWt.y<.5||dot(vNb,vNb)<.5)return 0.0;
+if(ci.x<1.0||ci.y<1.0||ci.x>uWMO.z-2.0||ci.y>uWMO.z-2.0)return 0.0;s0=wmAt(ci);return step(abs(vWp.y-floor(s0.a*255.0+.5)-1.0),.03);}
+float wmSnowAt(){vec4 s0;vec2 ci;if(wmTop(s0,ci)<.5)return -1.0;float bb=floor(s0.b*255.0+.5);return (bb-floor(bb/32.0)*32.0)/31.0;}
+vec3 wmNb(vec2 ci,float hy,vec3 own){vec4 s=wmAt(ci);float nh=floor(s.a*255.0+.5);return abs(nh-hy)<.5?vec3(s.g,s.r,1.0):nh>hy?own:vec3(0.0,own.y,0.0);}
+vec2 wmRip(vec2 p,float t,float q){vec2 g=vec2(0.0);for(int L=0;L<4;L++){if(float(L)>q)break;float sc=2.6+float(L)*1.9;vec2 pp=p*sc+float(L)*7.31;vec2 ic=floor(pp);vec2 fc=fract(pp);
+float h1=wmH(ic+float(L)*13.1),h2=wmH(ic*1.7+3.3);float ph=fract(t*(.8+h1*.7)+h2);vec2 d=fc-(.25+.5*vec2(h1,h2));float r=length(d);float rad=ph*.42;
+float ring=sin((r-rad)*55.0)*exp(-abs(r-rad)*16.0)*(1.0-ph)*(1.0-ph);g+=d/max(r,.001)*ring*.14;}return g;}`;
+
+// Runs after lighting, before the old whole-world wetness (which then only shows outside the map and on block sides).
+// uWP per class: x colour kept when soaked, y wet gloss, z how much standing water shows, w mud strength.
+const WET_GL = `float wmOn=0.0;{vec4 s0;vec2 ci;if(wmTop(s0,ci)>.5){float bb=floor(s0.b*255.0+.5);float cl=floor(bb/32.0);float sn=(bb-cl*32.0)/31.0;float hy=floor(s0.a*255.0+.5);
+vec3 vd=normalize(vWp-cameraPosition);float sv=step(.001,vSun.r+vSun.g+vSun.b)*sh;vec3 lit=clamp(vAmb+vSun*sh,0.0,1.3);
+if(cl>.5){wmOn=1.0;vec4 P=uWP[0];for(int i=1;i<7;i++){if(abs(float(i)-cl)<.5)P=uWP[i];}
+vec2 f=fract(vWp.xz-uWMO.xy)-.5;vec2 sd=vec2(f.x<0.0?-1.0:1.0,f.y<0.0?-1.0:1.0);vec2 af=abs(f);vec3 own=vec3(s0.g,s0.r,1.0);
+vec3 na=wmNb(ci+vec2(sd.x,0.0),hy,own),nb=wmNb(ci+vec2(0.0,sd.y),hy,own),nd=wmNb(ci+sd,hy,own);vec3 wm=mix(mix(own,na,af.x),mix(nb,nd,af.x),af.y);
+float wv=wm.x*(1.0-smoothstep(.3,.7,sn)),m=wm.y;
+float lum=dot(c.rgb,vec3(.3,.59,.11)),avl=dot(texture2D(avgMap,(floor(guv*16.0)+.5)/16.0).rgb,vec3(.3,.59,.11));float th=clamp(.5+(lum-avl)*1.8/max(avl,.15),0.0,1.0);
+#ifdef PBR
+th=mix(th,texture2D(pbrMap,guv).a,.7);
+#endif
+th=mix(th,.5,gk);if(abs(cl-4.0)<.5)th=smoothstep(.28,.72,th);
+float lvl=wv*1.3-.12;float cover=smoothstep(th-.06,th+.06,lvl)*step(.015,wv)*P.z;
+float dmp=smoothstep(0.0,1.0,m)*(1.0-sn);float mud=P.w*smoothstep(.62,.95,m)*(1.0-th*.6)*(1.0-sn);
+col*=mix(1.0,P.x,dmp);col=mix(col,col*vec3(1.06,.9,.74),mud*.55);
+col*=1.0-.25*smoothstep(.1,0.0,abs(lvl-th))*step(.03,wv)*(1.0-cover);
+float ic=uIce;vec2 rn=wmRip(vWp.xz,uTime,uWQ)*uRainNow*(1.0-gk)*(1.0-ic);
+vec3 nW=normalize(vec3(rn.x+.012*sin(vWp.x*3.1+uTime*.7)*(1.0-ic),1.0,rn.y+.012*cos(vWp.z*2.7-uTime*.6)*(1.0-ic)));
+float fr=.02+.98*pow(1.0-max(dot(-vd,nW),0.0),5.0);
+vec3 refl=mix(uFog,uSkyTop,clamp(reflect(vd,nW).y*1.8,0.0,1.0))*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
+float dpt=clamp((lvl-th)*2.0,0.0,1.0);vec3 sub=mix(col*.6,vec3(.085,.07,.055)*lit,dpt*.45);sub=mix(sub,vec3(.8,.87,.93)*lit,ic*.6);
+vec3 pud=mix(sub,refl,fr*(.55+.12*uWQ))+uSunCol*pow(max(dot(reflect(vd,nW),uSunDir),0.0),140.0)*sv*2.2;
+col=mix(col,pud,cover);
+float gl=(P.y*dmp+mud*.5)*(1.25-th*.6)*(1.0-cover);vec3 nS=normalize(vec3(rn.x*.4,1.0,rn.y*.4));
+col+=(refl*fr*.9+uSunCol*pow(max(dot(reflect(vd,nS),uSunDir),0.0),mix(10.0,70.0,gl))*sv*.7)*gl;
+if(cl>5.5&&dmp>.05){vec2 bq=fract(vWp.xz*14.0)-.5;float hb=wmH(floor(vWp.xz*14.0));float bd=smoothstep(.2,.08,length(bq+.2*(hb-.5)))*step(.55,hb)*dmp*(1.0-gk);col+=(refl*.5+uSunCol*.6*sv)*bd*.5;}}
+if(sn>.25){vec2 gq=floor(vWp.xz*22.0);float gh=wmH(gq);vec3 gn=normalize(vec3(gh-.5,1.2,wmH(gq+5.1)-.5));
+col+=uSunCol*pow(max(dot(reflect(vd,gn),uSunDir),0.0),220.0)*step(.55,gh)*(1.0-gk)*sv*2.0*smoothstep(.25,.6,sn);}}}
+`;
+// Snow layer on top faces: per-column depth inside the map, the user's snow texture instead of a flat colour.
+const WET_SNOW = `float szv=vWt.z;float szc=wmSnowAt();if(szc>-.5)szv=szc;if(szv>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);
+vec3 snc=TX(map,(vec2(mod(uSnT,16.0),15.0-floor(uSnT/16.0))+clamp(fract(vWp.xz),.002,.998))/16.0).rgb;snc=mix(snc,snc*vec3(.86,.93,1.08),.35*(1.0-nz));
+c.rgb=mix(c.rgb,snc,smoothstep(1.0-szv*1.3,1.15-szv*1.3,nz));}}`;
 // ===== Rendering, sky, particles, audio =====
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 let renderer, scene, camera, matO, matW, matG, matS, matSN, shadowRT, shadowCam, matShT, matShM, shadowN = 0, atlasTex, sky, sunS, moonS, stars, clouds, rain, selBox, crackMesh, crackTex = [], vm, hemi, dirL;
@@ -6685,7 +6762,7 @@ uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform float uPar;
 uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uDry;uniform float uIce;uniform vec3 uGrT;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;uniform float uReal;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;${PCQ ? '\n' + WET_U : ''}
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -6742,7 +6819,7 @@ pN=normalize(mix(pT*nm.x+pB*nm.y+vNb*max(nm.z,.05),vNb,k));float n0=max(dot(vNb,
 #endif
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
 if(uDry>.001&&(abs(t-uGrT.x)<.5||abs(t-uGrT.y)<.5||abs(t-uGrT.z)<.5)){float gr2=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0);float l2=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l2*vec3(1.45,1.22,.55),0.0,1.0),gr2*uDry);}
-if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
+${PCQ ? WET_SNOW : 'if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}'}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
 vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L*dep;float a=1.0;
 #ifdef PBR
@@ -6757,7 +6834,7 @@ col=mix(col*(1.0-.25*uReal),refl,fr*(.75+.17*uReal))+uSunCol*sp*(2.2+1.4*uReal);
 float sp2=pow(max(dot(reflect(vd,normalize(n+vec3(sin(vWp.x*7.3+uTime*3.1),0.0,cos(vWp.z*6.7-uTime*2.7))*.06)),uSunDir),0.0),400.0)*sh;col+=uSunCol*sp2*(1.6+1.6*uReal);
 float sn=sin(vWp.x*2.3+uTime*1.4+sin(vWp.z*1.7))*sin(vWp.z*2.1-uTime*1.1+sin(vWp.x*1.3));float lap=.5+.5*sin(uTime*1.6-vShore*5.0+(vWp.x+vWp.z)*.35);
 float fm=smoothstep(.42,.8,vShore*(.75+.35*lap)+.22*sn)*step(.5,vWt.y);vec3 lit=clamp(vAmb+vSun*sh,0.0,1.4);col=mix(col,vec3(.93,.97,1.0)*lit*1.05,fm*.8);a=max(a,fm*.9);}
-if(vWt.x>.01){float up=step(.5,vWt.y),w=vWt.x;vec3 vd=normalize(vWp-cameraPosition);
+${PCQ ? WET_GL : ''}if(vWt.x>.01${PCQ ? '&&wmOn<.5' : ''}){float up=step(.5,vWt.y),w=vWt.x;vec3 vd=normalize(vWp-cameraPosition);
 float pd=up*smoothstep(.1,.55,sin(vWp.x*.53+sin(vWp.z*.41)*1.7)*sin(vWp.z*.47+sin(vWp.x*.37)*1.3));
 vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);float rp=sin(rl*40.0-uTime*11.0)*uRainNow*.05*(1.0-smoothstep(.05,.45,rl))*pd;
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);
@@ -7376,17 +7453,17 @@ function applyFlash(under) {
 }
 // rain drops bursting on the ground and on water, in front of the camera only
 function splashes(dt, w, cp, rain) {
-  WX.splashAcc += dt * rain * (MOBILE ? 38 : 70);
+  WX.splashAcc += dt * rain * (MOBILE ? 38 : 70) * (PCQ ? rwSplashK() : 1);
   const yaw = P.yaw;
   while (WX.splashAcc >= 1) {
     WX.splashAcc--;
     const a = yaw + Math.PI + (Math.random() - .5) * 2.4, r = 1.5 + Math.random() * 11, x = cp.x + Math.sin(a) * r, z = cp.z + Math.cos(a) * r;
     const bx = Math.floor(x), bz = Math.floor(z); if (!w.loaded(bx, bz)) continue;
     const t = w.topAt(bx, bz); let y = t + 1; while (y < WH - 1 && isLiquid(w.get(bx, y, bz))) y++;
-    const water = y > t + 1, top = water ? y - 1 + (BLOCKS[w.get(bx, y - 1, bz)].lvl ? .7 : .88) : y; if (Math.abs(top - cp.y) > 14) continue;
+    const water = y > t + 1 || (PCQ && rwPuddle(bx, bz) > .25), hard = PCQ && !water && rwHard(bx, bz), top = water ? y - 1 + (BLOCKS[w.get(bx, y - 1, bz)].lvl ? .7 : .88) : y; if (Math.abs(top - cp.y) > 14) continue;
     for (let k = 0; k < (water ? 3 : 2); k++) {
       const i = PT.i = (PT.i + 1) % PT.N, p = PT.p[i];
-      Object.assign(p, { x: x + (Math.random() - .5) * .1, y: top + .03, z: z + (Math.random() - .5) * .1, vx: (Math.random() - .5) * 1.6, vy: 1.2 + Math.random() * 1.4, vz: (Math.random() - .5) * 1.6, life: .22 + Math.random() * .12, max: .3, sz: water ? .05 : .035, rx: 0 });
+      Object.assign(p, { x: x + (Math.random() - .5) * .1, y: top + .03, z: z + (Math.random() - .5) * .1, vx: (Math.random() - .5) * 1.6, vy: (1.2 + Math.random() * 1.4) * (hard ? 1.6 : 1), vz: (Math.random() - .5) * 1.6, life: .22 + Math.random() * .12, max: .3, sz: water ? .05 : .035, rx: 0 });
       PT.m.setColorAt(i, water ? tmpC.setRGB(.8, .9, 1) : tmpC.setRGB(.72, .8, .9));
     }
     PT.m.instanceColor.needsUpdate = true;
@@ -7679,7 +7756,7 @@ function bodyTick(dt, bx, bz) {
   const shut = BODY.roof ? .3 + .62 * BODY.walls : sky < .6 ? .3 : 0; // a roof and closed walls keep the weather out
   let felt = air + (20 - air) * shut;
   felt += w.blockLightAt(P.pos.x, P.pos.y + 1, P.pos.z) * 6; // torch light takes the edge off
-  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 10) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln) continue; const R2 = BODY.roof && BODY.walls > .7 ? 10 : 6; if (d < R2) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / (R2 - 1.5))); } } // a fire heats a closed room further
+  BODY.fireT -= 1; if (BODY.fireT <= 0) { BODY.fireT = 20; BODY.fire = 0; for (const l of w.lights.values()) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - .9, l.z - P.pos.z); if (d >= 10) continue; const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id !== B.campfire && id !== B.brazier_lit && id !== B.kiln && id !== B.cooking_pot_lit) continue; const R2 = BODY.roof && BODY.walls > .7 ? 10 : 6; if (d < R2) BODY.fire = Math.max(BODY.fire, 60 * (1 - Math.max(0, d - 1.5) / (R2 - 1.5))); } } // a fire heats a closed room further
   if (BODY.fire > 0) felt = Math.max(felt, Math.min(26, felt + BODY.fire)); // a fire warms you to comfort but not past it
   const gs = gearStats();
   if (felt < 20) felt = Math.min(20, felt + gs.cold * 1.2); else if (felt > 27) felt = Math.max(27, felt - gs.heat * 1.2);
@@ -7797,6 +7874,8 @@ function blockDrops(id, x, y, z) {
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'mossy_bricks') { out.push(['stone_bricks', 1]); if (r < .5) out.push(['moss_clump', 1]); }
   else if (k === 'campfire') out.push(['stick', 2], ['log', 1]);
+  else if (/^(log|log_x|log_z|pine_log)$/.test(k)) { const t = heldItem() && heldItem().tool && heldItem().tool.type; // trees give thatch too: a pick strips more thatch, an axe keeps more wood
+    if (t === 'pick') { if (r < .35) out.push(['log', 1]); out.push(['thatch', 1 + (Math.random() < .5 ? 1 : 0)]); } else { out.push(['log', 1]); if (Math.random() < (t === 'axe' ? .2 : .35)) out.push(['thatch', 1]); } }
   else if (k === 'cactus') out.push(['cactus', 1]);
   else if (k === 'deadbush') out.push(['stick', 1 + (r < .5 ? 1 : 0)]);
   else if (k === 'seagrass') out.push(['kelp', 1]);
@@ -7920,12 +7999,14 @@ function useAction() {
     const id = h.id;
     // buckets: an empty bucket scoops still lava or water; a full bucket pours it back out, and it flows
     if (it && it.key === 'bucket' && (id === B.lava || id === B.water)) { if (!canEdit(h.x, h.y, h.z)) return toast('This place is protected by the map rules'); w.set(h.x, h.y, h.z, B.air); useHeld(); { const bi = id === B.lava ? I.lava_bucket : I.water_bucket; if (addItem(bi, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, bi, 1); } sfx('pick'); toast(id === B.lava ? 'Filled a lava bucket' : 'Filled a water bucket'); return; }
+    if (it && it.key === 'bucket' && snowScoop(h)) return; // an empty bucket scoops snow (cookpot.js)
     if (it && (it.key === 'lava_bucket' || it.key === 'water_bucket')) { const c = isLiquid(id) ? [h.x, h.y, h.z] : [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]]; if (!canEdit(c[0], c[1], c[2], true) || !freeForPlace(c[0], c[1], c[2], false)) return; w.set(c[0], c[1], c[2], it.key === 'lava_bucket' ? B.lava : B.water); useHeld(); if (addItem(I.bucket, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, I.bucket, 1); sfx('place'); return; }
     if (id === B.chest || id === B.barrel || id === B.crate) return openInv({ chest: pk(h.x, h.y, h.z), store: id });
     if (isDoor(id)) { const tog = { [B.door_cx]: B.door_ox, [B.door_cz]: B.door_oz, [B.door_ox]: B.door_cx, [B.door_oz]: B.door_cz }[id]; w.set(h.x, h.y, h.z, tog); for (const dy of [-1, 1]) if (isDoor(w.get(h.x, h.y + dy, h.z))) w.set(h.x, h.y + dy, h.z, tog); sfx('place'); return; }
     if (id === B.workbench) return openInv({ station: 'bench' });
     if (id === B.chemist_bench) return openInv({ station: 'chem' });
     if (id === B.kiln) return openInv({ station: 'kiln', m: machineAt(h.x, h.y, h.z, 'kiln') });
+    if (id === B.cooking_pot || id === B.cooking_pot_lit) { const m = machineAt(h.x, h.y, h.z, 'pot'); if (it && feedMachine(m, it)) return; return openInv({ station: 'pot', m }); }
     if (id === B.campfire && !(it && it.block !== undefined && !COOK[it.id])) { const m = machineAt(h.x, h.y, h.z, 'fire'); if (it && feedMachine(m, it)) return; return openInv({ station: 'fire', m }); }
     if (id === B.drying_rack) { const m = machineAt(h.x, h.y, h.z, 'rack'); if (it && feedMachine(m, it)) return; return openInv({ station: 'rack', m }); }
     if (id === B.bed || id === B.bedroll) return trySleep(h);
@@ -7939,7 +8020,7 @@ function useAction() {
     if (it) { useHeld(); addItem(I.water_vial, 1); toast('Filled a water vial'); sfx('pick'); } else if (P.water < 20) { drink(3, .3); toast('You drink some water'); } return;
   }
   if (it && it.use === 'drink') { if (P.water < 20 || P.temp > 37.5) { drink(it.drink, .8); useHeld(); if (!R().unlimited) addItem(I.vial, 1); toast('Refreshing'); } return; }
-  if (it && it.food) { if (P.hunger < 20 || P.hp < 20) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
+  if (it && it.food) { if (P.hunger < 20 || P.hp < 20 || (it.food.water && P.water < 20)) { P.hunger = Math.min(20, P.hunger + it.food.hunger); P.hp = Math.min(20, P.hp + it.food.heal); if (it.food.water) P.water = Math.min(20, P.water + it.food.water); useHeld(); sfx('eat'); toast('Ate ' + it.name.toLowerCase()); } return; }
   if (it && it.use === 'fx') { P.fx[it.fx] = 180; if (it.fx === 'stam') P.stamina = 100; if (it.fx === 'warm') { P.cold = 0; P.temp = Math.max(P.temp, 36.6); } if (it.fx === 'cool') P.temp = Math.min(P.temp, 37); useHeld(); if (!R().unlimited) addItem(I.vial, 1); sfx('eat'); toast({ stam: 'You feel tireless', warm: 'Warmth spreads through you', night: 'Your eyes sharpen in the dark' }[it.fx]); comicScreen({ stam: 'ZOOM!', warm: 'TOASTY!', night: 'SHARP!' }[it.fx], 'buff'); return; }
   if (it && it.use === 'cosmic') { // the cosmic compass: points to the nearest cosmic well, and in Creative takes you there
     const w = game.w; if (w.layer) return toast('The compass only stirs on the surface world');
@@ -7948,6 +8029,7 @@ function useAction() {
     if (game.mode === 'creative') { P.pos.set(s.X + 11.5, s.yF + 1.2, s.Z + .5); P.vel.set(0, 0, 0); P.fly = true; P.peakY = P.pos.y; toast('Welcome to the cosmic well. The Cosmic Tree stands just ahead'); return; }
     const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dirs = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
     toast('Cosmic well: ' + dist + ' blocks ' + dirs[Math.round(ang / 45) % 8] + '. Look for a deep round shaft'); return; }
+  if (it && it.use === 'soap') { if (P.hp < 20 || P.cold > 0) { P.hp = Math.min(20, P.hp + it.heal); P.cold = 0; useHeld(); sfx('pick'); toast('Washed up with soap'); } return; }
   if (it && it.use === 'heal') { if (P.hp < 20) { P.hp = Math.min(20, P.hp + it.heal); useHeld(); sfx('eat'); toast('Wounds bound'); } return; }
   if (!h) return;
   if (it && it.tool && it.tool.type === 'chisel') return chisel(h, true);
@@ -8132,9 +8214,9 @@ function growCrops(dt) {
       const st = w.get(c.x, c.y, c.z) - B.wheat_0, soil = w.get(c.x, c.y - 1, c.z);
       if (st < 0 || st > 3) { w.crops.delete(k); continue; }
       if (soil !== B.farmland && soil !== B.farmland_wet) { w.set(c.x, c.y, c.z, B.air); spawnDrop(c.x + .5, c.y + .4, c.z + .5, I.wheat_seeds, 1, 0, true); w.crops.delete(k); continue; }
-      c.s = st; c.o = w.skyAt(c.x, c.y, c.z) > .6 ? 1 : 0; const rainy = game.rain > .25 && c.o;
+      c.s = st; c.o = w.skyAt(c.x, c.y, c.z) > .6 ? 1 : 0; const sm = soilMoisture(c.x, c.z, c.y - 1), rainy = sm >= 0 ? sm >= 46 : game.rain > .25 && c.o, dry = sm >= 0 ? sm <= 20 : !rainy; // PC: the soil moisture map decides
       if (soil === B.farmland && (rainy || waterNear(w, c.x, c.y - 1, c.z))) w.set(c.x, c.y - 1, c.z, B.farmland_wet);
-      else if (soil === B.farmland_wet && !rainy && Math.random() < sec * .002 && !waterNear(w, c.x, c.y - 1, c.z)) w.set(c.x, c.y - 1, c.z, B.farmland);
+      else if (soil === B.farmland_wet && dry && Math.random() < sec * .002 && !waterNear(w, c.x, c.y - 1, c.z)) w.set(c.x, c.y - 1, c.z, B.farmland);
       c.w = w.get(c.x, c.y - 1, c.z) === B.farmland_wet ? 1 : 0;
     }
     if (c.s < 3) { c.p += sec * cropRate(c) / CROP.stageT; while (c.p >= 1 && c.s < 3) { c.p -= 1; c.s++; } if (c.s === 3) c.p = 0; }
@@ -8153,6 +8235,7 @@ function farmUse(h, it) {
 }
 // ---------- machines: forge, campfire, drying rack ----------
 const MSLOTS = { kiln: 3, fire: 4, rack: 4 }, MBLOCK = { kiln: 'kiln', fire: 'campfire', rack: 'drying_rack' };
+const mBlockOk = (m, id) => id === B[MBLOCK[m.t]] || (m.t === 'pot' && id === B.cooking_pot_lit);
 function machineAt(x, y, z, t) {
   const w = game.w, k = pk(x, y, z); let m = w.machines.get(k);
   if (!m || m.t !== t) { m = { t, x, y, z, s: Array(MSLOTS[t]).fill(null), tm: [0, 0, 0, 0], burn: 0, burnMax: 0, prog: 0 }; w.machines.set(k, m); }
@@ -8180,7 +8263,7 @@ function updateMachines(dt) {
   const w = game.w; if (!w || !w.machines) return;
   growCrops(dt);
   for (const [k, m] of w.machines) {
-    if (w.loaded(m.x, m.z) && w.get(m.x, m.y, m.z) !== B[MBLOCK[m.t]]) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
+    if (w.loaded(m.x, m.z) && !mBlockOk(m, w.get(m.x, m.y, m.z))) { for (const s of m.s) if (s) spawnDrop(m.x + .5, m.y + .5, m.z + .5, s.id, s.n, s.dur, true); w.machines.delete(k); if (invCtx.m === m) closeInv(); continue; }
     machineTick(m, dt);
   }
   if (game.state === 'ui' && invCtx.m) { machT += dt; if (machT > .25) { machT = 0; renderTop(); } }
@@ -8271,7 +8354,7 @@ function grids() {
     craft: { n: invCtx.grid ? invCtx.grid.length : 0, get: i => invCtx.grid[i], set: (i, v) => invCtx.grid[i] = v },
   };
   if (invCtx.chest) { const ch = game.w.chests.get(invCtx.chest); g.chest = { n: ch.length, get: i => ch[i], set: (i, v) => ch[i] = v }; }
-  if (invCtx.m) { const m = invCtx.m; g.m = { n: m.s.length, get: i => m.s[i], set: (i, v) => { m.s[i] = v; if (m.t !== 'kiln') m.tm[i] = 0; }, ok: (s, i) => mAccept(m, s, i), max: () => m.t === 'kiln' ? 99 : 1 }; }
+  if (invCtx.m) { const m = invCtx.m; g.m = { n: m.s.length, get: i => m.s[i], set: (i, v) => { m.s[i] = v; if (m.t !== 'kiln') m.tm[i] = 0; }, ok: (s, i) => mAccept(m, s, i), max: i => m.t === 'kiln' || (m.t === 'pot' && i !== 3) ? 99 : 1 }; }
   return g;
 }
 function mAccept(m, s, i) { if (m.t === 'kiln') return i === 0 ? !!SMELT[s.id] : i === 1 ? !!FUEL[s.id] : false; return !!(m.t === 'fire' ? COOK : DRY)[s.id]; }
@@ -8374,7 +8457,8 @@ function renderTop() {
   if (invCtx.chest) h = `<h3>Chest</h3><div class="sgrid">${N(G.chest.n, i => S('chest', i))}</div>`;
   else if (invCtx.m) {
     const m = invCtx.m;
-    if (m.t === 'kiln') { const fl = m.burnMax ? m.burn / m.burnMax : 0, r = m.s[0] && SMELT[m.s[0].id], pr = r ? m.prog / r[2] : 0;
+    if (m.t === 'pot') h = potUI(m, S, N);
+    else if (m.t === 'kiln') { const fl = m.burnMax ? m.burn / m.burnMax : 0, r = m.s[0] && SMELT[m.s[0].id], pr = r ? m.prog / r[2] : 0;
       h = `<h3>Forge</h3><div class="forge"><div class="fcol">${S('m', 0, 'Input')}<div class="flame"><i style="height:${fl * 100}%"></i></div>${S('m', 1, 'Fuel')}</div><div class="parr"><i style="width:${pr * 100}%"></i></div>${S('m', 2).replace('class="slot', 'class="slot big')}</div><p class="note">Top: ore, sand, clay, cobble, logs or raw meat. Bottom: fuel, such as coal, logs, planks or sticks.</p>`; }
     else { const T = m.t === 'fire' ? COOK : DRY, rate = m.t === 'rack' ? rackRate(m) : 1;
       h = `<h3>${m.t === 'fire' ? 'Campfire' : 'Meat drying rack'}</h3><div class="mrow">${N(4, i => { const s = m.s[i], r = s && T[s.id]; return `<div class="mcell">${S('m', i, m.t === 'fire' ? 'Food' : 'Meat')}<div class="tbar"><i style="width:${r ? m.tm[i] / r[1] * 100 : s ? 100 : 0}%"></i></div></div>`; })}</div>`
@@ -11262,10 +11346,10 @@ function flameScan() {
     for (const e of w.lights.values()) {
       const dx = e.x - P.pos.x, dy = e.y - P.pos.y, dz = e.z - P.pos.z, d = dx * dx + dy * dy + dz * dz; if (d > R * R) continue;
       const fy = Math.floor(e.y), id = w.get(Math.floor(e.x), fy, Math.floor(e.z));
-      if (id === B.torch) list.push([d, e.x, fy + .64, e.z, 0]); else if (id === B.campfire) list.push([d, e.x, fy + .16, e.z, 1]); else if (id === B.brazier_lit) list.push([d, e.x, fy + 1.02, e.z, 1]);
+      if (id === B.torch) list.push([d, e.x, fy + .64, e.z, 0]); else if (id === B.campfire) list.push([d, e.x, fy + .16, e.z, 1]); else if (id === B.brazier_lit) list.push([d, e.x, fy + 1.02, e.z, 1]); else if (id === B.cooking_pot_lit) list.push([d, e.x, fy + .05, e.z, .42]);
     }
     list.sort((a, b) => a[0] - b[0]);
-    for (const s of list) { const K = s[4] ? F.kF : F.kT; if (k + K > F.max) break; put(s[1], s[2], s[3], s[4], K); }
+    for (const s of list) { const K = s[4] ? Math.round(F.kF * Math.min(1, s[4] + .3)) : F.kT; if (k + K > F.max) break; put(s[1], s[2], s[3], s[4], K); }
   }
   F.geo.instanceCount = k; F.pos.updateRange.offset = 0; F.pos.updateRange.count = -1; F.pos.needsUpdate = F.seed.needsUpdate = true;
 }
@@ -13430,6 +13514,170 @@ function betaSettingsUI() {
 }
 const _setupMenus0 = setupMenus;
 setupMenus = function (...a) { const r = _setupMenus0(...a); betaSettingsUI(); return r; };
+// ===== PC only: rain that changes strength, wind-slanted streaks, soil moisture, puddles in low ground and furrows,
+// snow that piles up, drifts against walls, melts and runs off as water. =====
+// The ground is simulated per block column on a square map around the player (no per-voxel objects, no remeshing):
+// the shader reads it from one small texture (see wetgl.js). Nothing here runs on the phone edition.
+const WETQ = [ // Settings > Rain and puddles: map size in blocks, rain streaks, splash rate
+  { n: 64, streak: 500, splash: .6 }, { n: 96, streak: 900, splash: 1 }, { n: 128, streak: 1400, splash: 1.4 }, { n: 160, streak: 2200, splash: 2 }];
+// ground classes: 0 none (water, leaves, ice, snowy dirt), 1 dirt, 2 grass, 3 mud and clay, 4 plowed farmland, 5 sand and gravel, 6 hard (stone, wood, brick)
+// soak: water taken into the soil per second, store: moisture gained per unit soaked, seep: water lost to deep ground per second,
+// dry: moisture lost per second in sun, floor: driest it gets
+const WET_PHYS = [null,
+  { soak: .03, store: 1.1, seep: .005, dry: .0025, floor: 0 }, { soak: .05, store: 1, seep: .012, dry: .003, floor: 0 },
+  { soak: .01, store: 1.4, seep: .0015, dry: .0012, floor: .55 }, { soak: .045, store: 1.2, seep: .004, dry: .0022, floor: 0 },
+  { soak: .2, store: .8, seep: .03, dry: .004, floor: 0 }, { soak: 0, store: 0, seep: .012, dry: .01, floor: 0 }];
+// what the shader does with each class when soaked: colour kept, gloss, standing water shown, mud strength
+const WET_VIS = [[1, 0, 0, 0], [.55, .55, 1, 1], [.74, .45, .75, .25], [.5, .8, 1, 1], [.5, .6, 1, .9], [.62, .35, .6, 0], [.8, .7, 1, 0]];
+// The material profile library: the twelve looks the shader blends between, by class and moisture. Values are PBR terms
+// (base colour multiplier, roughness, metallic, ambient occlusion, normal strength); docs/wet-ground-profiles.json mirrors them for Unity.
+const WET_PROFILES = {
+  dry_dirt: { cls: 1, moist: [0, .2], base: 1, rough: .92, metal: 0, ao: 1, normal: 1, puddles: false },
+  damp_dirt: { cls: 1, moist: [.21, .45], base: .8, rough: .7, metal: 0, ao: 1, normal: .9, puddles: false },
+  wet_dirt: { cls: 1, moist: [.46, .7], base: .64, rough: .45, metal: 0, ao: .95, normal: .8, puddles: true },
+  mud: { cls: 1, moist: [.71, .9], base: .55, rough: .25, metal: 0, ao: .9, normal: .7, puddles: true },
+  saturated_mud: { cls: 3, moist: [.91, 1], base: .5, rough: .08, metal: 0, ao: .85, normal: .6, puddles: true },
+  plowed_dry: { cls: 4, moist: [0, .45], base: 1, rough: .9, metal: 0, ao: 1, normal: 1.3, puddles: false },
+  plowed_wet: { cls: 4, moist: [.46, .9], base: .58, rough: .4, metal: 0, ao: .9, normal: 1.2, puddles: true },
+  waterlogged_furrows: { cls: 4, moist: [.91, 1], base: .5, rough: .04, metal: 0, ao: .85, normal: 1.1, puddles: true },
+  dry_grass: { cls: 2, moist: [0, .45], base: 1, rough: .85, metal: 0, ao: 1, normal: 1, puddles: false },
+  wet_grass: { cls: 2, moist: [.46, 1], base: .78, rough: .4, metal: 0, ao: .95, normal: .9, puddles: true },
+  sand: { cls: 5, moist: [0, .3], base: 1, rough: .95, metal: 0, ao: 1, normal: 1, puddles: false },
+  wet_sand: { cls: 5, moist: [.31, 1], base: .65, rough: .55, metal: 0, ao: .95, normal: .85, puddles: true } };
+const SOIL_BANDS = [[20, 'Dry soil'], [45, 'Lightly moist soil'], [70, 'Moist soil'], [90, 'Very wet soil'], [100, 'Saturated soil']];
+const RW = { N: 0, q: -1, ox: 0, oz: 0, acc: 0, row: 0, lvl: .4, lvlT: 40, was: false, cls: null, tex: null };
+if (PCQ) {
+  UNI.uWM = { value: null }; UNI.uWMO = { value: new THREE.Vector4(0, 0, 1, 1) }; UNI.uWMA = { value: 0 }; UNI.uWQ = { value: 2 }; UNI.uSnT = { value: tile('snow') };
+  UNI.uWP = { value: WET_VIS.map(v => new THREE.Vector4(v[0], v[1], v[2], v[3])) };
+  BETA_SET.push(['rainQ', 'Rain and puddles', '<select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra (strong PC)</option></select>']);
+  const bsu0 = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.rainQ == null) settings.rainQ = 2; return bsu0(...a); };
+  const uw0 = updateWeather; updateWeather = function (dt, w, cp, under) { uw0(dt, w, cp, under); rwTick(dt, w, cp); };
+  const ur0 = updateRain; updateRain = function (dt, amt, pos) { if (SZN.cold > .5) { if (RS.ls) RS.ls.visible = false; return ur0(dt, amt, pos); } rain.visible = false; rsStreaks(dt, amt, pos); };
+}
+const rwQ = () => clamp(Math.round(settings.rainQ ?? 2), 0, 3);
+function rwClasses() {
+  const t = new Uint8Array(BLOCKS.length);
+  for (let i = 0; i < BLOCKS.length; i++) { const b = BLOCKS[i], k = b.key || '';
+    t[i] = /^(dirt|coarse_dirt|podzol|path|dirt_path)$/.test(k) ? 1 : k === 'grass' ? 2 : k === 'mud' || k === 'clay' ? 3 : k === 'farmland' || k === 'farmland_wet' ? 4
+      : /^(sand|red_sand|gravel)$/.test(k) ? 5 : b.solid && b.opaque && !b.liquid && !/leaves|snow|ice|glass|lava|magma|fire/.test(k) ? 6 : 0; }
+  return t;
+}
+function rwAlloc(q) {
+  const N = RW.N = WETQ[q].n; RW.q = q; RW.H = new Int16Array(N * N); RW.C = new Uint8Array(N * N).fill(255); RW.L = new Uint8Array(N * N); RW.SB = new Uint8Array(N * N);
+  RW.M = new Float32Array(N * N); RW.W = new Float32Array(N * N); RW.S = new Float32Array(N * N); RW.D = new Float32Array(N * N); RW.ox = 1e9;
+  if (RW.tex) RW.tex.dispose(); RW.data = new Uint8Array(N * N * 4);
+  const t = RW.tex = new THREE.DataTexture(RW.data, N, N, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  UNI.uWM.value = t; UNI.uWQ.value = q;
+}
+// one block column: the top block (a plant, crop or thin snow layer counts as the soil under it), its class and height
+function rwScan(w, i, x, z) {
+  if (!w.loaded(x, z)) { RW.C[i] = 255; return; }
+  let y = w.topAt(x, z), id = w.get(x, y, z), b = BLOCKS[id];
+  if (!b.liquid && !b.opaque && y > 0) { y--; id = w.get(x, y, z); b = BLOCKS[id]; }
+  const fresh = RW.C[i] === 255; RW.C[i] = b.liquid ? 0 : RW.cls[id]; RW.SB[i] = b.key === 'snow' ? 1 : 0;
+  if (fresh) { const K = WET_PHYS[RW.C[i]]; RW.M[i] = Math.max(K ? K.floor : 0, WX.wet * .8); RW.W[i] = 0; RW.S[i] = SZN.cover; }
+  else if (RW.H[i] !== y) RW.W[i] = 0;
+  RW.H[i] = y;
+}
+function rwLee(i) { const N = RW.N, H = RW.H, h = H[i]; return (H[i + 1] > h) + (H[i - 1] > h) + (H[i + N] > h) + (H[i - N] > h); }
+// keeps the map centred on the player; cells already known move with it, new ones are read in
+function rwCentre(w, cp) {
+  const N = RW.N, nx = Math.floor((cp.x - N / 2) / 8) * 8, nz = Math.floor((cp.z - N / 2) / 8) * 8;
+  if (Math.abs(nx - RW.ox) < N / 4 && Math.abs(nz - RW.oz) < N / 4) return;
+  const dx = nx - RW.ox, dz = nz - RW.oz, A = [RW.H, RW.C, RW.L, RW.SB, RW.M, RW.W, RW.S], T = A.map(a => a.slice());
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, sx = x + dx, sz = z + dz;
+    if (sx >= 0 && sz >= 0 && sx < N && sz < N) { const j = sz * N + sx; for (let k = 0; k < A.length; k++) A[k][i] = T[k][j]; } else RW.C[i] = 255; }
+  RW.ox = nx; RW.oz = nz; UNI.uWMO.value.set(nx, nz, N, 1 / N);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x; if (RW.C[i] === 255) rwScan(w, i, nx + x, nz + z); }
+}
+const NB4 = [1, -1, 0, 0];
+function rwStep(w, dtS) {
+  const N = RW.N, H = RW.H, C = RW.C, M = RW.M, W = RW.W, S = RW.S, D = RW.D, L = RW.L;
+  const cold = SZN.cold > .5, r = game.rain > .2 ? game.rain : 0, wetRain = cold ? 0 : r, snowFall = cold ? r : 0, day = game.dayF ?? .5;
+  const T = SZN.air ?? 15, melt = T > MELT_C ? Math.min(1, (T - MELT_C) / 6) * (.4 + .6 * day) + wetRain * .5 : 0;
+  const frozen = UNI.uIce.value > .5, sun = .35 + .65 * day, addW = .016 * Math.pow(wetRain, 1.4) * dtS, addS = .01 * snowFall * dtS;
+  let any = r > 0 || melt > 0;
+  for (let i = 0; i < N * N; i++) {
+    const cl = C[i]; if (cl === 0 || cl === 255) continue; const K = WET_PHYS[cl];
+    if (addS) S[i] = Math.min(1, S[i] + addS * (1 + .4 * L[i])); // snow piles a little deeper against higher ground: drifts
+    let wv = W[i] + addW;
+    if (melt > 0 && S[i] > 0) { const m = Math.min(S[i], .006 * melt * dtS); S[i] -= m; wv += m * 2.2; } // melting snow becomes surface water
+    if (cl === 6) M[i] = Math.min(1, M[i] + wetRain * .06 * dtS + (wv > .02 ? .05 * dtS : 0)); // stone and wood only get a wet surface
+    else if (!frozen) { const s = Math.min(wv, K.soak * (1 - M[i]) * dtS); wv -= s; M[i] = Math.min(1, M[i] + s * K.store); }
+    wv = Math.max(0, wv - K.seep * dtS * (cl === 6 ? 1 : M[i]));
+    if (!r && !frozen) { wv = Math.max(0, wv - .0035 * sun * dtS); M[i] = Math.max(K.floor, M[i] - K.dry * sun * dtS * (wv > .02 ? .15 : 1)); }
+    W[i] = wv; if (wv > .002 || M[i] > K.floor + .01 || S[i] > .01) any = true;
+  }
+  if (!any) return false;
+  // runoff: water runs down off ledges, levels out over flat ground and spills from full puddles; it drains into open water
+  const rate = Math.min(1, dtS * 2.5); D.fill(0); NB4[2] = N; NB4[3] = -N;
+  for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+    const i = z * N + x, wi = W[i]; if (wi < .002 || C[i] === 0 || C[i] === 255) continue;
+    const h = H[i]; let out = 0;
+    for (let k = 0; k < 4; k++) { const j = i + NB4[k], cj = C[j]; if (cj === 255) continue;
+      let f = 0; if (H[j] < h) f = wi * .2; else if (H[j] === h && cj) f = Math.max(0, wi - W[j]) * .12 + (wi > 1 ? (wi - 1) * .2 : 0); else if (H[j] === h) f = wi * .1;
+      f *= rate; if (!f) continue; out += f; if (cj) D[j] += f; }
+    D[i] -= out;
+  }
+  for (let i = 0; i < N * N; i++) if (D[i]) W[i] = Math.min(1.25, Math.max(0, W[i] + D[i]));
+  return true;
+}
+function rwUpload() {
+  const N = RW.N, d = RW.data;
+  for (let i = 0, o = 0; i < N * N; i++, o += 4) { const cl = RW.C[i] === 255 ? 0 : RW.C[i];
+    d[o] = RW.M[i] * 255; d[o + 1] = Math.min(1, RW.W[i]) * 255; d[o + 2] = cl * 32 + Math.round((RW.SB[i] ? 1 : RW.S[i]) * 31); d[o + 3] = RW.H[i] & 255; }
+  RW.tex.needsUpdate = true;
+}
+// light rain, heavy rain and storms follow each other during a shower; the main loop eases game.rain towards RW.lvl
+function rwLevel(dt) {
+  if (!game.rainOn) { RW.was = false; RW.lvl = .4; return; }
+  if (!RW.was) { RW.was = true; RW.lvl = .4; RW.lvlT = 35 + Math.random() * 45; }
+  RW.lvlT -= dt; if (RW.lvlT > 0) return; RW.lvlT = 35 + Math.random() * 60; const q = Math.random();
+  RW.lvl = RW.lvl < .5 ? (q < .6 ? .66 : .4) : RW.lvl < .9 ? (q < .4 ? 1 : q < .75 ? .4 : .66) : (q < .6 ? .66 : .4);
+}
+function rwTick(dt, w, cp) {
+  rwLevel(dt);
+  const on = game.state !== 'title' && w && !w.layer; UNI.uWMA.value = on && RW.N ? 1 : 0; if (!on) return;
+  if (!RW.cls) RW.cls = rwClasses(); if (RW.w !== w) { RW.w = w; RW.q = -1; } // a new or reloaded world starts a fresh map
+  const q = rwQ(); if (q !== RW.q) rwAlloc(q);
+  rwCentre(w, cp); UNI.uWMA.value = 1;
+  RW.acc += dt; if (RW.acc < .2) return; const dtS = Math.min(RW.acc, 1); RW.acc = 0;
+  const N = RW.N, rows = N / 8; // every block column is read again every 1.6 s, so dug or placed blocks show up
+  for (let k = 0; k < rows; k++) { const z = RW.row; RW.row = (RW.row + 1) % N; for (let x = 0; x < N; x++) rwScan(w, z * N + x, RW.ox + x, RW.oz + z); }
+  for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) RW.L[z * N + x] = rwLee(z * N + x);
+  rwStep(w, dtS); rwUpload();
+}
+function rwCell(x, z) { if (!RW.N) return -1; const cx = Math.floor(x) - RW.ox, cz = Math.floor(z) - RW.oz; if (cx < 0 || cz < 0 || cx >= RW.N || cz >= RW.N) return -1; const i = cz * RW.N + cx; return RW.C[i] === 255 || !RW.C[i] ? -1 : i; }
+const rwPuddle = (x, z) => { const i = rwCell(x, z); return i < 0 ? 0 : RW.W[i] * (1 - RW.S[i]); };
+const rwHard = (x, z) => { const i = rwCell(x, z); return i >= 0 && RW.C[i] === 6; };
+const rwSplashK = () => WETQ[Math.max(0, RW.q)].splash;
+// For farming and anything else that wants it: soil moisture in percent at a block column (-1 = not tracked there)
+function soilMoisture(x, z, y) { const i = rwCell(x, z); return i < 0 || (y !== undefined && RW.H[i] !== y) ? -1 : Math.round(RW.M[i] * 100); }
+function soilState(pct) { for (const [m, n] of SOIL_BANDS) if (pct <= m) return n; return SOIL_BANDS[4][1]; }
+function soilInfo(x, z) {
+  const i = rwCell(x, z); if (i < 0) return null; const K = WET_PHYS[RW.C[i]], m = Math.round(RW.M[i] * 100);
+  return { moisture: m, state: soilState(m), surfaceWetness: Math.round(Math.min(1, RW.M[i] + RW.W[i]) * 100), water: +RW.W[i].toFixed(3), saturation: Math.round(Math.min(1, RW.M[i] + RW.W[i] * .5) * 100),
+    drainRate: K.seep, dryRate: K.dry, snow: +RW.S[i].toFixed(2), plowed: RW.C[i] === 4 };
+}
+// wind-slanted rain streaks, as many as the rain is heavy; brighter at the head
+const RS = { ls: null, n: 0 };
+function rsStreaks(dt, amt, pos) {
+  const N = WETQ[rwQ()].streak;
+  if (RS.n !== N) { if (RS.ls) { scene.remove(RS.ls); RS.ls.geometry.dispose(); }
+    const g = new THREE.BufferGeometry(); RS.pos = new Float32Array(N * 6); const col = new Float32Array(N * 6);
+    for (let i = 0; i < N; i++) col.set([.8, .88, 1, .38, .46, .58], i * 6);
+    g.setAttribute('position', new THREE.BufferAttribute(RS.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    RS.ls = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .5, depthWrite: false })); RS.ls.frustumCulled = false; scene.add(RS.ls);
+    RS.p = new Float32Array(N * 4); for (let i = 0; i < N; i++) RS.p.set([Math.random() * 40 - 20, Math.random() * 26 - 6, Math.random() * 40 - 20, .85 + Math.random() * .3], i * 4); RS.n = N; }
+  RS.ls.visible = amt > .05; if (!RS.ls.visible) return;
+  const wd = UNI.uWindDir.value, wn = WX.wind * 9, vx = wd.x * wn, vz = wd.y * wn, vy = 22 + amt * 8, len = .35 + amt * .6, f = len / vy, cnt = Math.floor(N * Math.min(1, amt * 1.05)), P = RS.p, A = RS.pos;
+  RS.ls.material.opacity = .26 + .34 * amt;
+  for (let i = 0; i < N; i++) { const j = i * 4, s = P[j + 3]; P[j] += vx * dt * s; P[j + 1] -= vy * dt * s; P[j + 2] += vz * dt * s;
+    if (P[j + 1] < -6 || i >= cnt || Math.abs(P[j]) > 22 || Math.abs(P[j + 2]) > 22) { P[j] = Math.random() * 40 - 20 - vx * .4; P[j + 1] = 14 + Math.random() * 12; P[j + 2] = Math.random() * 40 - 20 - vz * .4; }
+    const x = pos.x + P[j], y = pos.y + P[j + 1], z = pos.z + P[j + 2], hide = i >= cnt || y < game.w.topAt(Math.floor(x), Math.floor(z)), o = i * 6;
+    A[o] = x; A[o + 1] = hide ? -999 : y; A[o + 2] = z; A[o + 3] = x - vx * f; A[o + 4] = hide ? -999 : y + len; A[o + 5] = z - vz * f; }
+  RS.ls.geometry.attributes.position.needsUpdate = true;
+}
 // ===== Night Stalker: a lone shadow predator built by hand from tiny voxel blocks (charcoal and obsidian body, glowing violet energy) =====
 // Rigid block parts (body, head, jaw, four legs, three tail pieces), each one merged mesh for the dark body and one for the glow.
 // It moves on the shared auto-rig (rig.js): stalking crouch, gait, look, jaw, tail and death come from there; the glow pulse is its own.
@@ -15107,6 +15355,126 @@ rollLoot = function (key) {
   if (hash3(strSeed(key) | 0, 3, 7, w.seed) < .3) { const i = out.findIndex(s => !s); if (i >= 0) out[i] = { id: I.honeycomb, n: 1 + Math.floor(hash3(strSeed(key) | 0, 4, 7, w.seed) * 3) }; }
   return out;
 };
+// ===== Cooking pot and snow melting =====
+// The owner's cooking pot: three lashed log legs, a chain and an iron pot over a stone and moss fire ring (model in world.js, shape 'cookpot').
+// Built from 75 stone, 15 thatch, 10 wood and 5 flint. It burns firewood or coal (logs count as firewood). It does not cook plain raw meat:
+// it takes a water bucket and fuel and makes soups and stews, dyes and soap, and it melts a bucket of snow into water (so does a campfire).
+// Slots: 0-2 ingredients, 3 water bucket or snow bucket, 4 fuel, 5 output. Flames show (and the pot gives light) only while fuel burns.
+defI('snow_bucket', 'Bucket of snow', { stack: 1 });
+defI('firewood', 'Firewood');
+defI('soap', 'Soap', { use: 'soap', heal: 3, stack: 16 });
+defI('meat_stew', 'Meat stew', { food: { hunger: 14, heal: 6, water: 4 }, stack: 16 });
+defI('fish_soup', 'Fish soup', { food: { hunger: 11, heal: 4, water: 6 }, stack: 16 });
+defI('mushroom_soup', 'Mushroom soup', { food: { hunger: 9, heal: 3, water: 6 }, stack: 16 });
+defI('berry_porridge', 'Berry porridge', { food: { hunger: 10, heal: 2, water: 3 }, stack: 16 });
+for (const k of ['cooking_pot', 'cooking_pot_lit', 'snow_bucket', 'firewood', 'soap', 'meat_stew', 'fish_soup', 'mushroom_soup', 'berry_porridge']) NEW_KEYS.add(k);
+const POT_CRAFT = { out: I.cooking_pot, n: 1, ins: [[I.stone, 75], [I.thatch, 15], [I.log, 10], [I.flint, 5]], st: 'bench' };
+RECIPES.push(POT_CRAFT, { out: I.firewood, n: 4, ins: [[I.log, 1]], st: 'hand' });
+STATIONS.pot = 'Cooking pot'; MSLOTS.pot = 6; MBLOCK.pot = 'cooking_pot';
+FUEL[I.firewood] = 1.25;
+COOK[I.snow_bucket] = [I.water_bucket, 20]; // a campfire melts snow too
+const POT_FUEL = { [I.firewood]: 1.25, [I.coal]: 8, [I.log]: 2 };
+const POT_FISH = new Set(['perch', 'trout', 'sea_bass', 'catfish', 'salmon', 'golden_koi']);
+const potKey = id => POT_FISH.has(ITEMS[id].key) ? 'fish' : ITEMS[id].key;
+// [output, count, seconds, {ingredient: count}] (every recipe also uses one water bucket); the fullest match wins
+const POT_R = [['meat_stew', 1, 20, { raw_meat: 1, mushroom: 1, wheat: 1 }], ['fish_soup', 1, 16, { fish: 1, kelp: 1 }], ['berry_porridge', 1, 12, { wheat: 1, berries: 2 }],
+  ['soap', 2, 18, { ash: 1, raw_meat: 1 }], ['soap', 1, 18, { coal: 1, raw_meat: 1 }], ['mushroom_soup', 1, 12, { mushroom: 2 }],
+  ['red_dye', 3, 10, { flower_red: 1 }], ['yellow_dye', 3, 10, { flower_yellow: 1 }], ['blue_dye', 3, 10, { flower_blue: 1 }]]
+  .filter(r => I[r[0]] !== undefined).sort((a, b) => Object.keys(b[3]).length - Object.keys(a[3]).length);
+const POT_ING = new Set(POT_R.flatMap(r => Object.keys(r[3])));
+const POT_NAME = k => k === 'fish' ? 'any fish' : ITEMS[I[k]].name.toLowerCase();
+function potJob(m) {
+  const s = m.s, wtr = s[3];
+  if (wtr && wtr.id === I.snow_bucket) return { t: 10, name: 'Melting snow', done() { s[3] = { id: I.water_bucket, n: 1 }; } };
+  if (!wtr || wtr.id !== I.water_bucket) return null;
+  const have = {}; for (let i = 0; i < 3; i++) if (s[i]) have[potKey(s[i].id)] = (have[potKey(s[i].id)] || 0) + s[i].n;
+  for (const r of POT_R) {
+    const need = r[3]; if (!Object.keys(need).every(k => (have[k] || 0) >= need[k])) continue;
+    const out = s[5], oid = I[r[0]]; if (out && (out.id !== oid || out.n + r[1] > maxStack(oid))) continue;
+    return { t: r[2], name: 'Making ' + ITEMS[oid].name.toLowerCase(), done() {
+      for (const k in need) { let n = need[k]; for (let i = 0; i < 3 && n > 0; i++) if (s[i] && potKey(s[i].id) === k) { const d = Math.min(n, s[i].n); s[i].n -= d; n -= d; if (s[i].n <= 0) s[i] = null; } }
+      s[3] = { id: I.bucket, n: 1 }; if (s[5]) s[5].n += r[1]; else s[5] = { id: oid, n: r[1] };
+    } };
+  }
+  return null;
+}
+function potTick(m, dt) {
+  let guard = 300;
+  while (dt > 1e-6 && guard-- > 0) {
+    const job = potJob(m);
+    if (m.burn <= 0) { const f = m.s[4]; m.burn = 0; if (!job || !f || !POT_FUEL[f.id]) { m.prog = 0; break; } m.burn = m.burnMax = POT_FUEL[f.id] * SMELT_T; if (--f.n <= 0) m.s[4] = null; }
+    if (!job) { const d = Math.min(dt, m.burn); m.burn -= d; dt -= d; m.prog = 0; continue; }
+    const d = Math.min(dt, job.t - m.prog, m.burn); m.prog += d; m.burn -= d; dt -= d;
+    if (m.prog >= job.t - 1e-6) { m.prog = 0; job.done(); }
+  }
+  // flames and light only while fuel burns: swap to the lit block and back
+  const w = game.w; if (!w.loaded(m.x, m.z)) return; const id = w.get(m.x, m.y, m.z), lit = m.burn > 0;
+  if (lit && id === B.cooking_pot) w.set(m.x, m.y, m.z, B.cooking_pot_lit); else if (!lit && id === B.cooking_pot_lit) w.set(m.x, m.y, m.z, B.cooking_pot);
+}
+const potMt0 = machineTick; machineTick = function (m, dt) { return m.t === 'pot' ? potTick(m, dt) : potMt0(m, dt); };
+const potAcc0 = mAccept; mAccept = function (m, s, i) {
+  if (m.t !== 'pot') return potAcc0(m, s, i);
+  return i < 3 ? POT_ING.has(potKey(s.id)) : i === 3 ? [I.water_bucket, I.snow_bucket, I.bucket].includes(s.id) : i === 4 ? !!POT_FUEL[s.id] : false;
+};
+const potFeed0 = feedMachine; feedMachine = function (m, it) { // the held item goes straight into the right slot
+  if (m.t !== 'pot') return potFeed0(m, it);
+  const add = i => { const s = m.s[i]; if (s && (s.id !== it.id || s.n >= maxStack(it.id))) return false; if (s) s.n++; else m.s[i] = { id: it.id, n: 1 }; useHeld(); sfx('place'); return true; };
+  if (it.id === I.water_bucket || it.id === I.snow_bucket) { if (!m.s[3] && add(3)) toast(it.id === I.snow_bucket ? 'Snow goes in to melt' : 'Water poured in'); else toast('Take the bucket out of the pot first'); return true; }
+  if (POT_FUEL[it.id]) { if (add(4)) toast('Fuel added'); else toast('The fuel spot is full'); return true; }
+  if (POT_ING.has(potKey(it.id))) { for (let i = 0; i < 3; i++) if (m.s[i] && m.s[i].id === it.id && add(i)) return toast('Added ' + it.name.toLowerCase()), true; for (let i = 0; i < 3; i++) if (!m.s[i] && add(i)) return toast('Added ' + it.name.toLowerCase()), true; toast('No free spot'); return true; }
+  if (it.id === I.raw_meat || COOK[it.id]) { toast('The pot makes soups, stews, dyes and soap. Cook plain food on a campfire'); return true; }
+  return false;
+};
+function potUI(m, S, N) {
+  const fl = m.burnMax ? m.burn / m.burnMax : 0, j = potJob(m), pr = j ? m.prog / j.t : 0;
+  const rec = POT_R.map(r => `${ITEMS[I[r[0]]].name}${r[1] > 1 ? ' x' + r[1] : ''}: ${Object.entries(r[3]).map(([k, n]) => (n > 1 ? n + ' ' : '') + POT_NAME(k)).join(', ')}`).join('<br>');
+  return `<h3>Cooking pot</h3><div class="forge"><div class="fcol"><div class="mrow">${N(3, i => S('m', i, 'Food'))}${S('m', 3, 'Water')}</div><div class="flame"><i style="height:${fl * 100}%"></i></div>${S('m', 4, 'Fuel')}</div><div class="parr"><i style="width:${pr * 100}%"></i></div>${S('m', 5).replace('class="slot', 'class="slot big')}</div>`
+    + `<p class="note">${j && m.burn > 0 ? j.name + '. ' : ''}Each recipe uses a water bucket and firewood or coal (logs count as firewood). A bucket of snow melts into water here or on a campfire. Plain raw meat cooks on a campfire, not here.<br>${rec}</p>`;
+}
+// an empty bucket scoops snow: snow blocks, snowy ground, and the snow layer that builds up in cold weather
+function snowScoop(h) {
+  const w = game.w, k = BLOCKS[h.id].key; let ok = false;
+  if (k === 'snow_cap' || k === 'packed_snow' || k === 'snow') {
+    if (!canEdit(h.x, h.y, h.z)) { toast('This place is protected by the map rules'); return true; }
+    w.set(h.x, h.y, h.z, k === 'snow' ? B.dirt : B.air); ok = true;
+  } else if (h.n && h.n[1] === 1 && BLOCKS[h.id].solid) {
+    const i = typeof rwCell === 'function' ? rwCell(h.x, h.z) : -1;
+    if (i >= 0 && RW.H[i] === h.y) { if (RW.S[i] < .25) return false; RW.S[i] = Math.max(0, RW.S[i] - .6); ok = true; } // PC: per-column snow depth
+    else if (SZN.cover > .4 && w.skyAt(h.x, h.y + 1, h.z) > .7) ok = true; // phone: the season's snow cover
+  }
+  if (!ok) return false;
+  useHeld(); if (addItem(I.snow_bucket, 1) > 0) spawnDrop(P.pos.x, P.pos.y + 1, P.pos.z, I.snow_bucket, 1); sfx('pick'); toast('Scooped a bucket of snow'); return true;
+}
+// icons: the pot, firewood, soap and the meals
+const potIcon0 = itemIcon; itemIcon = function (id) {
+  if (iconCache[id]) return iconCache[id]; const k = ITEMS[id].key; let c = null;
+  if (k === 'cooking_pot') c = pix(p => { p('#8a5a2e', [3, 13, 1, 2], [4, 10, 1, 3], [5, 7, 1, 3], [6, 4, 1, 3], [7, 1, 2, 3], [12, 13, 1, 2], [11, 10, 1, 3], [10, 7, 1, 3], [9, 4, 1, 3]); p('#d9b45e', [6, 3, 4, 1], [4, 9, 1, 1], [11, 9, 1, 1]);
+    p('#8a8f96', [8, 4, 1, 3]); p('#3a3d42', [5, 7, 6, 1], [4, 8, 8, 3], [5, 11, 6, 1]); p('#d8642a', [6, 7, 4, 1]); p('#6aa04a', [7, 7, 1, 1]); p('#ffb030', [6, 12, 4, 1], [7, 13, 2, 1]); p('#9a9ea4', [1, 13, 2, 2], [13, 13, 2, 2], [3, 14, 2, 1], [11, 14, 2, 1]); p('#6aa04a', [1, 13, 1, 1], [14, 13, 1, 1]); });
+  else if (k === 'firewood') c = pix(p => { p('#7a4a24', [2, 9, 12, 3], [4, 5, 10, 3]); p('#c89a5a', [2, 9, 2, 3], [4, 5, 2, 3]); p('#5a3418', [7, 10, 5, 1], [8, 6, 4, 1]); });
+  else if (k === 'soap') c = pix(p => { p('#e8dcc0', [3, 6, 10, 6]); p('#fff6e0', [4, 6, 8, 1], [3, 7, 1, 2]); p('#c8b898', [3, 11, 10, 1]); p('#bfe4ff', [12, 3, 2, 2], [10, 2, 1, 1]); });
+  else if (/^(meat_stew|fish_soup|mushroom_soup|berry_porridge)$/.test(k)) { const f = { meat_stew: ['#a8481e', '#e07a3a'], fish_soup: ['#d8c48a', '#f0e6c0'], mushroom_soup: ['#8a6a4a', '#c8a07a'], berry_porridge: ['#d8c8a8', '#a03a5a'] }[k];
+    c = pix(p => { p('#6a4a2a', [2, 8, 12, 1], [3, 9, 10, 2], [4, 11, 8, 1], [5, 12, 6, 1]); p('#8a6038', [3, 9, 10, 1]); p(f[0], [3, 7, 10, 2]); p(f[1], [5, 7, 2, 1], [9, 8, 2, 1], [12, 7, 1, 1]); p('#ffffff', [6, 4, 1, 2], [9, 3, 1, 2]); }); }
+  if (!c) return potIcon0(id);
+  if (typeof iconCvs !== 'undefined') iconCvs[id] = c; return iconCache[id] = c.toDataURL();
+};
+// the pot takes whole stacks (75 stone, 15 thatch, 10 wood, 5 flint) at a workbench, so its grid match and fill count items, not slots
+const potCM0 = craftMatch; craftMatch = function () {
+  const r = potCM0(); if (r) return r; const g = invCtx.grid; if (!g || invCtx.m || invCtx.chest || g.length < 9) return null;
+  const sum = {}; for (const s of g) if (s) sum[s.id] = (sum[s.id] || 0) + s.n;
+  return Object.keys(sum).length === 4 && POT_CRAFT.ins.every(([id, n]) => sum[id] >= n) ? POT_CRAFT : null;
+};
+const potCO0 = craftOnce; craftOnce = function (r) {
+  if (r !== POT_CRAFT) return potCO0(r); const g = invCtx.grid;
+  for (const [id, n] of r.ins) { let left = n; for (let i = 0; i < g.length && left > 0; i++) if (g[i] && g[i].id === id) { const d = Math.min(left, g[i].n); g[i].n -= d; left -= d; if (g[i].n <= 0) g[i] = null; } }
+  P.known.add(r.out); objEvent('craft', r.out);
+};
+const potFill0 = fillGrid; fillGrid = function (r, many) {
+  if (r !== POT_CRAFT) return potFill0(r, many);
+  returnGrid(); const g = invCtx.grid; if (g.length < 9) { toast('Build the cooking pot at a workbench'); return renderInv(); }
+  const free = R().unlimited; if (!free && !r.ins.every(([id, n]) => countItem(id) >= n)) { toast('Missing materials'); return renderInv(); }
+  let k = 0; for (const [id, n] of r.ins) for (let left = n; left > 0;) { const c = Math.min(left, maxStack(id)); if (!free) removeItem(id, c); g[k++] = { id, n: c }; left -= c; }
+  renderInv();
+};
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
@@ -15668,7 +16036,7 @@ function frame(now) {
     // time + weather
     game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; const ns = (game.day - 1) % SZN.len === 0; if (ns) toast(SEASONS[Math.floor((game.day - 1) / SZN.len) % 4] + ' begins'); else if (R().hunger) toast('Day ' + game.day); }
     game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : (240 + Math.random() * 360) * [.7, 1.3, .9, .8][SZN.idx]; }
-    game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
+    game.rain += ((game.rainOn ? (PCQ ? RW.lvl : 1) : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }
@@ -15700,7 +16068,7 @@ function frame(now) {
   vm.visible = !P.spectator && !(P.dead && !P.spectator); updateViewModel(dt, moving && P.onGround, clamp(lightHere * 1.2, .15, 1));
   updateParticles(dt); updateFlames(dt); updateComics(dt);
   fxLeaves(dt, camPos);
-  AMB.t -= dt; if (AMB.t <= 0) { AMB.t = .5; AMB.fire = 99; AMB.bio = w.biomeAt(P.pos.x, P.pos.z); for (const l of w.lights.values()) { const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id === B.campfire || id === B.brazier_lit || id === B.torch) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - 1, l.z - P.pos.z) * (id === B.torch ? 2.2 : 1); if (d < AMB.fire) AMB.fire = d; } } }
+  AMB.t -= dt; if (AMB.t <= 0) { AMB.t = .5; AMB.fire = 99; AMB.bio = w.biomeAt(P.pos.x, P.pos.z); for (const l of w.lights.values()) { const id = w.get(Math.floor(l.x), Math.floor(l.y), Math.floor(l.z)); if (id === B.campfire || id === B.brazier_lit || id === B.cooking_pot_lit || id === B.torch) { const d = Math.hypot(l.x - P.pos.x, l.y - P.pos.y - 1, l.z - P.pos.z) * (id === B.torch ? 2.2 : 1); if (d < AMB.fire) AMB.fire = d; } } }
   ambience(dt, { under: under > .5, y: P.pos.y, rain: game.rain, inWater, day: s.day, bio: AMB.bio, fire: AMB.fire });
   if (st === 'play' || st === 'ui') updateHUD(dt);
   edgeMats(camPos.x, camPos.z);
