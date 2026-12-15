@@ -91,7 +91,7 @@ updatePlayer = function (dt) {
 // Deer and boar live in herds that stay together and run as one. Wolves hunt in packs at night: they creep up,
 // fan out, then rush; they keep clear of firelight and back off when badly hurt; by day they may chase down prey.
 // Frogs, wolves and foxes can be tamed. Tame wolves guard you; tame animals follow you or wait where you leave them.
-MOBDEF.frog.ride = true;
+MOBDEF.frog.ride = true; MOBDEF.frog.swim = true; MOBDEF.boar.warn = true;
 MOBDEF.wolf.tameWith = 'raw_meat';
 MOBDEF.fox.tameWith = 'berries';
 const HERD = { deer: [3, 5], boar: [2, 3] };
@@ -223,7 +223,8 @@ function _xMove(e, dt, m) {
   const d = MOBDEF[e.type], w = game.w;
   e.t -= dt; e.atkCd -= dt; e.flee -= dt; e.aggro -= dt; e.hurtT -= dt;
   if (!m.ride) {
-    const { tx, tz, spd } = m; e.state = m.state;
+    let { tx, tz, spd } = m; e.state = m.state;
+    if (spd) [tx, tz] = mobSteer(e, tx, tz, spd, dt, !!m.chase && m.state === 'chase'); else mobSteer(e, 0, 0, 0, dt);
     if (spd) { const ty = Math.atan2(-tx, -tz); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 8); }
     const inW = isLiquid(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .3), Math.floor(e.pos.z)));
     const k = Math.min(1, dt * (e.onGround ? 10 : 2)); e.vel.x += (tx * spd * (inW ? .5 : 1) - e.vel.x) * k; e.vel.z += (tz * spd * (inW ? .5 : 1) - e.vel.z) * k;

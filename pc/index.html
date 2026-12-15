@@ -9079,6 +9079,61 @@ function spawnTick(dt) {
   }
 }
 function mobLight(e) { const w = game.w, x = Math.floor(e.pos.x), y = Math.floor(e.pos.y + e.h * .7), z = Math.floor(e.pos.z); return clamp(Math.max(w.skyAt(x, y, z) * (.12 + .88 * game.dayL), w.blockLightAt(e.pos.x, e.pos.y + 1, e.pos.z) * 1.1, .06), 0, 1); }
+// ----- getting around: look ahead, turn toward a clear way, follow walls, and get unstuck -----
+// a cell ahead is blocked if it's a wall the creature can't hop (or has no headroom for), or, for wild animals out for a
+// stroll, a long drop or deep water
+function mobBlocked(e, ax, az, chase) {
+  const w = game.w, y0 = Math.floor(e.pos.y + .05), hh = Math.max(1, Math.ceil(e.h - .05)), r = e.hw + .55, cx = Math.floor(e.pos.x), cz = Math.floor(e.pos.z);
+  const fx = Math.floor(e.pos.x + ax * r), fz = Math.floor(e.pos.z + az * r);
+  if (fx === cx && fz === cz) return false;
+  const low = isOpq(w.get(fx, y0, fz));
+  for (let y = y0 + 1; y <= y0 + (low ? hh : hh - 1); y++) if (isOpq(w.get(fx, y, fz))) return true;
+  if (low && isOpq(w.get(cx, y0 + hh, cz))) return true;
+  if (!low && !chase) {
+    let drop = 0; for (let y = y0 - 1; y > y0 - 5 && !isOpq(w.get(fx, y, fz)) && !isLiquid(w.get(fx, y, fz)); y--) drop++;
+    if (drop >= 4) return true;
+    if (e.state !== 'flee' && !(MOBDEF[e.type] || {}).swim && isLiquid(w.get(fx, y0 - 1, fz)) && isLiquid(w.get(fx, y0 - 2, fz)) && !isLiquid(w.get(cx, y0, cz))) return true;
+  }
+  return false;
+}
+function mobClearYaw(e) { for (let i = 0; i < 6; i++) { const a = Math.random() * 6.283; if (!mobBlocked(e, Math.sin(a), Math.cos(a), false)) return a; } return Math.random() * 6.283; }
+const STEER_A = [.45, .9, 1.4, 2, 2.6];
+function mobSteer(e, tx, tz, spd, dt, chase) {
+  const s = e.steer || (e.steer = { t: 0, abs: 0, det: false, side: Math.random() < .5 ? 1 : -1, hold: 0, px: e.pos.x, pz: e.pos.z, chk: .7, stuck: 0 });
+  if (!spd || (!tx && !tz)) { s.chk = .7; s.px = e.pos.x; s.pz = e.pos.z; s.stuck = 0; s.det = false; return [tx, tz]; }
+  // stuck: it barely moved over the last stretch while trying to go somewhere, so try the other side, hop, and if it keeps
+  // happening on a stroll, turn right around
+  if ((s.chk -= dt) <= 0) {
+    const mv = Math.hypot(e.pos.x - s.px, e.pos.z - s.pz); s.px = e.pos.x; s.pz = e.pos.z; s.chk = .7;
+    if (mv < spd * .7 * .22) {
+      s.stuck++; s.side = -s.side; s.t = 0; s.det = false; if (e.onGround) e.vel.y = Math.max(e.vel.y, MOBDEF[e.type].boss ? 8 : 7.6);
+      if (!chase && s.stuck >= 2) { e.wy = Math.atan2(-tx, -tz) + (Math.random() - .5) * 1.2; e.state = 'wander'; e.t = 2 + Math.random() * 3; tx = Math.sin(e.wy); tz = Math.cos(e.wy); s.stuck = 0; }
+    } else s.stuck = 0;
+  }
+  const base = Math.atan2(tx, tz), free = a => !mobBlocked(e, Math.sin(a), Math.cos(a), chase);
+  s.hold -= dt;
+  if ((s.t -= dt) <= 0) {
+    s.t = .12 + Math.random() * .08;
+    // a detour is kept, as a fixed heading, for a moment; then straight is tried again, and if it's still shut the creature
+    // keeps turning the same way, so it follows the wall round instead of dithering
+    if (!(s.det && s.hold > 0 && free(s.abs))) {
+      if (free(base)) s.det = false;
+      else { let got = false;
+        for (const sd of [s.side, -s.side]) { for (const k of STEER_A) if (free(base + k * sd)) { s.abs = base + k * sd; got = true; if (sd !== s.side) s.side = sd; break; } if (got) break; }
+        if (!got) s.abs = base + Math.PI; s.det = true; s.hold = .6;
+        if (!chase && e.state === 'wander' && e.wy !== undefined) { e.wy = s.abs; s.det = false; } } // a stroller simply turns to the open way
+    }
+  }
+// keep a little room between creatures so a herd or a pack doesn't jam up
+  let ox = 0, oz = 0;
+  for (const o of mobs) { if (o === e) continue; const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, r = e.hw + o.hw + .3, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 1e-4 && Math.abs(o.pos.y - e.pos.y) < 1.6) { const dd = Math.sqrt(d2), f = (1 - dd / r) * 1.6; ox += dx / dd * f; oz += dz / dd * f; } }
+  const a = s.det ? s.abs : base; let x = Math.sin(a) + ox, z = Math.cos(a) + oz; const l = Math.hypot(x, z) || 1; return [x / l, z / l];
+}
+// a startled animal tells the rest of its herd, and the herd bolts with it
+function mobAlarm(e) {
+  e.alarmAt = performance.now();
+  for (const o of mobs) if (o !== e && !o.tame && o.flee <= 0 && MOBDEF[o.type].kind === 'passive' && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 12) { o.flee = 2.5 + Math.random(); o.fleeWas = true; }
+}
 function updateMobs(dt) {
   const w = game.w, cr = R();
   if (typeof c3dCorpseTick === 'function') c3dCorpseTick(dt);
@@ -9091,14 +9146,27 @@ function updateMobs(dt) {
     e.t -= dt; e.atkCd -= dt; e.flee -= dt; e.aggro -= dt; e.hurtT -= dt;
     const hostile = (d.kind === 'hostile' || (d.kind === 'predator' && (game.dayF < .3 || e.aggro > 0)) || (d.kind === 'neutral' && e.aggro > 0)) && targetable;
     const sense = d.boss ? 30 : d.kind === 'hostile' ? 20 : 14;
-    if (hostile && dist < sense) { e.state = 'chase'; tx = toP.x / (toP.length() || 1); tz = toP.z / (toP.length() || 1); spd = d.run;
+    if (!hostile || dist > sense * 1.5) e.noticed = false;
+    if (hostile && dist < sense) { if (!e.noticed) { e.noticed = true; if (typeof mobVoice === 'function') mobVoice(e, 'atk'); } e.state = 'chase'; tx = toP.x / (toP.length() || 1); tz = toP.z / (toP.length() || 1); spd = d.run;
       const reach = (d.boss ? 2.2 : 1.45) + e.hw, hd = toP.length();
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.lunge = .18; if (hd < reach + .5 && Math.abs(P.pos.y - e.pos.y) < 1.9) damage(d.dmg, 'mob', e.pos); } }
       else if (hd < reach && e.atkCd <= 0 && Math.abs(P.pos.y - e.pos.y) < 1.9) { e.atkCd = d.boss ? 1.6 : 1.1; e.wind = .5; sfx('mob', d.snd); }
       if (e.lunge === .18) { e.lunge = .179; if (d.boss && Math.random() < .5) { sfx('boom'); burst(e.pos.x, e.pos.y + .2, e.pos.z, [255, 150, 40], 26, 5, .14, .8); } }
       if (toP.length() < .7 + e.hw) spd = 0;
     } else if (e.flee > 0 || (d.kind === 'passive' && dist < 5 && Math.hypot(P.vel.x, P.vel.z) > 5)) { e.state = 'flee'; const l = toP.length() || 1; tx = -toP.x / l; tz = -toP.z / l; spd = d.run; if (e.flee <= 0) e.flee = 2; }
-    else { if (e.t <= 0) { e.t = 2 + Math.random() * 5; e.state = Math.random() < .55 ? 'wander' : 'idle'; e.wy = Math.random() * 6.283; if (e.home && Math.hypot(e.pos.x - e.home[0], e.pos.z - e.home[2]) > 10) e.wy = Math.atan2(e.home[0] - e.pos.x, e.home[2] - e.pos.z); } if (e.state === 'wander') { tx = Math.sin(e.wy); tz = Math.cos(e.wy); spd = d.speed; } }
+    else if (!e.tame && targetable && d.warn && dist < 6) { // a boar stands its ground, grunts a warning, then charges if you keep coming
+      e.state = 'idle'; e.warnT = (e.warnT || 0) + dt * (dist < 3.2 ? 1 : .35) * (Math.hypot(P.vel.x, P.vel.z) > 5 ? 2 : 1); e.wy = Math.atan2(toP.x, toP.z);
+      { const ty = Math.atan2(-toP.x, -toP.z); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 6); }
+      if (e.warnT > .3 && !e.warned) { e.warned = true; if (typeof mobVoice === 'function') mobVoice(e, 'alert'); }
+      if (e.warnT > 1.6) { e.aggro = 8; e.warnT = 0; e.warned = false; }
+    }
+    else if (!e.tame && targetable && (d.kind === 'passive' || d.npc) && dist < (d.npc ? 5 : 13) && dist > 2.5 && (e.state !== 'wander' || dist < 9) && (d.npc || !(keys.KeyC || touch.down))) { // notices you: stops and watches
+      e.state = 'look'; spd = 0; const ty = Math.atan2(-toP.x, -toP.z); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * (d.npc ? 4 : 2.5));
+      if (e.t <= 0) e.t = 1 + Math.random() * 2;
+    }
+    else { if (dist > 6) { e.warnT = 0; e.warned = false; } if (e.t <= 0) { e.t = 2 + Math.random() * 5; e.state = Math.random() < .55 ? 'wander' : 'idle'; e.wy = mobClearYaw(e); if (e.home && Math.hypot(e.pos.x - e.home[0], e.pos.z - e.home[2]) > 10) e.wy = Math.atan2(e.home[0] - e.pos.x, e.home[2] - e.pos.z); } if (e.state === 'wander') { tx = Math.sin(e.wy); tz = Math.cos(e.wy); spd = d.speed; } }
+    if (e.flee > 0 && !e.fleeWas && d.kind === 'passive') { mobAlarm(e); if (typeof mobVoice === 'function') mobVoice(e, 'alert'); } e.fleeWas = e.flee > 0;
+    if (spd) [tx, tz] = mobSteer(e, tx, tz, spd, dt, e.state === 'chase'); else mobSteer(e, 0, 0, 0, dt);
     if (spd) { const ty = Math.atan2(-tx, -tz); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 8); }
     const inW = isLiquid(w.get(bx, Math.floor(e.pos.y + .3), bz));
     const k = Math.min(1, dt * (e.onGround ? 10 : 2)); e.vel.x += (tx * spd * (inW ? .5 : 1) - e.vel.x) * k; e.vel.z += (tz * spd * (inW ? .5 : 1) - e.vel.z) * k;
@@ -9113,7 +9181,7 @@ function updateMobs(dt) {
     // animate
     const sp = Math.hypot(e.vel.x, e.vel.z); e.walk += sp * dt * 2.4;
     if (e.anim) c3dAnimate(e, dt, sp, d); else e.parts.legs.forEach((l, i) => { if (e.type === 'husk' || e.type === 'warden') { if (i >= 2) l.rotation.x = Math.sin(e.walk + i * Math.PI) * .7 * Math.min(1, sp / 2); else l.rotation.x = -1.3 + Math.sin(e.walk * .5 + i) * .1 - (e.atkCd > (d.boss ? 1.2 : .8) ? .6 : 0); } else if (e.type === 'crawler') l.rotation.y = Math.sin(e.walk * 1.5 + i) * .4; else l.rotation.x = Math.sin(e.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 * Math.min(1, sp / 2); });
-    if (e.parts.head && !e.anim) e.parts.head.rotation.x = e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
+    if (e.parts.head && !e.anim) e.parts.head.rotation.x = e.state === 'look' ? -.15 : e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
     e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw;
     if (e.wind > 0 || e.lunge > 0) { const f = e.wind > 0 ? -(1 - e.wind / .5) * .22 : (e.lunge -= dt, .35); e.mesh.position.x -= Math.sin(e.yaw) * f; e.mesh.position.z -= Math.cos(e.yaw) * f; e.mesh.rotation.x = e.wind > 0 ? -.18 * (1 - e.wind / .5) : .12; } else e.mesh.rotation.x = 0;
     const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); else if (e.wind > 0 && (e.wind * 10 | 0) % 2) m.color.lerp(tmpC.setRGB(1, .55, .1), .45); }
@@ -9429,7 +9497,7 @@ updatePlayer = function (dt) {
 // Deer and boar live in herds that stay together and run as one. Wolves hunt in packs at night: they creep up,
 // fan out, then rush; they keep clear of firelight and back off when badly hurt; by day they may chase down prey.
 // Frogs, wolves and foxes can be tamed. Tame wolves guard you; tame animals follow you or wait where you leave them.
-MOBDEF.frog.ride = true;
+MOBDEF.frog.ride = true; MOBDEF.frog.swim = true; MOBDEF.boar.warn = true;
 MOBDEF.wolf.tameWith = 'raw_meat';
 MOBDEF.fox.tameWith = 'berries';
 const HERD = { deer: [3, 5], boar: [2, 3] };
@@ -9561,7 +9629,8 @@ function _xMove(e, dt, m) {
   const d = MOBDEF[e.type], w = game.w;
   e.t -= dt; e.atkCd -= dt; e.flee -= dt; e.aggro -= dt; e.hurtT -= dt;
   if (!m.ride) {
-    const { tx, tz, spd } = m; e.state = m.state;
+    let { tx, tz, spd } = m; e.state = m.state;
+    if (spd) [tx, tz] = mobSteer(e, tx, tz, spd, dt, !!m.chase && m.state === 'chase'); else mobSteer(e, 0, 0, 0, dt);
     if (spd) { const ty = Math.atan2(-tx, -tz); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 8); }
     const inW = isLiquid(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .3), Math.floor(e.pos.z)));
     const k = Math.min(1, dt * (e.onGround ? 10 : 2)); e.vel.x += (tx * spd * (inW ? .5 : 1) - e.vel.x) * k; e.vel.z += (tz * spd * (inW ? .5 : 1) - e.vel.z) * k;
@@ -16188,6 +16257,356 @@ function padUI(g, b, hit, lx, ly, ry, dt, st) {
   const _iuRI = renderInv; renderInv = function () { const r = _iuRI(); if (IUI.key) { const c = iuCur($('inv')); if (c && PAD.on) iuFocus(c); } return r; };
   const _iuRT = renderTop; renderTop = function () { const r = _iuRT(); if (IUI.key && game.state === 'ui') iuCur($('inv')); return r; };
 }
+// ===== Creature voices and birdsong: every creature has its own call, alarm, hurt cry and death sound, all made in code =====
+// Each voice is a sound source (a buzzy fold, a pure whistle or breath) shaped by "vocal tract" filters (formants), with the
+// pitch moving along a curve, plus vibrato, throat flutter and breath noise. Sounds come from where the creature stands.
+const MV = { ctx: null, e: null, callT: 3, last: new WeakMap() };
+// one voiced sound. pts: [[0..1 of the length, Hz], ...]; o: { type, F: [[Hz, Q, gain]], vib: [rate, depth], am: [rate, depth], v, atk, nz: [Hz, Q, vol], lp }
+function mvV(out, d, dur, pts, o = {}) {
+  const c = AU.ctx, t = c.currentTime + d, s = c.createOscillator(), g = c.createGain(), v = o.v ?? .25, k = o.k || 1;
+  s.type = o.type || 'sawtooth'; s.frequency.setValueAtTime(pts[0][1] * k, t);
+  for (let i = 1; i < pts.length; i++) s.frequency.exponentialRampToValueAtTime(Math.max(20, pts[i][1] * k), t + pts[i][0] * dur);
+  const nodes = [s];
+  if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = pts[0][1] * k * o.vib[1]; l.connect(lg).connect(s.frequency); nodes.push(l); }
+  let src = s;
+  if (o.am) { const a = c.createGain(), l = c.createOscillator(), lg = c.createGain(); a.gain.value = 1 - o.am[1] * .5; l.frequency.value = o.am[0]; l.type = o.amT || 'sine'; lg.gain.value = o.am[1] * .5; l.connect(lg).connect(a.gain); s.connect(a); src = a; nodes.push(l); }
+  const F = o.F ? (HD_LO ? o.F.slice(0, 2) : o.F) : null;
+  if (F) for (const [f, q, fg] of F) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f * (o.fk || 1); b.Q.value = q; bg.gain.value = fg * (1 + q * .35); src.connect(b).connect(bg).connect(g); }
+  else if (o.lp) { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = o.lp; src.connect(b).connect(g); }
+  else src.connect(g);
+  const atk = o.atk ?? Math.min(.04, dur * .2);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.setValueAtTime(v * .85, t + dur * .65); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  g.connect(out); for (const n of nodes) { n.start(t); n.stop(t + dur + .05); }
+  if (o.nz) hN(d, dur, o.nz[0] * (o.fk || 1), o.nz[2] * v, 'bandpass', o.nz[1], o.nz[3] || 0, out);
+}
+// vowel-ish filter sets for animal throats, scaled by size with fk
+const VW = { a: [[800, 5, 1], [1250, 6, .6], [2600, 8, .15]], o: [[500, 5, 1], [900, 6, .5], [2400, 8, .1]], u: [[330, 5, 1], [800, 6, .45], [2300, 8, .1]], e: [[480, 5, 1], [1850, 7, .45], [2600, 8, .2]], i: [[300, 5, .8], [2300, 7, .5], [3000, 8, .25]] };
+const mvBark = (out, d, f, v, fk) => mvV(out, d, .14, [[0, f], [.25, f * 1.15], [1, f * .62]], { F: VW.a, fk, v, nz: [1600, 1.2, .5] });
+const mvGrunt = (out, d, f, v, fk, dur = .16) => mvV(out, d, dur, [[0, f], [1, f * .75]], { F: VW.o, fk, v, am: [26, .9], nz: [600, 1, .35] });
+const mvMoan = (out, d, dur, f0, f1, v, fk, w = VW.u) => mvV(out, d, dur, [[0, f0], [.35, f0 * 1.15], [1, f1]], { F: w, fk, v, vib: [4.5, .035], am: [7, .25] });
+const mvRumble = (out, d, dur, v) => { hN(d, dur, 160, v * .9, 'lowpass', 1, 90, out); hT(d, dur, 52, v * .8, 'sine', 34, out, .08); hGr(d + .05, 10, dur * .8, 1500, 1, v * .3, out); };
+// ----- the voices, by creature: call (idle), alert (startled or warning), atk (roar or lunge), hurt, death -----
+const VOX = {
+  elk: { // real bull elk: a rising flute-like bugle that breaks high, then low chuckling grunts; cows mew
+    call(o, k) { mvV(o, 0, 1.7, [[0, 520], [.14, 1400], [.55, 1720], [.8, 1500], [1, 820]], { k, F: [[1700, 3, 1], [3400, 5, .35], [700, 3, .25]], vib: [6, .015], v: .22, nz: [2400, 2, .25] }); for (let i = 0; i < 3; i++) mvGrunt(o, 1.75 + i * .26, 120 * k, .3, .8); },
+    alert(o, k) { mvV(o, 0, .3, [[0, 520], [.3, 600], [1, 360]], { k, F: VW.a, fk: .9, v: .3, nz: [1400, 1, .6] }); },
+    atk(o, k) { mvV(o, 0, .9, [[0, 400], [.3, 1300], [1, 700]], { k, F: [[1500, 3, 1], [3000, 5, .3]], v: .25, nz: [2000, 1.5, .4] }); mvGrunt(o, .95, 110 * k, .32, .8); },
+    hurt(o, k) { mvV(o, 0, .5, [[0, 950], [.25, 1250], [1, 620]], { k, F: [[1400, 4, 1], [2700, 5, .4]], vib: [9, .04], v: .28, nz: [2200, 1.5, .3] }); },
+    death(o, k) { mvV(o, 0, 1.5, [[0, 760], [.2, 860], [1, 210]], { k, F: [[950, 3, 1], [420, 3, .6]], vib: [5, .05], v: .28 }); mvGrunt(o, 1.4, 95 * k, .25, .8, .3); }
+  },
+  deer: { // a nasal bleat; the alarm is a sharp blowing snort
+    call(o, k) { mvV(o, 0, .38, [[0, 430], [.3, 540], [1, 390]], { k, F: VW.e, fk: 1.25, vib: [7, .05], v: .2 }); },
+    alert(o, k) { hN(0, .2, 1150, .4, 'bandpass', .9, 700, o); hN(.03, .12, 3200, .16, 'bandpass', 1.5, 0, o); if (Math.random() < .5) hN(.32, .16, 1050, .3, 'bandpass', .9, 650, o); },
+    atk(o, k) { VOX.deer.alert(o, k); },
+    hurt(o, k) { mvV(o, 0, .42, [[0, 720], [.2, 920], [1, 520]], { k, F: VW.e, fk: 1.4, vib: [10, .06], v: .26 }); },
+    death(o, k) { mvV(o, 0, .9, [[0, 680], [.15, 760], [1, 270]], { k, F: VW.e, fk: 1.3, vib: [8, .07], v: .24 }); }
+  },
+  reindeer: { // reindeer grunt and click as they walk
+    call(o, k) { mvGrunt(o, 0, 170 * k, .26, 1.1, .3); mvGrunt(o, .38, 160 * k, .2, 1.1, .22); for (let i = 0; i < 4; i++) hN(.1 + i * .17, .02, 3200, .12, 'highpass', 1, 0, o); },
+    alert(o, k) { VOX.deer.alert(o, k); }, atk(o, k) { VOX.reindeer.call(o, k); },
+    hurt(o, k) { VOX.deer.hurt(o, k * .8); }, death(o, k) { VOX.deer.death(o, k * .8); }
+  },
+  boar: { // grunting snuffles, a huffing warning, a piercing squeal when hurt
+    call(o, k) { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) mvGrunt(o, i * hR(.18, .3), hR(95, 120) * k, .32, .9); hN(n * .25, .25, 700, .2, 'bandpass', 1, 400, o); },
+    alert(o, k) { for (let i = 0; i < 3; i++) { mvGrunt(o, i * .16, 130 * k, .38, .9, .12); hN(i * .16, .1, 900, .3, 'bandpass', 1, 0, o); } },
+    atk(o, k) { mvV(o, 0, .35, [[0, 160], [.4, 220], [1, 120]], { k, F: VW.a, fk: .7, am: [30, .8], v: .36, nz: [800, 1, .6] }); },
+    hurt(o, k) { mvV(o, 0, .55, [[0, 1150], [.2, 1550], [1, 900]], { k, F: [[1800, 4, 1], [3500, 6, .5]], am: [42, .35], v: .26, nz: [2500, 1.5, .2] }); },
+    death(o, k) { mvV(o, 0, 1.2, [[0, 1400], [.3, 1650], [1, 480]], { k, F: [[1700, 4, 1], [3300, 6, .4]], am: [38, .35], v: .26 }); }
+  },
+  wolf: { // a low rolling growl, a snapping bark, a yelp and a whimper (the howl is its own)
+    call(o, k) { mvV(o, 0, 1, [[0, 92], [.5, 104], [1, 88]], { k, F: [[350, 2, 1], [800, 3, .6], [1700, 4, .2]], am: [31, .75], v: .32, nz: [320, 1, .55] }); },
+    alert(o, k) { VOX.wolf.call(o, k); },
+    atk(o, k) { mvV(o, 0, .3, [[0, 110], [1, 130]], { k, F: [[400, 2, 1], [900, 3, .6]], am: [34, .8], v: .3, nz: [500, 1, .6] }); mvBark(o, .28, 520 * k, .34, 1); if (Math.random() < .5) mvBark(o, .5, 480 * k, .28, 1); },
+    hurt(o, k) { mvV(o, 0, .24, [[0, 1250], [.3, 1500], [1, 700]], { k, type: 'triangle', F: [[1400, 3, 1], [2900, 5, .4]], v: .34 }); },
+    death(o, k) { mvV(o, 0, .9, [[0, 1000], [.4, 1120], [1, 480]], { k, type: 'triangle', vib: [8, .08], F: [[1100, 3, 1]], v: .3 }); }
+  },
+  fox: { // the fox's eerie scream and short barking yips
+    call(o, k) { if (Math.random() < .5) mvV(o, 0, .6, [[0, 880], [.2, 1350], [1, 700]], { k, F: [[1500, 5, 1], [3000, 6, .4]], vib: [28, .05], v: .2, nz: [3000, 1.5, .3] }); else for (let i = 0; i < 3; i++) mvBark(o, i * .22, 950 * k, .22, 1.5); },
+    alert(o, k) { for (let i = 0; i < 2; i++) mvBark(o, i * .16, 1050 * k, .25, 1.6); },
+    atk(o, k) { VOX.fox.alert(o, k); },
+    hurt(o, k) { mvV(o, 0, .22, [[0, 1500], [.3, 1800], [1, 900]], { k, type: 'triangle', F: [[1800, 3, 1]], v: .3 }); },
+    death(o, k) { mvV(o, 0, .8, [[0, 1300], [1, 600]], { k, type: 'triangle', vib: [9, .08], F: [[1400, 3, 1]], v: .28 }); }
+  },
+  frog: { // a deep pulsing croak, the bigger the frog the lower
+    call(o, k) { mvV(o, 0, .38, [[0, 250], [1, 215]], { k, F: [[650, 4, 1], [1500, 5, .35]], am: [42, 1], amT: 'square', v: .3 }); mvV(o, .5, .22, [[0, 240], [1, 205]], { k, F: [[650, 4, 1]], am: [42, 1], amT: 'square', v: .24 }); },
+    alert(o, k) { mvV(o, 0, .14, [[0, 420], [1, 300]], { k, F: [[900, 3, 1]], v: .28 }); hdSplash(.25, o); },
+    atk(o, k) { VOX.frog.call(o, k * .85); },
+    hurt(o, k) { mvV(o, 0, .22, [[0, 700], [1, 480]], { k, F: [[1100, 3, 1]], v: .3 }); },
+    death(o, k) { mvV(o, 0, .8, [[0, 260], [1, 140]], { k, F: [[600, 3, 1]], am: [30, 1], amT: 'square', v: .28 }); }
+  },
+  husk: { // a hollow dead moan, a rising snarl when it comes for you
+    call(o, k) { mvMoan(o, 0, hR(1, 1.5), 118 * k, 92 * k, .28, 1); },
+    alert(o, k) { VOX.husk.atk(o, k); },
+    atk(o, k) { mvV(o, 0, .6, [[0, 140], [.35, 200], [1, 120]], { k, F: VW.a, fk: .85, am: [9, .3], v: .32, nz: [1200, 1, .4] }); },
+    hurt(o, k) { mvV(o, 0, .22, [[0, 175], [1, 120]], { k, F: VW.u, v: .34, nz: [800, 1, .4] }); },
+    death(o, k) { mvMoan(o, 0, 1.7, 135 * k, 62 * k, .32, 1, VW.o); }
+  },
+  crawler: { // dry chittering clicks and hiss, a shriek when it lunges
+    call(o, k) { for (let i = 0, n = HD_LO ? 6 : 11; i < n; i++) hN(i * hR(.035, .07), .014, hR(2800, 5200), .3, 'bandpass', 3, 0, o); hN(.1, .5, 4500, .1, 'highpass', .7, 0, o); },
+    alert(o, k) { VOX.crawler.call(o, k); },
+    atk(o, k) { mvV(o, 0, .32, [[0, 2300], [.3, 2700], [1, 1700]], { k, F: [[2900, 5, 1], [5200, 6, .4]], am: [62, .8], v: .2, nz: [5000, 1, .4] }); },
+    hurt(o, k) { mvV(o, 0, .18, [[0, 2600], [1, 1600]], { k, F: [[3000, 5, 1]], am: [70, .8], v: .22 }); hN(0, .1, 3500, .3, 'highpass', .8, 0, o); },
+    death(o, k) { hN(0, .9, 3800, .25, 'highpass', .8, 1800, o); for (let i = 0; i < 8; i++) hN(i * (.06 + i * .02), .014, 3000, .25 * (1 - i / 9), 'bandpass', 3, 0, o); }
+  },
+  golem: { // grinding stone, a cavernous roar, cracking rock, a crumbling fall
+    call(o, k) { mvRumble(o, 0, 1.1, .35); },
+    alert(o, k) { VOX.golem.atk(o, k); },
+    atk(o, k) { mvV(o, 0, .9, [[0, 62], [.3, 82], [1, 52]], { k, F: [[240, 2, 1], [620, 3, .5]], am: [19, .6], v: .4 }); mvRumble(o, 0, .9, .3); },
+    hurt(o, k) { hN(0, .05, 3200, .5, 'highpass', .7, 0, o); hT(0, .2, 95, .45, 'sine', 50, o); hGr(.02, 8, .3, 2200, 1, .3, o); },
+    death(o, k) { mvRumble(o, 0, 1.8, .5); hGr(0, 24, 1.4, 2000, 1, .35, o); hT(.5, .5, 70, .5, 'sine', 30, o); }
+  },
+  beast: { // the great horned bosses: a bellowing roar that rolls down into a growl
+    call(o, k) { mvV(o, 0, 1.4, [[0, 85], [.2, 150], [.7, 130], [1, 70]], { k, F: [[480, 2, 1], [1250, 4, .5], [2500, 6, .15]], vib: [6, .05], am: [24, .35], v: .4, nz: [420, 1, .5] }); },
+    alert(o, k) { VOX.beast.call(o, k); },
+    atk(o, k) { VOX.beast.call(o, k * 1.1); hN(0, .6, 300, .4, 'lowpass', 1, 120, o); },
+    hurt(o, k) { mvV(o, 0, .45, [[0, 180], [.3, 230], [1, 130]], { k, F: [[550, 2, 1], [1400, 4, .4]], am: [26, .4], v: .4, nz: [600, 1, .4] }); },
+    death(o, k) { mvV(o, 0, 2.4, [[0, 160], [.2, 190], [1, 45]], { k, F: [[480, 2, 1], [1100, 4, .4]], vib: [5, .06], am: [20, .4], v: .42, nz: [350, 1, .4] }); }
+  },
+  stalker: { // a wet hiss and purring growl, a piercing night shriek
+    call(o, k) { hN(0, .8, 3600, .32, 'bandpass', 1, 2400, o); mvV(o, .2, .9, [[0, 75], [1, 70]], { k, F: [[300, 2, 1]], am: [28, .8], v: .25 }); },
+    alert(o, k) { VOX.stalker.atk(o, k); },
+    atk(o, k) { mvV(o, 0, .45, [[0, 1700], [.2, 2600], [1, 1300]], { k, F: [[2800, 5, 1], [1400, 4, .4]], am: [44, .4], v: .24, nz: [4000, 1, .4] }); },
+    hurt(o, k) { mvV(o, 0, .24, [[0, 2000], [1, 1200]], { k, F: [[2400, 5, 1]], am: [50, .4], v: .26 }); },
+    death(o, k) { mvV(o, 0, 1.3, [[0, 2200], [.2, 2500], [1, 500]], { k, F: [[2400, 5, 1]], am: [40, .4], vib: [6, .05], v: .26 }); }
+  },
+  pumpkin: { // a low hollow cackle
+    call(o, k) { for (let i = 0; i < 5; i++) mvV(o, i * .15, .12, [[0, 230 - i * 8], [1, 180 - i * 8]], { k, F: VW.a, v: .3, nz: [1500, 1, .3] }); },
+    alert(o, k) { VOX.pumpkin.call(o, k); }, atk(o, k) { VOX.pumpkin.call(o, k * .85); },
+    hurt(o, k) { mvV(o, 0, .25, [[0, 220], [1, 150]], { k, F: VW.o, v: .34, nz: [900, 1, .3] }); hdHit('wood', null, .3, 0, o); },
+    death(o, k) { mvMoan(o, 0, 1.6, 200 * k, 70 * k, .32, 1, VW.a); hdBreak('wood', .3); }
+  },
+  human: { // people: a hum, a grunt of effort, an "oof", a dying groan
+    call(o, k) { mvV(o, 0, .45, [[0, 125], [.5, 140], [1, 115]], { k, type: 'triangle', F: [[300, 4, 1], [2300, 6, .1]], v: .22 }); },
+    alert(o, k) { mvV(o, 0, .3, [[0, 150], [.4, 210], [1, 140]], { k, F: VW.e, v: .26 }); },
+    atk(o, k) { mvV(o, 0, .18, [[0, 170], [1, 130]], { k, F: VW.a, v: .32, nz: [1500, 1, .4] }); },
+    hurt(o, k) { mvV(o, 0, .2, [[0, 200], [1, 140]], { k, F: VW.u, v: .34, nz: [1100, 1, .5] }); },
+    death(o, k) { mvV(o, 0, .75, [[0, 210], [.2, 230], [1, 95]], { k, F: VW.a, vib: [5, .04], v: .32, nz: [1000, 1, .3] }); }
+  },
+  bee: { // a buzz that rises when it's angry
+    call(o, k) { mvV(o, 0, .5, [[0, 220], [1, 240]], { k, F: [[900, 2, 1], [2400, 3, .3]], vib: [35, .04], v: .14 }); },
+    alert(o, k) { VOX.bee.atk(o, k); }, atk(o, k) { mvV(o, 0, .4, [[0, 260], [1, 330]], { k, F: [[1100, 2, 1]], vib: [40, .05], v: .2 }); },
+    hurt(o, k) { mvV(o, 0, .18, [[0, 420], [1, 300]], { k, F: [[1300, 2, 1]], v: .2 }); }, death(o, k) { mvV(o, 0, .5, [[0, 330], [1, 120]], { k, F: [[900, 2, 1]], v: .2 }); }
+  },
+  snowman: { // a crunchy, jolly "ho"
+    call(o, k) { mvV(o, 0, .35, [[0, 190], [1, 160]], { k, F: VW.o, v: .26 }); hGr(0, 5, .3, 1400, .6, .2, o, 4); },
+    alert(o, k) { VOX.snowman.call(o, k); }, atk(o, k) { VOX.snowman.call(o, k); },
+    hurt(o, k) { hdHit('snow', null, .35, 0, o); }, death(o, k) { hdBreak('snow', .4); }
+  }
+};
+VOX.warden = { call(o, k) { VOX.golem.call(o, k * .9); }, alert(o, k) { VOX.beast.atk(o, k * .8); }, atk(o, k) { VOX.golem.atk(o, k * .85); hRing(.1, 300, .8, .08, o); }, hurt: VOX.golem.hurt, death(o, k) { VOX.golem.death(o, k); } };
+VOX.castellan = { call(o, k) { VOX.beast.call(o, k * .8); hRing(.2, 220, 1, .07, o); }, alert(o, k) { VOX.castellan.call(o, k); }, atk(o, k) { VOX.beast.atk(o, k * .8); hRing(.05, 260, .9, .1, o); }, hurt(o, k) { hRing(0, 520, .5, .14, o); VOX.human.hurt(o, k * .7); }, death(o, k) { VOX.beast.death(o, k * .8); hRing(.3, 180, 1.4, .12, o); } };
+VOX.nyxhorn = { call(o, k) { VOX.beast.call(o, k * .9); for (let i = 0; i < 4; i++) hT(.2 + i * .12, 1.2, 1400 + i * 340, .025, 'sine', 0, o, .1); }, alert(o, k) { VOX.nyxhorn.call(o, k); }, atk(o, k) { VOX.nyxhorn.call(o, k); }, hurt: VOX.beast.hurt, death(o, k) { VOX.beast.death(o, k * .9); for (let i = 0; i < 6; i++) hT(i * .2, 1.5, 2000 + i * 300, .03, 'sine', 900, o, .05); } };
+const VOX_OF = { elk: 'elk', deer: 'deer', reindeer: 'reindeer', sleigh_deer: 'reindeer', rudolph: 'reindeer', boar: 'boar', wolf: 'wolf', fox: 'fox', frog: 'frog', husk: 'husk', crawler: 'crawler',
+  raider: 'golem', warden: 'warden', hollowhorn: 'beast', nyxhorn: 'nyxhorn', castellan: 'castellan', stalker: 'stalker', pumpkinhead: 'pumpkin', trader: 'human', archer: 'human', santa: 'human', bee: 'bee', bee_queen: 'bee', snowman: 'snowman' };
+// play creature e's sound of this kind, from where it stands
+function mobVoice(e, kind) {
+  if (!e || !e.pos || !AU.ctx || !hdBus() || typeof P === 'undefined' || !P.pos) return;
+  const v = VOX[VOX_OF[e.type]], fn = v && (v[kind] || v.atk); const now = performance.now(), last = MV.last.get(e) || 0;
+  if (now - last < (kind === 'death' ? 0 : kind === 'hurt' ? 160 : 600)) return; MV.last.set(e, now);
+  const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, dist = Math.hypot(dx, dz, (e.pos.y - P.pos.y) * .7); if (dist > 48) return;
+  const cd = camera.getWorldDirection(_mvD), pan = clamp((dx * -cd.z + dz * cd.x) / Math.max(1, dist), -1, 1) * .8, d = MOBDEF[e.type] || {};
+  const out = hdOut(pan, clamp(1.15 - dist / 40, .05, 1) * (d.boss ? 1.2 : 1));
+  // babies are higher, every animal a touch different
+  const k = (e.baby ? 1.45 : 1) * (e.vk || (e.vk = hR(.92, 1.08)));
+  try { if (fn) fn(out, k); else hdVoice((d.snd || 140) * k, out); } catch (er) { }
+}
+const _mvD = new THREE.Vector3();
+// sfx('mob', freq) calls all over the game: find whose voice that is (the nearest creature with that pitch) and use its own
+HDS.mob = function (f) {
+  if (MV.e) { const e = MV.e; MV.e = null; mobVoice(e, MV.kind); return; }
+  let best = null, bd = 1e9; if (typeof f === 'number') for (const e of mobs) { const d = MOBDEF[e.type]; if (d && d.snd === f) { const dd = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (dd < bd) { bd = dd; best = e; } } }
+  if (best) return mobVoice(best, 'atk');
+  // no such creature here (a warning toast, a wave): the voice of whoever owns that pitch, without a place
+  const now = performance.now(); if (now - HDX.mobT < 90) return; HDX.mobT = now;
+  for (const t in MOBDEF) if (MOBDEF[t].snd === f && VOX[VOX_OF[t]]) { try { VOX[VOX_OF[t]].atk(hdOut(0, .8), 1); } catch (er) { } return; }
+  hdVoice(typeof f === 'number' ? f : 140);
+};
+// hits and deaths carry the creature to its own cry
+const _mvHurt = hurtMob; hurtMob = function (e, dmg, from) { MV.e = e; MV.kind = e.hp - dmg <= 0 ? 'death' : 'hurt'; MV.dying = MV.kind === 'death' ? e : null; try { _mvHurt(e, dmg, from); } finally { MV.e = null; MV.dying = null; } };
+const _mvKill = killMob; killMob = function (e, byPlayer) { if (MV.dying !== e) mobVoice(e, 'death'); return _mvKill(e, byPlayer); };
+// now and then a creature nearby calls: elk bugle, deer bleat, boars grunt, husks moan at night, crawlers click in the dark
+function mvCalls(dt) {
+  if ((MV.callT -= dt) > 0 || !mobs.length) return; MV.callT = hR(2.5, 6) * (HD_LO ? 1.4 : 1);
+  const near = mobs.filter(e => e.hp > 0 && e.state !== 'chase' && VOX[VOX_OF[e.type]] && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 30);
+  if (!near.length) return; const e = near[Math.random() * near.length | 0];
+  if (e.type === 'elk' && (e.baby || Math.random() < .4)) return mobVoice(e, 'alert'); // cows and calves mew more than they bugle
+  mobVoice(e, 'call');
+}
+
+// ----- birdsong: real-sounding species for each place -----
+// a bird note: a pure whistle following a pitch curve, with a soft second harmonic
+function bN(out, d, dur, pts, v, o = {}) { mvV(out, d, dur, pts, Object.assign({ type: 'sine', v, atk: Math.min(.012, dur * .25) }, o)); if (!HD_LO && o.h !== 0) mvV(out, d, dur, pts.map(([a, f]) => [a, f * 2]), { type: 'sine', v: v * (o.h || .12), atk: Math.min(.012, dur * .25) }); }
+const BIRDS = {
+  robin(o, v) { let d = 0; const n = 3 + (Math.random() * 4 | 0), b = hR(2000, 2600); for (let i = 0; i < n; i++) { const f = b * hR(.85, 1.3), u = Math.random() < .5; bN(o, d, hR(.09, .16), u ? [[0, f * .8], [.5, f * 1.15], [1, f]] : [[0, f * 1.15], [.4, f * .9], [1, f * 1.05]], v); d += hR(.16, .28); } },
+  chickadee(o, v) { const f = hR(3700, 4000); bN(o, 0, .32, [[0, f], [1, f * .97]], v, { h: 0 }); bN(o, .4, .4, [[0, f * .85], [.2, f * .86], [1, f * .82]], v, { h: 0 }); },
+  warbler(o, v) { const n = HD_LO ? 7 : 12, f = hR(3800, 5200); for (let i = 0; i < n; i++) bN(o, i * .065, .045, [[0, f * (1 - i * .02)], [1, f * (.75 - i * .02)]], v * (.6 + .4 * Math.sin(i / n * 3.1)), { h: 0 }); },
+  cardinal(o, v) { for (let i = 0; i < 4; i++) bN(o, i * .22, .17, [[0, 4200], [1, 2100]], v * 1.1); },
+  thrush(o, v) { const f = hR(1700, 2300); bN(o, 0, .35, [[0, f], [.3, f * 1.25], [1, f * 1.1]], v, { vib: [26, .04] }); bN(o, .4, .5, [[0, f * 1.5], [1, f * 1.7]], v * .8, { vib: [32, .05] }); },
+  dove(o, v) { const f = hR(440, 520); const c = [[0, .3], [.45, .5], [1.05, .25], [1.4, .25]]; for (const [d, l] of c) bN(o, d, l, [[0, f], [.3, f * 1.12], [1, f * .9]], v * 1.5, { atk: .06, h: .05 }); },
+  crow(o, v) { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) mvV(o, i * .42, .3, [[0, 560], [.3, 620], [1, 480]], { F: [[1300, 4, 1], [2300, 5, .5]], am: [55, .45], v: v * 2.4, nz: [1800, 1.2, .5] }); },
+  woodpecker(o, v) { const n = 14 + (Math.random() * 8 | 0); for (let i = 0; i < n; i++) hN(i * .055, .02, 1100, v * 4 * (1 - i / n * .5), 'bandpass', 2, 0, o); },
+  gull(o, v) { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) mvV(o, i * .34, .28, [[0, 1250], [.2, 1450], [1, 820]], { F: [[1600, 4, 1], [3000, 6, .4]], v: v * 2, nz: [2500, 1.5, .3] }); },
+  hawk(o, v) { mvV(o, 0, 1.1, [[0, 2300], [.15, 2700], [1, 1500]], { F: [[2600, 3, 1], [4800, 5, .3]], am: [36, .3], v: v * 1.8, nz: [3500, 1, .5] }); },
+  parrot(o, v) { for (let i = 0; i < 3; i++) mvV(o, i * .2, .15, [[0, hR(1400, 2200)], [1, hR(900, 2600)]], { F: [[2400, 4, 1]], v: v * 1.8, nz: [3000, 1.3, .4] }); },
+  owl(o, v) { const f = hR(360, 410); for (const [d, l] of [[0, .4], [.65, .16], [.85, .3], [1.3, .55]]) bN(o, d, l, [[0, f * 1.03], [1, f * .93]], v * 2.2, { atk: .05, h: .04 }); }
+};
+const BIRD_AT = { forest: ['robin', 'chickadee', 'warbler', 'thrush', 'woodpecker', 'crow', 'dove'], jungle: ['parrot', 'warbler', 'thrush', 'parrot'], plains: ['robin', 'cardinal', 'dove', 'warbler', 'crow'],
+  taiga: ['chickadee', 'thrush', 'woodpecker', 'crow'], swamp: ['thrush', 'crow', 'warbler'], mountain: ['hawk', 'crow'], beach: ['gull', 'gull'], tundra: ['crow'], desert: ['hawk', 'dove'] };
+const _mvWild = wildlife;
+wildlife = function (s) {
+  const bio = s.bio || 'plains', night = s.day < .3, dawn = s.day > .3 && s.day < .7;
+  if (!hdBus()) return _mvWild(s);
+  if (night) { // crickets and night frogs as before; the owl is ours
+    _mvWild(Object.assign({}, s, { bio: bio === 'forest' || bio === 'taiga' ? 'plains' : bio }));
+    if ((bio === 'forest' || bio === 'taiga') && !s.rain && Math.random() < .1) BIRDS.owl(hdOut(hR(-.9, .9), hR(.4, .9)), .03);
+    return;
+  }
+  if (s.rain || s.y > SEA + 60) return;
+  const list = BIRD_AT[bio]; if (!list) return;
+  if (Math.random() < (bio === 'forest' || bio === 'jungle' ? .7 : .45) * (dawn ? 1.4 : 1)) {
+    const sp = list[Math.random() * list.length | 0], far = hR(.3, 1);
+    try { BIRDS[sp](hdOut(hR(-.95, .95), far), hR(.012, .022)); } catch (er) { }
+  }
+};
+const _mvUP = updateMobs; updateMobs = function (dt) { _mvUP(dt); if (AU.ctx && HDX.on) try { mvCalls(dt); } catch (er) { } };
+// ===== Third-person view and the explorer: the player's own one-of-a-kind character =====
+// F5, the controller's View / Create button, or the eye button on touch screens cycle: first person, behind the explorer,
+// facing the explorer. The camera pulls straight back along your aim, so the crosshair still points where you'd mine
+// or hit, and it slides in when a wall is behind you. The explorer is hand-built from block parts on the shared rig:
+// a wide-brim field hat with a red band, a feather and brass goggles, a teal travel coat over a sand shirt, an orange
+// scarf, a satchel strap, a canvas pack with a bedroll and a little glowing lantern, olive trousers with knee patches,
+// laced boots. It walks, runs, jumps, swims, crouches, mines and swings, looks where you look and holds what you hold.
+RIG.def('explorer', {
+  tune: { stride: .62, armSwing: .55, look: 0, lookUp: 0, bob: .035, sway: .02, breathe: .01, lean: -.04, tail: 0, cloth: 0, roles: { spine: 'spine', gripR: null }, pose: (e, J, a, dt) => expPose(e, J, a, dt) },
+  build(K) {
+    const SKIN = 0xc99a74, SKIN2 = 0xb08262, HAIR = 0x3a2618, COAT = 0x2f6f6a, COAT2 = 0x225450, SHIRT = 0xd9c6a0, LEATH = 0x6b4423, LEATH2 = 0x8a5a30,
+      PANTS = 0x4e5a3a, PANTS2 = 0x3c4630, BOOT = 0x3a2a1e, SOLE = 0x1e1a16, HAT = 0x9a7e52, HAT2 = 0x7e6440, BAND = 0x8a2a20, BRASS = 0xc89a3a, SCARF = 0xd2622a, CANVAS = 0x7a6a4a, ROLL = 0x8a3a2a, GLOVE = 0x5a3a20;
+    // legs from the hip: trousers, patched knees, laced boots with a turned cuff
+    for (const s of [-1, 1]) {
+      const L = K.part('leg', null, .12 * s, .92, 0);
+      K.box(.19, .42, .21, 0, -.21, 0, PANTS, L); K.box(.15, .1, .02, 0, -.37, -.11, PANTS2, L); K.box(.18, .2, .2, 0, -.5, 0, PANTS, L);
+      K.box(.2, .27, .25, 0, -.74, -.02, BOOT, L); K.box(.215, .05, .21, 0, -.61, 0, LEATH2, L); K.box(.21, .045, .28, 0, -.895, -.03, SOLE, L);
+      for (let i = 0; i < 3; i++) K.box(.1, .018, .02, 0, -.67 - i * .055, -.148, 0xd8c8a0, L);
+    }
+    // hips: belt, buckle, pouches, coat tails
+    const body = K.part('body', null, 0, .95, 0);
+    K.box(.46, .12, .26, 0, 0, 0, LEATH, body); K.box(.08, .08, .02, 0, 0, -.135, BRASS, body);
+    K.box(.1, .12, .09, .2, -.03, -.08, LEATH2, body); K.box(.1, .12, .09, -.2, -.03, -.08, LEATH2, body);
+    K.box(.5, .2, .06, 0, -.13, .13, COAT, body); K.box(.12, .2, .2, .2, -.13, .02, COAT, body); K.box(.12, .2, .2, -.2, -.13, .02, COAT, body);
+    // chest: open coat over the shirt, pockets, satchel strap, scarf, collar, pack with bedroll and lantern
+    const sp = K.part('spine', body, 0, .05, 0);
+    K.box(.44, .44, .25, 0, .22, 0, SHIRT, sp);
+    K.box(.15, .48, .27, -.155, .22, 0, COAT, sp); K.box(.15, .48, .27, .155, .22, 0, COAT, sp); K.box(.46, .48, .05, 0, .22, .12, COAT, sp);
+    K.box(.12, .1, .02, -.155, .12, -.14, COAT2, sp); K.box(.12, .1, .02, .155, .12, -.14, COAT2, sp); K.box(.12, .025, .025, -.155, .17, -.142, COAT2, sp);
+    const strap = K.box(.06, .6, .02, 0, .22, -.15, LEATH, sp); strap.rotation.z = .72;
+    K.box(.5, .07, .3, 0, .45, 0, COAT2, sp); K.box(.36, .09, .3, 0, .47, -.01, SCARF, sp); K.box(.09, .2, .04, .09, .35, -.15, SCARF, sp);
+    K.box(.36, .4, .18, 0, .24, .22, CANVAS, sp); K.box(.38, .11, .2, 0, .41, .22, LEATH, sp); K.box(.06, .2, .02, 0, .3, .315, LEATH2, sp);
+    K.box(.46, .12, .12, 0, .5, .29, ROLL, sp); K.box(.47, .03, .13, 0, .5, .29, LEATH, sp);
+    K.box(.07, .09, .07, .22, .12, .26, BRASS, sp); K.box(.05, .06, .05, .22, .12, .26, 0xffc060, sp, true);
+    // head: face, hair, field hat with band, feather and goggles
+    const head = K.part('head', sp, 0, .48, 0);
+    K.box(.32, .32, .3, 0, .15, 0, SKIN, head); K.box(.34, .14, .1, 0, .22, .12, HAIR, head); K.box(.02, .12, .2, .165, .2, .04, HAIR, head); K.box(.02, .12, .2, -.165, .2, .04, HAIR, head);
+    for (const s of [-1, 1]) { K.box(.06, .05, .02, .075 * s, .17, -.152, 0x1d2a33, head); K.box(.02, .02, .021, .065 * s, .18, -.153, 0xf0f0f0, head); K.box(.085, .022, .02, .075 * s, .215, -.152, HAIR, head); K.box(.03, .07, .05, .17 * s, .14, 0, SKIN2, head); }
+    K.box(.05, .07, .05, 0, .12, -.17, SKIN2, head); K.box(.1, .02, .02, 0, .055, -.152, 0x7a4a3a, head);
+    K.box(.6, .035, .58, 0, .315, 0, HAT, head); K.box(.36, .17, .34, 0, .41, 0, HAT, head); K.box(.37, .045, .35, 0, .345, 0, BAND, head); K.box(.3, .03, .28, 0, .5, 0, HAT2, head);
+    const fth = K.box(.025, .2, .07, .19, .42, .07, 0x3a7a5a, head); fth.rotation.z = -.35;
+    K.box(.37, .03, .02, 0, .395, -.18, LEATH, head);
+    for (const s of [-1, 1]) { K.box(.09, .07, .04, .075 * s, .395, -.195, BRASS, head); K.box(.06, .045, .01, .075 * s, .395, -.217, 0x9fe0ff, head, true); }
+    // arms from the shoulder: coat sleeve, rolled cuff, forearm, glove; the right hand holds what you hold
+    for (const s of [-1, 1]) {
+      const A = K.part('arm', sp, .3 * s, .4, 0);
+      K.box(.15, .3, .16, 0, -.13, 0, COAT, A); K.box(.16, .06, .17, 0, -.3, 0, COAT2, A); K.box(.12, .17, .13, 0, -.41, 0, SKIN, A); K.box(.14, .12, .15, 0, -.54, 0, GLOVE, A);
+      if (s > 0) { const g = K.part('gripR', A, 0, -.56, -.04); g.rotation.x = -Math.PI / 2; }
+    }
+  }
+});
+const EXP = { mode: 0, m: null, x: null, dist: 0, vid: null, vn: -1, padWas: false, saved: false, cp: new THREE.Vector3(), cr: new THREE.Euler(), tv: null };
+function expModel() {
+  if (EXP.m) return EXP.m;
+  const m = RIG.make('explorer'); EXP.m = m; m.g.visible = false; scene.add(m.g);
+  EXP.x = { type: 'explorer', pos: new THREE.Vector3(), vel: new THREE.Vector3(), hw: PW, h: PH, yaw: 0, state: 'idle', onGround: true, hurtT: 0, atkCd: 0, wind: 0, lunge: 0, anim: m.anim, mesh: m.g, parts: m.parts, mats: m.mats, t: 0 };
+  return m;
+}
+function expSetMode(n) {
+  EXP.mode = ((n % 3) + 3) % 3; try { LS.set('umv_view', String(EXP.mode)); } catch (e) { }
+  if (typeof toast === 'function') toast(['First person view', 'Behind the explorer', 'Facing the explorer'][EXP.mode]);
+  if (EXP.tv) EXP.tv.classList.toggle('on', EXP.mode > 0);
+}
+function expOn() { return EXP.mode > 0 && game.state === 'play' && !P.dead && !P.spectator && !(typeof RIDE !== 'undefined' && RIDE.e); }
+// the poses the rig doesn't know: aim, mining and swinging, the jump, swimming, crouching, the sprint lean
+function expPose(e, J, a, dt) {
+  const head = J.head[0], sp = J.spine[0], arm = J.arm, legs = J.leg, t = a.t;
+  if (head) head.o.rotation.x += clamp(e.pitch, -1.1, 1.1) * .75;
+  if (sp) sp.o.rotation.x += e.sprint ? -.18 : 0;
+  if (e.swim) { // stroke along, body flat in the water
+    J.root.rotation.x = -1.25; J.root.position.y = .55; J.root.position.z = .35; if (head) head.o.rotation.x += 1;
+    for (const A of arm) A.o.rotation.x = 2.5 + Math.sin(t * 3.4 + (A.side > 0 ? 0 : Math.PI)) * .9;
+    for (const L of legs) L.o.rotation.x = Math.sin(t * 9 + (L.side > 0 ? 0 : Math.PI)) * .35;
+  } else if (e.air) { // arms out for balance, one knee up
+    for (const A of arm) A.o.rotation.z += A.side * .45;
+    for (const L of legs) L.o.rotation.x += L.side > 0 ? .55 : -.25;
+  }
+  if (e.crouch && !e.swim) { J.root.position.y -= .14; if (sp) sp.o.rotation.x -= .35; for (const L of legs) L.o.rotation.x += .25; }
+  // the right arm: held out a little when holding something, aimed with the view, and chopping on a mine or a hit
+  const R = arm.find(A => A.side > 0);
+  if (R && !e.swim) { const s = Math.sin(e.swing * Math.PI); R.o.rotation.x = (e.hold ? .45 : R.o.rotation.x) + s * 1.7 + clamp(e.pitch, -.8, .8) * (e.hold ? .6 : 0); R.o.rotation.z += -s * .15; }
+}
+// what's in your hand in first person, copied into the explorer's glove
+function expHeld() {
+  const m = EXP.m, g = m && m.parts.gripR; if (!g || typeof vm === 'undefined' || !vm) return;
+  const id = vm.userData.id, n = vm.children.length; if (id === EXP.vid && n === EXP.vn) return; EXP.vid = id; EXP.vn = n;
+  while (g.children.length) { const c = g.children[0]; g.remove(c); c.traverse(o => { if (o.material) o.material.dispose(); }); }
+  if (id === -1 || id == null || !n) { EXP.x.hold = false; return; }
+  vm.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(vm.matrixWorld).invert(), hold = new THREE.Group();
+  vm.traverse(o => {
+    if (!o.isMesh || !o.geometry) return; const mt = o.material, base = (o.userData.base || mt.color || new THREE.Color(1, 1, 1));
+    const nm = new THREE.MeshLambertMaterial({ color: base.clone ? base.clone() : base, map: mt.map || null, vertexColors: !!mt.vertexColors, alphaTest: mt.map ? .4 : 0, side: mt.side });
+    nm.userData.base = nm.color.clone(); const c = new THREE.Mesh(o.geometry, nm); new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld).decompose(c.position, c.quaternion, c.scale); c.layers.enable(2); hold.add(c);
+  });
+  // centre the item on the palm and size it to the hand
+  const bb = new THREE.Box3().setFromObject(hold), sz = bb.getSize(new THREE.Vector3()), k = Math.min(1.4, .55 / Math.max(.05, sz.x, sz.y, sz.z));
+  const ctr = bb.getCenter(new THREE.Vector3()); hold.children.forEach(c => c.position.sub(ctr)); hold.scale.setScalar(k); hold.position.set(0, .12, 0);
+  g.add(hold); EXP.x.hold = true;
+}
+// each frame, after the game has placed the first-person view: pose the explorer at the player
+function expTick(dt) {
+  const on = expOn(); if (!on) { if (EXP.m) EXP.m.g.visible = false; return; }
+  const m = expModel(), x = EXP.x; vm.visible = false; m.g.visible = true; expHeld();
+  const u = vm.userData, sneak = keys.KeyC || touch.down, sp = Math.hypot(P.vel.x, P.vel.z);
+  x.pos.copy(P.pos); x.vel.copy(P.vel); x.yaw = P.yaw; x.onGround = P.onGround; x.hurtT = P.hurtT || 0; x.pitch = P.pitch; x.swing = Math.sin(clamp(u.swing, 0, 1) * Math.PI) > 0 ? clamp(u.swing, 0, 1) : 0;
+  x.swim = !!P.inWater && !P.onGround; x.air = !P.onGround && !x.swim && !P.fly; x.crouch = sneak && !P.fly; x.sprint = sp > 5.2 && P.onGround; x.state = sp > .3 ? 'wander' : 'idle';
+  c3dAnimate(x, dt, P.fly ? 0 : sp, { run: 5.6, speed: 4.3 });
+  m.g.position.copy(P.pos); m.g.rotation.set(0, P.yaw, 0);
+  const L = mobLight(x); for (const mt of m.mats) mt.color.copy(mt.userData.base).multiplyScalar(L * 1.25);
+  const hg = m.parts.gripR; if (hg) hg.traverse(o => { if (o.material && o.material.userData.base) o.material.color.copy(o.material.userData.base).multiplyScalar(clamp(L * 1.2, .18, 1)); });
+}
+const _expVM = updateViewModel; updateViewModel = function (dt, moving, light) { _expVM(dt, moving, light); if (!EXP.saved) { EXP.saved = true; const v = +(LS.get('umv_view') || 0); EXP.mode = v >= 0 && v <= 2 ? v : 0; } try { expTick(dt); } catch (e) { if (!EXP.err) { EXP.err = 1; console.warn('third-person view off:', e); } EXP.mode = 0; if (EXP.m) EXP.m.g.visible = false; } };
+// the camera moves only for drawing the frame, so aiming, sounds and everything else still work from your eyes
+const _expRF = renderFrame;
+renderFrame = function () {
+  if (!expOn() || !EXP.m) { EXP.dist = 0; return _expRF(); }
+  EXP.cp.copy(camera.position); EXP.cr.copy(camera.rotation);
+  const w = game.w, front = EXP.mode === 2, want = MOBILE ? 3.6 : 4.2, f = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation), dir = front ? f : f.clone().negate();
+  let lim = want; for (let s = .3; s <= want; s += .15) { const px = camera.position.x + dir.x * s, py = camera.position.y + dir.y * s, pz = camera.position.z + dir.z * s; if (isOpq(w.get(Math.floor(px), Math.floor(py), Math.floor(pz)))) { lim = Math.max(.3, s - .3); break; } }
+  EXP.dist = lim < EXP.dist ? lim : EXP.dist + (lim - EXP.dist) * .12;
+  camera.position.addScaledVector(dir, EXP.dist);
+  if (front) camera.rotation.set(-P.pitch, P.yaw + Math.PI, 0);
+  EXP.m.g.visible = EXP.dist > .7; camera.updateMatrixWorld(true);
+  try { _expRF(); } finally { camera.position.copy(EXP.cp); camera.rotation.copy(EXP.cr); camera.updateMatrixWorld(true); }
+};
+// the toggles: F5 on a keyboard, View / Create on a controller, the eye button on touch
+addEventListener('keydown', ev => { if (ev.code === 'F5') { ev.preventDefault(); if (game.state === 'play') expSetMode(EXP.mode + 1); } }, true);
+(function expPadLoop() {
+  try { if (typeof PAD !== 'undefined' && PAD.on && navigator.getGamepads) { const g = navigator.getGamepads()[PAD.idx], b = g && g.buttons[8], p = !!(b && (b.pressed || b.value > .5)); if (p && !EXP.padWas && game.state === 'play') expSetMode(EXP.mode + 1); EXP.padWas = p; } } catch (e) { }
+  requestAnimationFrame(expPadLoop);
+})();
+(function expTouchBtn() {
+  const t = document.getElementById('touch'); if (!t) return; const b = document.createElement('div'); b.className = 'b'; b.id = 'tView'; b.title = 'Camera view';
+  b.style.cssText = 'right:calc(196px + env(safe-area-inset-right));top:calc(74px + env(safe-area-inset-top));width:50px;height:50px';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  b.addEventListener('touchstart', ev => { ev.preventDefault(); ev.stopPropagation(); expSetMode(EXP.mode + 1); }, { passive: false });
+  b.addEventListener('click', () => expSetMode(EXP.mode + 1)); t.appendChild(b); EXP.tv = b;
+})();
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },

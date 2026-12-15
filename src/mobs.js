@@ -103,6 +103,61 @@ function spawnTick(dt) {
   }
 }
 function mobLight(e) { const w = game.w, x = Math.floor(e.pos.x), y = Math.floor(e.pos.y + e.h * .7), z = Math.floor(e.pos.z); return clamp(Math.max(w.skyAt(x, y, z) * (.12 + .88 * game.dayL), w.blockLightAt(e.pos.x, e.pos.y + 1, e.pos.z) * 1.1, .06), 0, 1); }
+// ----- getting around: look ahead, turn toward a clear way, follow walls, and get unstuck -----
+// a cell ahead is blocked if it's a wall the creature can't hop (or has no headroom for), or, for wild animals out for a
+// stroll, a long drop or deep water
+function mobBlocked(e, ax, az, chase) {
+  const w = game.w, y0 = Math.floor(e.pos.y + .05), hh = Math.max(1, Math.ceil(e.h - .05)), r = e.hw + .55, cx = Math.floor(e.pos.x), cz = Math.floor(e.pos.z);
+  const fx = Math.floor(e.pos.x + ax * r), fz = Math.floor(e.pos.z + az * r);
+  if (fx === cx && fz === cz) return false;
+  const low = isOpq(w.get(fx, y0, fz));
+  for (let y = y0 + 1; y <= y0 + (low ? hh : hh - 1); y++) if (isOpq(w.get(fx, y, fz))) return true;
+  if (low && isOpq(w.get(cx, y0 + hh, cz))) return true;
+  if (!low && !chase) {
+    let drop = 0; for (let y = y0 - 1; y > y0 - 5 && !isOpq(w.get(fx, y, fz)) && !isLiquid(w.get(fx, y, fz)); y--) drop++;
+    if (drop >= 4) return true;
+    if (e.state !== 'flee' && !(MOBDEF[e.type] || {}).swim && isLiquid(w.get(fx, y0 - 1, fz)) && isLiquid(w.get(fx, y0 - 2, fz)) && !isLiquid(w.get(cx, y0, cz))) return true;
+  }
+  return false;
+}
+function mobClearYaw(e) { for (let i = 0; i < 6; i++) { const a = Math.random() * 6.283; if (!mobBlocked(e, Math.sin(a), Math.cos(a), false)) return a; } return Math.random() * 6.283; }
+const STEER_A = [.45, .9, 1.4, 2, 2.6];
+function mobSteer(e, tx, tz, spd, dt, chase) {
+  const s = e.steer || (e.steer = { t: 0, abs: 0, det: false, side: Math.random() < .5 ? 1 : -1, hold: 0, px: e.pos.x, pz: e.pos.z, chk: .7, stuck: 0 });
+  if (!spd || (!tx && !tz)) { s.chk = .7; s.px = e.pos.x; s.pz = e.pos.z; s.stuck = 0; s.det = false; return [tx, tz]; }
+  // stuck: it barely moved over the last stretch while trying to go somewhere, so try the other side, hop, and if it keeps
+  // happening on a stroll, turn right around
+  if ((s.chk -= dt) <= 0) {
+    const mv = Math.hypot(e.pos.x - s.px, e.pos.z - s.pz); s.px = e.pos.x; s.pz = e.pos.z; s.chk = .7;
+    if (mv < spd * .7 * .22) {
+      s.stuck++; s.side = -s.side; s.t = 0; s.det = false; if (e.onGround) e.vel.y = Math.max(e.vel.y, MOBDEF[e.type].boss ? 8 : 7.6);
+      if (!chase && s.stuck >= 2) { e.wy = Math.atan2(-tx, -tz) + (Math.random() - .5) * 1.2; e.state = 'wander'; e.t = 2 + Math.random() * 3; tx = Math.sin(e.wy); tz = Math.cos(e.wy); s.stuck = 0; }
+    } else s.stuck = 0;
+  }
+  const base = Math.atan2(tx, tz), free = a => !mobBlocked(e, Math.sin(a), Math.cos(a), chase);
+  s.hold -= dt;
+  if ((s.t -= dt) <= 0) {
+    s.t = .12 + Math.random() * .08;
+    // a detour is kept, as a fixed heading, for a moment; then straight is tried again, and if it's still shut the creature
+    // keeps turning the same way, so it follows the wall round instead of dithering
+    if (!(s.det && s.hold > 0 && free(s.abs))) {
+      if (free(base)) s.det = false;
+      else { let got = false;
+        for (const sd of [s.side, -s.side]) { for (const k of STEER_A) if (free(base + k * sd)) { s.abs = base + k * sd; got = true; if (sd !== s.side) s.side = sd; break; } if (got) break; }
+        if (!got) s.abs = base + Math.PI; s.det = true; s.hold = .6;
+        if (!chase && e.state === 'wander' && e.wy !== undefined) { e.wy = s.abs; s.det = false; } } // a stroller simply turns to the open way
+    }
+  }
+// keep a little room between creatures so a herd or a pack doesn't jam up
+  let ox = 0, oz = 0;
+  for (const o of mobs) { if (o === e) continue; const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, r = e.hw + o.hw + .3, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 1e-4 && Math.abs(o.pos.y - e.pos.y) < 1.6) { const dd = Math.sqrt(d2), f = (1 - dd / r) * 1.6; ox += dx / dd * f; oz += dz / dd * f; } }
+  const a = s.det ? s.abs : base; let x = Math.sin(a) + ox, z = Math.cos(a) + oz; const l = Math.hypot(x, z) || 1; return [x / l, z / l];
+}
+// a startled animal tells the rest of its herd, and the herd bolts with it
+function mobAlarm(e) {
+  e.alarmAt = performance.now();
+  for (const o of mobs) if (o !== e && !o.tame && o.flee <= 0 && MOBDEF[o.type].kind === 'passive' && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 12) { o.flee = 2.5 + Math.random(); o.fleeWas = true; }
+}
 function updateMobs(dt) {
   const w = game.w, cr = R();
   if (typeof c3dCorpseTick === 'function') c3dCorpseTick(dt);
@@ -115,14 +170,27 @@ function updateMobs(dt) {
     e.t -= dt; e.atkCd -= dt; e.flee -= dt; e.aggro -= dt; e.hurtT -= dt;
     const hostile = (d.kind === 'hostile' || (d.kind === 'predator' && (game.dayF < .3 || e.aggro > 0)) || (d.kind === 'neutral' && e.aggro > 0)) && targetable;
     const sense = d.boss ? 30 : d.kind === 'hostile' ? 20 : 14;
-    if (hostile && dist < sense) { e.state = 'chase'; tx = toP.x / (toP.length() || 1); tz = toP.z / (toP.length() || 1); spd = d.run;
+    if (!hostile || dist > sense * 1.5) e.noticed = false;
+    if (hostile && dist < sense) { if (!e.noticed) { e.noticed = true; if (typeof mobVoice === 'function') mobVoice(e, 'atk'); } e.state = 'chase'; tx = toP.x / (toP.length() || 1); tz = toP.z / (toP.length() || 1); spd = d.run;
       const reach = (d.boss ? 2.2 : 1.45) + e.hw, hd = toP.length();
       if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { e.lunge = .18; if (hd < reach + .5 && Math.abs(P.pos.y - e.pos.y) < 1.9) damage(d.dmg, 'mob', e.pos); } }
       else if (hd < reach && e.atkCd <= 0 && Math.abs(P.pos.y - e.pos.y) < 1.9) { e.atkCd = d.boss ? 1.6 : 1.1; e.wind = .5; sfx('mob', d.snd); }
       if (e.lunge === .18) { e.lunge = .179; if (d.boss && Math.random() < .5) { sfx('boom'); burst(e.pos.x, e.pos.y + .2, e.pos.z, [255, 150, 40], 26, 5, .14, .8); } }
       if (toP.length() < .7 + e.hw) spd = 0;
     } else if (e.flee > 0 || (d.kind === 'passive' && dist < 5 && Math.hypot(P.vel.x, P.vel.z) > 5)) { e.state = 'flee'; const l = toP.length() || 1; tx = -toP.x / l; tz = -toP.z / l; spd = d.run; if (e.flee <= 0) e.flee = 2; }
-    else { if (e.t <= 0) { e.t = 2 + Math.random() * 5; e.state = Math.random() < .55 ? 'wander' : 'idle'; e.wy = Math.random() * 6.283; if (e.home && Math.hypot(e.pos.x - e.home[0], e.pos.z - e.home[2]) > 10) e.wy = Math.atan2(e.home[0] - e.pos.x, e.home[2] - e.pos.z); } if (e.state === 'wander') { tx = Math.sin(e.wy); tz = Math.cos(e.wy); spd = d.speed; } }
+    else if (!e.tame && targetable && d.warn && dist < 6) { // a boar stands its ground, grunts a warning, then charges if you keep coming
+      e.state = 'idle'; e.warnT = (e.warnT || 0) + dt * (dist < 3.2 ? 1 : .35) * (Math.hypot(P.vel.x, P.vel.z) > 5 ? 2 : 1); e.wy = Math.atan2(toP.x, toP.z);
+      { const ty = Math.atan2(-toP.x, -toP.z); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 6); }
+      if (e.warnT > .3 && !e.warned) { e.warned = true; if (typeof mobVoice === 'function') mobVoice(e, 'alert'); }
+      if (e.warnT > 1.6) { e.aggro = 8; e.warnT = 0; e.warned = false; }
+    }
+    else if (!e.tame && targetable && (d.kind === 'passive' || d.npc) && dist < (d.npc ? 5 : 13) && dist > 2.5 && (e.state !== 'wander' || dist < 9) && (d.npc || !(keys.KeyC || touch.down))) { // notices you: stops and watches
+      e.state = 'look'; spd = 0; const ty = Math.atan2(-toP.x, -toP.z); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * (d.npc ? 4 : 2.5));
+      if (e.t <= 0) e.t = 1 + Math.random() * 2;
+    }
+    else { if (dist > 6) { e.warnT = 0; e.warned = false; } if (e.t <= 0) { e.t = 2 + Math.random() * 5; e.state = Math.random() < .55 ? 'wander' : 'idle'; e.wy = mobClearYaw(e); if (e.home && Math.hypot(e.pos.x - e.home[0], e.pos.z - e.home[2]) > 10) e.wy = Math.atan2(e.home[0] - e.pos.x, e.home[2] - e.pos.z); } if (e.state === 'wander') { tx = Math.sin(e.wy); tz = Math.cos(e.wy); spd = d.speed; } }
+    if (e.flee > 0 && !e.fleeWas && d.kind === 'passive') { mobAlarm(e); if (typeof mobVoice === 'function') mobVoice(e, 'alert'); } e.fleeWas = e.flee > 0;
+    if (spd) [tx, tz] = mobSteer(e, tx, tz, spd, dt, e.state === 'chase'); else mobSteer(e, 0, 0, 0, dt);
     if (spd) { const ty = Math.atan2(-tx, -tz); let dy = ty - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * Math.min(1, dt * 8); }
     const inW = isLiquid(w.get(bx, Math.floor(e.pos.y + .3), bz));
     const k = Math.min(1, dt * (e.onGround ? 10 : 2)); e.vel.x += (tx * spd * (inW ? .5 : 1) - e.vel.x) * k; e.vel.z += (tz * spd * (inW ? .5 : 1) - e.vel.z) * k;
@@ -137,7 +205,7 @@ function updateMobs(dt) {
     // animate
     const sp = Math.hypot(e.vel.x, e.vel.z); e.walk += sp * dt * 2.4;
     if (e.anim) c3dAnimate(e, dt, sp, d); else e.parts.legs.forEach((l, i) => { if (e.type === 'husk' || e.type === 'warden') { if (i >= 2) l.rotation.x = Math.sin(e.walk + i * Math.PI) * .7 * Math.min(1, sp / 2); else l.rotation.x = -1.3 + Math.sin(e.walk * .5 + i) * .1 - (e.atkCd > (d.boss ? 1.2 : .8) ? .6 : 0); } else if (e.type === 'crawler') l.rotation.y = Math.sin(e.walk * 1.5 + i) * .4; else l.rotation.x = Math.sin(e.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * .6 * Math.min(1, sp / 2); });
-    if (e.parts.head && !e.anim) e.parts.head.rotation.x = e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
+    if (e.parts.head && !e.anim) e.parts.head.rotation.x = e.state === 'look' ? -.15 : e.state === 'idle' && d.kind === 'passive' ? .5 + Math.sin(performance.now() / 600) * .2 : 0;
     e.mesh.position.copy(e.pos); e.mesh.rotation.y = e.yaw;
     if (e.wind > 0 || e.lunge > 0) { const f = e.wind > 0 ? -(1 - e.wind / .5) * .22 : (e.lunge -= dt, .35); e.mesh.position.x -= Math.sin(e.yaw) * f; e.mesh.position.z -= Math.cos(e.yaw) * f; e.mesh.rotation.x = e.wind > 0 ? -.18 * (1 - e.wind / .5) : .12; } else e.mesh.rotation.x = 0;
     const L = mobLight(e); for (const m of e.mats) { m.color.copy(m.userData.base).multiplyScalar(L * 1.25); if (e.hurtT > 0) m.color.lerp(tmpC.setRGB(1, .15, .1), .6); else if (e.wind > 0 && (e.wind * 10 | 0) % 2) m.color.lerp(tmpC.setRGB(1, .55, .1), .45); }
