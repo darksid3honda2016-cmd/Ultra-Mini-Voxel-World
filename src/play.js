@@ -251,6 +251,12 @@ function breakBlock(h, ok) {
   const w = game.w, { x, y, z, id } = h, b = BLOCKS[id];
   if (!canEdit(x, y, z)) { toast('This place is protected by the map rules'); return; }
   if (R().canBreak === 'natural' && !b.natural) { toast('Only natural blocks can be broken on this map'); return; }
+  // grass comes off first: the turf drops seeds and plant fibre and leaves the dirt block behind
+  if (id === B.grass) { w.set(x, y, z, B.dirt); dissolve(x, y, z, b, .6); sfx('break', b.tool, b);
+    if (!R().unlimited && ok) { if (Math.random() < .4) spawnDrop(x + .5, y + 1, z + .5, I.wheat_seeds, 1, 0, true); if (Math.random() < .5) spawnDrop(x + .5, y + 1, z + .5, I.fiber, 1, 0, true); }
+    if (b.tool && heldItem() && heldItem().tool && heldItem().tool.type === b.tool) wearTool();
+    const ab = w.get(x, y + 1, z); if (BLOCKS[ab].shape === 'cross' && ab !== B.torch) { w.set(x, y + 1, z, B.air); dissolve(x, y + 1, z, BLOCKS[ab], .6); }
+    objEvent('break', id); return; }
   const spill = [];
   if (isDoor(id)) { for (const dy of [-1, 1]) if (isDoor(w.get(x, y + dy, z))) w.set(x, y + dy, z, B.air); }
   const mk = pk(x, y, z), mach = w.machines.get(mk); if (mach) { spill.push(...mach.s); w.machines.delete(mk); if (invCtx.m === mach) closeInv(); }
