@@ -217,6 +217,14 @@
       "metallicValue": 0,
       "ao": "terrain/basalt_ao.png",
       "height": "terrain/basalt_height.png"
+    },
+    "vegetation.autumn.snow.leaves": {
+      "albedo": "vegetation/autumn_snow_leaves.png",
+      "normal": "vegetation/autumn_snow_leaves_normal.png",
+      "roughness": "vegetation/autumn_snow_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/autumn_snow_leaves_ao.png",
+      "height": "vegetation/autumn_snow_leaves_height.png"
     }
   }
 }

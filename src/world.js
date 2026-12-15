@@ -241,16 +241,19 @@ class World {
         const tc = forest ? .045 : col.bio === 'taiga' || col.bio === 'tundra' ? .03 : col.bio === 'mountain' ? .012 : .005;
         if (inner && r < tc) { // autumn groves in some forests, snowy and bare trees on snow
           const aut = forest && o.n2(wx / 90 + 300, wz / 90 - 120) > .05;
-          if (pine && s === B.snow && r2 < .35) this.bareTree(st, at, lx, y + 1, lz, r2); else if (pine) this.pineTree(st, lx, y + 1, lz, r2, s === B.snow ? B.snow_leaves : B.pine_leaves);
+          if (pine && s === B.snow && r2 < .35) { if (r2 < .14) this.oakTree(st, lx, y + 1, lz, r2, B.autumn_snow_leaves); else this.bareTree(st, at, lx, y + 1, lz, r2); } else if (pine) this.pineTree(st, lx, y + 1, lz, r2, s === B.snow ? B.snow_leaves : B.pine_leaves);
           else { this.oakTree(st, lx, y + 1, lz, r2, aut ? B.autumn_leaves : B.leaves); if (this.gv >= 5 && hash3(wx, y, wz, 4041) < (forest ? .06 : col.bio === 'plains' ? .35 : 0)) this.beeNest(st, at, lx, y + 1, lz, wx, wz); }
           if (aut) for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-2, 0]]) if (hash3(wx + dx, y, wz + dz, 15) < .45 && at(lx + dx, y + 1, lz + dz) === B.air && at(lx + dx, y, lz + dz) === B.grass) st(lx + dx, y + 1, lz + dz, B.mushroom);
           st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
         if (s === B.snow) continue;
         if (forest && inner && r2 < .006) { const ax = r < .5, L = 3 + (r2 * 1000 | 0) % 2; let ok = true; for (let k = 0; k < L; k++) { const a = ax ? lx + k : lx, b = ax ? lz : lz + k; if (a >= CS || b >= CS || top[a + b * CS] !== y || at(a, y + 1, b) !== B.air) ok = false; } if (ok) { for (let k = 0; k < L; k++) st(ax ? lx + k : lx, y + 1, ax ? lz : lz + k, ax ? B.log_x : B.log_z); continue; } }
         const g = forest ? .32 : .22;
-        if (r < g + tc) st(lx, y + 1, lz, B.tallgrass);
-        else if (r < g + tc + .03) st(lx, y + 1, lz, [B.flower_red, B.flower_yellow, B.flower_blue][(r2 * 3) | 0]);
+        const GV = World.GV || (World.GV = [B.tallgrass, B.tallgrass, B.tallgrass, B.grass_short, B.grass_short, B.grass_wild, B.grass_tall]);
+        if (r < g + tc) st(lx, y + 1, lz, GV[(hash3(wx, y, wz, 77) * GV.length) | 0]);
+        else if (r < g + tc + .03) st(lx, y + 1, lz, [B.flower_red, B.flower_yellow, B.flower_blue, B.flower_white][(r2 * 4) | 0]);
         else if (r < g + tc + .036) st(lx, y + 1, lz, B.berry_bush);
+        else if (r < g + tc + .05) st(lx, y + 1, lz, [B.clover, B.weeds, B.leafy_plant, B.fern][(r2 * 4) | 0]);
+        else if (r < g + tc + .058) st(lx, y + 1, lz, r2 < .45 ? B.pebbles : r2 < .7 || !forest ? B.rock_small : B.moss_patch);
         if (this.gv >= 5 && inner && r2 > .996 && (forest || col.bio === 'plains')) { this.boulder(st, at, lx, y, lz, r); continue; }
       } else if (this.gv >= 5 && s === B.sand && col.bio !== 'desert' && y >= SEA && y <= SEA + 3 && inner && r < .012) { this.palmTree(st, at, lx, y + 1, lz, r2); continue;
       } else if (s === B.sand && col.bio === 'desert') {
@@ -608,7 +611,7 @@ class World {
       case 'door': { const T = .16; return id === B.door_cx ? [[0, 0, .42, 1, 1, .58]] : id === B.door_cz ? [[.42, 0, 0, .58, 1, 1]] : id === B.door_ox ? [[0, 0, 0, T, 1, 1]] : [[0, 0, 0, 1, 1, T]]; }
       case 'micro': { const m = this.getMicro(x, y, z); return m ? octBoxes(m) : null; }
       case 'brazier': return [[0, 0, 0, 1, 1, 1]];
-      case 'boxes': return b.boxes;
+      case 'boxes': return (b.solid || sel) ? b.boxes : null;
       default: if (!sel) return null;
         if (b.shape === 'cross') return [[.2, 0, .2, .8, .75, .8]];
         if (b.shape === 'crystal') return [[.12, .05, .12, .88, .85, .88]];
@@ -853,6 +856,7 @@ function* meshGen(w, c, lod, S) {
           quad([B1[i], B1[j], tip, tip], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .999], [(u0 + u1) / 2, .999]], ls, false, false, t, fOf(nz([mid[0] + ax[0] * R * 2, mid[1] + ax[1] * R * 2, mid[2] + ax[2] * R * 2]))); }
       }
     } else if (b.shape === 'cross') {
+      if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .8 : .45)) continue; // extra ground plants: fewer on phone and far away
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .7) continue; // far chunks keep 30% of small plants
       cross(x, y, z, id === B.berry_bush && game.state === 'play' && !berrySeason() ? BLOCKS[B.bush_empty].faces[0] : b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
     } else if (b.shape === 'micro') {
@@ -874,7 +878,7 @@ function* meshGen(w, c, lod, S) {
       else if (b.shape === 'candle') { const T6 = Array(6).fill(tile('torch_iron')), C6 = Array(6).fill(tile('candle_flame'));
         box(x, y, z, [.36, 0, .36], [.64, .04, .64], T6, null, lt); box(x, y, z, [.42, .04, .42], [.58, .3, .58], F6, null, lt); box(x, y, z, [.49, .3, .49], [.51, .34, .51], T6, null, lt); box(x, y, z, [.47, .33, .47], [.53, .42, .53], C6, null, [lt[0], 1]); }
       else if (b.shape === 'charge') box(x, y, z, [.25, 0, .25], [.75, .5, .75], F6, null, lt);
-      else if (b.shape === 'boxes') { for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
+      else if (b.shape === 'boxes') { if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .8 : .45)) continue; for (const q of b.boxes) box(x, y, z, [q[0], q[1], q[2]], [q[3], q[4], q[5]], F6, null, lt); }
       else if (b.shape === 'brazier') { box(x, y, z, [0, 0, 0], [1, 1, 1], F6, cullEdge, lt); }
     }
   }

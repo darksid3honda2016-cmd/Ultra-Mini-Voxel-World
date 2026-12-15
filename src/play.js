@@ -234,7 +234,7 @@ function blockDrops(id, x, y, z) {
   if (k === 'gravel') out.push(r < .32 ? ['flint', 1] : ['gravel', 1]);
   else if (BLOCKS[id].leafy && heldItem() && heldItem().tool && heldItem().tool.type === 'shears') out.push([k, 1]); // shears keep the leaves whole
   else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .06) out.push(['sapling', 1]); if (k === 'leaves' && berrySeason() && Math.random() < .04) out.push(['berries', 1]); }
-  else if (k === 'tallgrass') { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
+  else if (/^(tallgrass|grass_short|grass_tall|grass_wild|clover|weeds|leafy_plant)$/.test(k)) { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
   else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
   else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
   else if (k === 'berry_bush') { if (berrySeason()) out.push(['berries', 2]); out.push(['berry_bush', 1]); }
