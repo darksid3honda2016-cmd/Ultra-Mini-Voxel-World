@@ -1,10 +1,26 @@
 // Desktop wrapper for the PC copy: one window, the game page from disk, no menu bar.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
+// Structures folder next to the game: .json files only, read as text (never run), 2 MB each, 200 files at most.
+const structDir = () => path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'structures');
+function ensureStructDir() {
+  const d = structDir();
+  try { fs.mkdirSync(d, { recursive: true }); const r = path.join(d, 'README.txt'); if (!fs.existsSync(r)) fs.writeFileSync(r, 'Put structure .json files here, then press L in the game. See the Structures guide (structures/README.md in the game files) for the format, a Python example and an AI prompt. The game reads these files as data and never runs scripts.\r\n'); } catch (e) { }
+  return d;
+}
+ipcMain.handle('structs:list', () => {
+  const d = ensureStructDir(), out = [];
+  for (const f of fs.readdirSync(d).filter(f => /\.json$/i.test(f)).slice(0, 200)) {
+    try { const p = path.join(d, f), st = fs.statSync(p); if (st.isFile() && st.size <= 2e6) out.push({ name: f.replace(/\.json$/i, ''), text: fs.readFileSync(p, 'utf8') }); } catch (e) { }
+  }
+  return out;
+});
+ipcMain.handle('structs:open', () => shell.openPath(ensureStructDir()));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.whenReady().then(() => {
   const win = new BrowserWindow({ width: 1600, height: 900, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Ultra Mini Voxel World',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') } });
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());

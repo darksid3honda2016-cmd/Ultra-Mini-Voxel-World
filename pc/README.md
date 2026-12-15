@@ -12,3 +12,6 @@ Open Settings > Texture Library to switch packs and pick 16 to 512 px textures. 
 
 ## Rain and puddles
 Rain now wets the ground block by block: dirt turns to mud, puddles fill low ground and plowed furrows, snow piles up and melts into runoff. Open Settings > Rain and puddles to pick Low, Medium, High or Ultra. See `docs/rain-wet-ground.md`.
+
+## Structures
+Press **L** in the game to build structures made with Python, Claude or ChatGPT, and **U** to undo the last one. See `structures/README.md` for how to make them.
