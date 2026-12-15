@@ -249,6 +249,7 @@ const ITEMS = [], I = {};
 function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 64 }, o); d.id = ITEMS.length; ITEMS.push(d); I[key] = d.id; return d; }
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
+ITEMS[I.lava].name = 'Lava source block'; // creative only: placed, it keeps pouring lava; in survival lava is only a liquid you carry in a bucket
 ITEMS[B.air].hidden = true;
 for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3', 'cooking_pot_lit']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true; ITEMS[B.magma].hidden = true;

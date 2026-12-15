@@ -668,6 +668,12 @@ class World {
       const topC = Math.hypot(a, (c + 1 - .4) * 1.2, b) + hash3(x + a, y + c + 1, z + b, 5) * .7 > R + .6; st(X, y + c, Z, topC ? B.moss_stone : hash3(X, c, Z, 9) < .4 ? B.cobble : B.stone); }
   }
   // ---------- fluids (cellular flow, 7 levels for water) ----------
+  // a mined cell next to lava fills with lava at once, so no gap ever shows under or beside the lava
+  lavaRefill(x, y, z) {
+    if (this.get(x, y, z) !== B.air) return false; let lv = 0, src = false;
+    for (const [dx, dy, dz] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const t = this.get(x + dx, y + dy, z + dz); if (!BLOCKS[t].lava) continue; lv++; if (t === B.lava) src = true; }
+    if (!lv) return false; this.set(x, y, z, src || lv >= 2 ? B.lava : B.lflow1); return true;
+  }
   fluidTick(max = 80) {
     // lava moves on every fifth tick (about one block every 1.5 seconds), so it creeps
     let n = 0; const keys = [...this.fluidQ], lt = (this._ft = (this._ft || 0) + 1) % 5 === 0; this.fluidQ.clear();

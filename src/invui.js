@@ -6,7 +6,7 @@
 // that kind across. Every menu, Settings included, can be driven with the D-pad: it jumps between buttons, sliders, lists
 // and slots, and left/right change the slider or list it is on.
 const IUI = { on: false, foc: null, key: null, rep: 0, dir: '', hold: null, last: null, bulk: false, lastId: -1 };
-const IU_SEL = 'button:not([disabled]),input:not([type=hidden]),select,textarea,[data-g],[data-c],.rec.ok,a[href]';
+const IU_SEL = 'button:not([disabled]),input:not([type=hidden]),select,textarea,[data-g],[data-c],.rec.ok,.rec[data-r],.gent,a[href]';
 (function iuStyle() {
   const RGB = 'conic-gradient(from var(--ia),#22e6ff,#3a6bff,#ff3fd0,#ffb347,#22e6ff)';
   const css = `@property --ia{syntax:'<angle>';inherits:true;initial-value:0deg}
@@ -46,7 +46,8 @@ function iuSetup() {
   inv.addEventListener('dblclick', e => { const t = at(e); if (!t || t[0] === 'out' || t[0] === 'trash') return; e.preventDefault(); if (e.shiftKey) iuBulk(t[0], t[1], IUI.lastId); else if (!P.cursor) iuSend(t[0], t[1], 'empty'); });
 }
 function iuBook() { const on = $('inv').classList.toggle('nobook'); try { localStorage.setItem('umvBook', on ? '0' : '1'); } catch (e) { } $('iuBook').classList.toggle('on', !on); }
-function iuBookInit() { let v = null; try { v = localStorage.getItem('umvBook'); } catch (e) { } const show = v ? v === '1' : innerWidth >= 900; $('inv').classList.toggle('nobook', !show); const b = $('iuBook'); if (b) b.classList.toggle('on', show); }
+// stations always open with the recipe book showing
+function iuBookInit() { let v = null; try { v = localStorage.getItem('umvBook'); } catch (e) { } const show = (typeof station !== 'undefined' && station !== 'hand') || (v ? v === '1' : innerWidth >= 900); $('inv').classList.toggle('nobook', !show); const b = $('iuBook'); if (b) b.classList.toggle('on', show); }
 // send one stack across: 'hot' merges into the hotbar first (from the hotbar: into the bag), 'empty' takes the first empty slot on the other side
 function iuSend(gn, i, mode) {
   const G = grids(), g = G[gn]; if (!g) return false; const s = g.get(i); if (!s) return false;

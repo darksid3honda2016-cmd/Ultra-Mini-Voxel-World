@@ -7,8 +7,8 @@
 // hard night: if you are at your base, three waves of creatures come for it and break through weak walls.
 defI('bow', 'Hunting bow', tl('bow', 0, 1, 1, 240));
 defI('arrow', 'Arrow', {});
-defI('wooden_shield', 'Wooden shield', tl('shield', 0, 1, 1, 160, { block: .6 }));
-defI('iron_shield', 'Iron shield', tl('shield', 0, 1, 2, 480, { block: .82 }));
+defI('wooden_shield', 'Wooden shield', tl('shield', 0, 1, 1, 160, { guard: .6 }));
+defI('iron_shield', 'Iron shield', tl('shield', 0, 1, 2, 480, { guard: .82 }));
 for (const [o, n, ins, st] of [['bow', 1, [['stick', 3], ['fiber', 3]], 'bench'], ['arrow', 4, [['flint', 1], ['stick', 1], ['fiber', 1]], 'hand'], ['wooden_shield', 1, [['planks', 3], ['stick', 1]], 'hand'], ['iron_shield', 1, [['iron_ingot', 2], ['planks', 2], ['hide', 1]], 'bench']])
   RECIPES.push({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st });
 const CB = { draw: -1, held: false, blocking: false, blockT: 0, dodgeT: 0, dodgeCd: 0, dash: [0, 0], touchBlock: false, padPrev: false, padT: 0, told: {}, raid: null, lastRaid: 0, warned: 0, trader: null, tradeT: 0, uiT: 0, hud: null };
@@ -197,7 +197,7 @@ damage = function (n, src, from) {
       const b = cbBlocker(); if (!b) return _cbDamage(n, src, from);
       if (CB.blockT < .28) return cbParry(from);
       if (R().hunger) P.stamina = Math.max(0, P.stamina - 9); cbWearBlock(b); tone(320, .06, 'square', .05, 200);
-      const k = b[0].tool.type === 'shield' ? 1 - b[0].block : .55; if (n * k < .5) { comicScreen('BLOCK!', 'buff'); return; }
+      const k = b[0].tool.type === 'shield' ? 1 - b[0].guard : .55; if (n * k < .5) { comicScreen('BLOCK!', 'buff'); return; }
       return _cbDamage(n * k, src, null);
     }
   }

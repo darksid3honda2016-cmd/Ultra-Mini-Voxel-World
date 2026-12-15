@@ -21,7 +21,7 @@ defI('voidsteel_spear', 'Voidsteel spear', tl('spear', 0, 1, 14, 850, { reach: 5
 defI('iron_rod', 'Iron fishing rod', tl('rod', 4, 1, 1, 520)); defI('voidsteel_rod', 'Voidsteel fishing rod', tl('rod', 5, 1, 1, 900));
 defI('voidsteel_chisel', 'Voidsteel chisel', tl('chisel', 2, 1, 1, 2000, { precise: true }));
 defI('recurve_bow', 'Recurve bow', tl('bow', 0, 1, 2, 380)); defI('iron_bow', 'Iron longbow', tl('bow', 0, 1, 3, 560)); defI('prism_bow', 'Prism bow', tl('bow', 0, 1, 4, 900));
-defI('bronze_shield', 'Bronze shield', tl('shield', 0, 1, 1, 320, { block: .72 })); defI('voidsteel_shield', 'Voidsteel shield', tl('shield', 0, 1, 3, 900, { block: .9 }));
+defI('bronze_shield', 'Bronze shield', tl('shield', 0, 1, 1, 320, { guard: .72 })); defI('voidsteel_shield', 'Voidsteel shield', tl('shield', 0, 1, 3, 900, { guard: .9 }));
 ARMOR_MAT.voidsteel = ['Heavy', 300, 700, 2, 1, 24, 'dmg', 4];
 for (const [s, n] of [['head', 'helm'], ['armor', 'chestplate'], ['legs', 'leggings'], ['feet', 'boots'], ['hands', 'gauntlets']]) defI('voidsteel_' + s, 'Voidsteel ' + n, armI('voidsteel', ['head', 'armor', 'legs', 'feet', 'hands'].indexOf(s)));
 for (const k of ['shardrock', 'prism_core', 'stone_sword', 'flint_shears', 'voidsteel_spear', 'iron_rod', 'voidsteel_rod', 'voidsteel_chisel', 'recurve_bow', 'iron_bow', 'prism_bow', 'bronze_shield', 'voidsteel_shield',

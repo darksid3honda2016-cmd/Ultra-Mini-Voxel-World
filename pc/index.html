@@ -175,6 +175,8 @@ textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px}
 .tbar{width:44px;height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.tbar i{display:block;height:100%;background:#ffb25a}
 .rec.info{cursor:default}.rec .arr2{color:var(--bone2)}
 #bookBox h4{margin:8px 0 4px}
+.ings{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.ing{display:inline-flex;align-items:center;gap:2px;background:rgba(90,200,120,.14);border:1px solid rgba(120,220,140,.45);border-radius:6px;padding:1px 5px 1px 2px;font-size:11px;font-weight:800}.ing img{width:18px;height:18px}.ing em{font-style:normal;font-weight:400;color:var(--bone2);margin-left:3px}.ing.miss{background:rgba(220,70,60,.14);border-color:rgba(230,90,80,.5)}
+.rec.no[data-r]{cursor:pointer;opacity:.62}.rec.lock[data-r]{opacity:.5}.slot .ghi{width:70%;height:70%;opacity:.32;image-rendering:pixelated;filter:grayscale(.3)}.cline{margin:8px 0 0;max-width:340px}
 #hotbar .slot.offh{order:-1;margin-right:8px}
 @media(max-width:560px){#pview{width:48px;height:84px}.slot.big{width:44px;height:44px}.slot.big img{width:30px;height:30px}}
 /* comic pop text and hit marker */
@@ -4896,6 +4898,7 @@ const ITEMS = [], I = {};
 function defI(key, name, o = {}) { const d = Object.assign({ key, name, stack: 64 }, o); d.id = ITEMS.length; ITEMS.push(d); I[key] = d.id; return d; }
 // block items first, same ids as blocks
 for (const b of BLOCKS) defI(b.key, b.name, { block: b.id });
+ITEMS[I.lava].name = 'Lava source block'; // creative only: placed, it keeps pouring lava; in survival lava is only a liquid you carry in a bucket
 ITEMS[B.air].hidden = true;
 for (const k of ['water', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'flow7', 'log_x', 'log_z', 'bush_empty', 'door_cz', 'door_ox', 'door_oz', 'brazier_lit', 'micro', 'charge', 'bedrock', 'seagrass', 'lflow1', 'lflow2', 'lflow3', 'cooking_pot_lit']) ITEMS[B[k]].hidden = true;
 ITEMS[B.door_cx].hidden = true; ITEMS[B.magma].hidden = true;
@@ -6337,6 +6340,12 @@ class World {
       const topC = Math.hypot(a, (c + 1 - .4) * 1.2, b) + hash3(x + a, y + c + 1, z + b, 5) * .7 > R + .6; st(X, y + c, Z, topC ? B.moss_stone : hash3(X, c, Z, 9) < .4 ? B.cobble : B.stone); }
   }
   // ---------- fluids (cellular flow, 7 levels for water) ----------
+  // a mined cell next to lava fills with lava at once, so no gap ever shows under or beside the lava
+  lavaRefill(x, y, z) {
+    if (this.get(x, y, z) !== B.air) return false; let lv = 0, src = false;
+    for (const [dx, dy, dz] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const t = this.get(x + dx, y + dy, z + dz); if (!BLOCKS[t].lava) continue; lv++; if (t === B.lava) src = true; }
+    if (!lv) return false; this.set(x, y, z, src || lv >= 2 ? B.lava : B.lflow1); return true;
+  }
   fluidTick(max = 80) {
     // lava moves on every fifth tick (about one block every 1.5 seconds), so it creeps
     let n = 0; const keys = [...this.fluidQ], lt = (this._ft = (this._ft || 0) + 1) % 5 === 0; this.fluidQ.clear();
@@ -7309,8 +7318,7 @@ function wildlife(s) {
   if (night && !s.rain) {
     if (bio !== 'tundra' && bio !== 'mountain' && bio !== 'desert' || Math.random() < .2) { // crickets: quick pulse trains, a few of them at slightly different pitches
       const n = 2 + (Math.random() * 3 | 0); for (let c = 0; c < n; c++) { const f = 4300 + c * 260 + Math.random() * 120, d0 = Math.random() * .9; for (let i = 0; i < 3; i++) btone(f, .022, .007, null, d0 + i * .04); } }
-    if ((bio === 'swamp' || bio === 'jungle' || s.y < SEA + 4) && Math.random() < .45) { const f = 110 + Math.random() * 60; for (let i = 0; i < 2; i++) { const ctx = AU.ctx, t = ctx.currentTime + i * .28, o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .7, t + .18); fl.type = 'lowpass'; fl.frequency.value = 600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.03, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + .2); o.connect(fl).connect(g).connect(AU.master); o.start(t); o.stop(t + .25); } }
-    if ((bio === 'forest' || bio === 'taiga') && Math.random() < .08) { btone(420, .32, .03, 380, 0); btone(420, .5, .03, 360, .45); }
+    // (the old night croak and owl hoot came from no creature: real frogs now call through mobvoice.js and the owl was taken out)
   }
 }
 // windy places: wind is louder on peaks, tundra and the shore, and gusts follow the weather's wind strength
@@ -7942,7 +7950,7 @@ function breakBlock(h, ok) {
   const mk = pk(x, y, z), mach = w.machines.get(mk); if (mach) { spill.push(...mach.s); w.machines.delete(mk); if (invCtx.m === mach) closeInv(); }
   if (id === B.micro) { const m = w.getMicro(x, y, z), vol = new Map(); if (m) octEach(m, (mid, a, b, c, sz) => { if (mid) vol.set(mid, (vol.get(mid) || 0) + sz * sz * sz); });
     if (!R().unlimited && ok) for (const [mid, v] of vol) if (v > .004) for (const [k, n] of blockDrops(mid, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], Math.max(1, Math.round(n * v * (BLOCKS[mid].light ? 3 : 1))), 0, true); }
-  w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) });
+  w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) }); if (id !== B.seagrass) w.lavaRefill(x, y, z);
   if ((id === B.campfire || id === B.bed) && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your ' + (id === B.bed ? 'bed' : 'campfire') + ' is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
   sfx('break', b.tool, b);
@@ -7977,7 +7985,8 @@ function freeForPlace(x, y, z, solid) {
 }
 function place(h) {
   const w = game.w, it = heldItem(); if (!it) return false;
-  if (it.block !== undefined && BLOCKS[it.block].liquid && !BLOCKS[it.block].lava) { toast('Water can be collected but not placed'); return false; } // creative lava places and flows; water never places
+  if (it.block !== undefined && BLOCKS[it.block].liquid && !BLOCKS[it.block].lava) { toast('Water can be collected but not placed'); return false; }
+  if (it.block !== undefined && BLOCKS[it.block].lava && !R().unlimited) { toast('Lava is a liquid here. Scoop it with an empty bucket'); return false; } // survival: lava only moves by bucket; creative keeps the lava source block // creative lava places and flows; water never places
   if (it.door) {
     const [x, y, z] = [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
     if (!canEdit(x, y, z, true) || !freeForPlace(x, y, z, true) || !freeForPlace(x, y + 1, z, true)) return false;
@@ -8035,7 +8044,7 @@ function brush(h, kind) {
   const cells = []; for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) if (x * x + y * y + z * z <= r * r + .5) cells.push([c[0] + x, c[1] + y, c[2] + z]);
   const solid = (x, y, z) => { const id = w.get(x, y, z); return isOpq(id); };
   if (kind === 'raise') for (const [x, y, z] of cells) { if (w.get(x, y, z) === B.air || isLiquid(w.get(x, y, z))) w.set(x, y, z, mat); }
-  if (kind === 'dig') for (const [x, y, z] of cells) { const id = w.get(x, y, z); if (id !== B.bedrock && id !== B.air) w.set(x, y, z, B.air); }
+  if (kind === 'dig') for (const [x, y, z] of cells) { const id = w.get(x, y, z); if (id !== B.bedrock && id !== B.air) { w.set(x, y, z, B.air); w.lavaRefill(x, y, z); } }
   if (kind === 'paint') for (const [x, y, z] of cells) { if (isOpq(w.get(x, y, z))) w.set(x, y, z, mat); }
   if (kind === 'moss') for (const [x, y, z] of cells) { const id = w.get(x, y, z); if (id === B.stone_bricks || id === B.cracked_bricks) w.set(x, y, z, B.mossy_bricks); else if ([B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone].includes(id)) w.set(x, y, z, B.moss_stone); else if (id === B.dirt) w.set(x, y, z, B.grass); }
   if (kind === 'smooth') { const ch = []; for (const [x, y, z] of cells) { let n = 0, tally = {}; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) { const id = w.get(x + a, y + b, z + e); if (isOpq(id)) { n++; tally[id] = (tally[id] || 0) + 1; } } const s = solid(x, y, z); if (s && n < 10) ch.push([x, y, z, B.air]); else if (!s && n > 17) { const best = +Object.entries(tally).sort((p, q) => q[1] - p[1])[0][0]; ch.push([x, y, z, best]); } } for (const [x, y, z, id] of ch) if (w.get(x, y, z) !== B.bedrock) w.set(x, y, z, id); }
@@ -8360,7 +8369,7 @@ const showCat = () => R().unlimited && !invCtx.chest && !invCtx.m && station ===
 function openInv(ctx) {
   invCtx = ctx; game.state = 'ui'; if (document.pointerLockElement) document.exitPointerLock();
   mouse.l = mouse.r = false; touch.mine = false; drag = null; hover = null;
-  station = ctx.station || 'hand'; invCtx.grid = Array(CRAFT_N[station] || 4).fill(null);
+  station = ctx.station || 'hand'; invCtx.grid = Array(CRAFT_N[station] || 4).fill(null); invCtx.ghost = null;
   if (ctx.chest) { const w = game.w; if (!w.chests.has(ctx.chest)) { w.chests.set(ctx.chest, rollLoot(ctx.chest)); } }
   $('catBox').classList.toggle('hide', !showCat()); $('bookBox').classList.toggle('hide', !!ctx.chest);
   $('inv').classList.remove('hide'); renderInv();
@@ -8502,7 +8511,7 @@ function gearHTML(it) { // stat lines for one piece
 }
 function renderTop() {
   const G = grids(); let h = '';
-  const S = (gn, i, ph) => { const s = G[gn].get(i); return `<div class="slot${!s && ph ? ' ghost' : ''}" data-g="${gn}" data-i="${i}"${ph ? ` data-ph="${ph}"` : ''}>${slotHTML(s)}</div>`; };
+  const S = (gn, i, ph) => { const s = G[gn].get(i), gh = !s && gn === 'craft' && ghostAt(i); return `<div class="slot${!s && ph ? ' ghost' : ''}" data-g="${gn}" data-i="${i}"${ph ? ` data-ph="${ph}"` : ''}>${gh ? `<img class="ghi" src="${itemIcon(gh)}" alt="">` : slotHTML(s)}</div>`; };
   const N = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
   if (invCtx.chest) h = `<h3>Chest</h3><div class="sgrid">${N(G.chest.n, i => S('chest', i))}</div>`;
   else if (invCtx.m) {
@@ -8513,7 +8522,7 @@ function renderTop() {
     else { const T = m.t === 'fire' ? COOK : DRY, rate = m.t === 'rack' ? rackRate(m) : 1;
       h = `<h3>${m.t === 'fire' ? 'Campfire' : 'Meat drying rack'}</h3><div class="mrow">${N(4, i => { const s = m.s[i], r = s && T[s.id]; return `<div class="mcell">${S('m', i, m.t === 'fire' ? 'Food' : 'Meat')}<div class="tbar"><i style="width:${r ? m.tm[i] / r[1] * 100 : s ? 100 : 0}%"></i></div></div>`; })}</div>`
         + `<p class="note">${m.t === 'fire' ? 'Cooks raw meat, and slowly chars logs into coal. Stand close to keep warm.' : rate > 1 ? 'Drying fast in the sun.' : rate < 1 ? 'Rain is slowing the drying.' : 'Raw meat turns into jerky. It dries faster in open sun.'}</p>`; }
-  } else if (CRAFT_N[station]) h = `<h3>${STATIONS[station]}</h3><div class="cg"><div class="g3">${N(9, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div>`;
+  } else if (CRAFT_N[station]) h = `<h3>${STATIONS[station]}</h3><div class="cg"><div class="g3">${N(9, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div>${craftLine()}`;
   else h = `<div class="pl"><div class="armc">${N(5, i => S('armor', i, ['Head', 'Chest', 'Legs', 'Feet', 'Hands'][i]))}</div><canvas id="pview" width="64" height="112"></canvas><div class="offc">${S('off', 0, 'Off hand')}</div><div class="cg"><div class="g2">${N(4, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div></div>${(g => `<div class="gtot">Armor <b>${g.armor}</b> (blocks ${armorPct()}%) · ${g.cls} <b>${g.weight}</b> · Cold ${resBar(Math.round(g.cold / 4))} +${g.cold} · Heat ${resBar(Math.round(g.heat / 3))} ${g.heat >= 0 ? '+' : ''}${g.heat}${g.dmg ? ' · +' + g.dmg + '% damage' : ''}${g.stam ? ' · +' + g.stam + '% stamina' : ''}${g.cool ? ' · ' + g.cool + '% less thirst' : ''}</div>`)(gearStats())}<p class="note">Wear gear in the five slots on the left. Hide keeps you warm, woven fiber keeps you cool, metal protects most but is heavy and hot. Off hand: a torch there lights your way.</p>`;
   $('topBox').innerHTML = h; const cv = $('pview'); if (cv) drawPlayerView(cv);
 }
@@ -8541,12 +8550,23 @@ function renderInv() {
   renderBook(); invDirty();
 }
 function bookTimes(T, unit) { return Object.entries(T).map(([a, r]) => `<div class="rec info"><img src="${itemIcon(+a)}" alt=""><span class="arr2">&#10140;</span><img src="${itemIcon(r[0])}" alt=""><div class="nm">${ITEMS[r[0]].name}<small>from ${ITEMS[+a].name.toLowerCase()}, ${r[r.length - 1]} s${unit || ''}</small></div></div>`).join(''); }
+// recipe book helpers: material chips (green when you have enough), the faint preview in the grid, and a line saying what the grid makes
+function ingHTML(r, have) { return '<span class="ings">' + r.ins.map(([id, n]) => { const h = have(id), ok = R().unlimited || h >= n; return `<span class="ing${ok ? '' : ' miss'}" title="${ITEMS[id].name}"><img src="${itemIcon(id)}" alt="">${n}<em>${ITEMS[id].name}${R().unlimited ? '' : ' ' + Math.min(h, 999) + '/' + n}</em></span>`; }).join('') + '</span>'; }
+function ghostAt(i) { const r = invCtx.ghost; if (!r || invCtx.m || invCtx.chest) return null; const f = r.ins.flatMap(([id, n]) => Array(n).fill(id)); return f[i] || null; }
+function craftLine() {
+  const r = craftMatch(), g = invCtx.ghost;
+  if (r) return `<p class="note cline">Makes <b>${ITEMS[r.out].name}${r.n > 1 ? ' x' + r.n : ''}</b>. Take it from the result slot, or Shift-click it to make as many as you can.</p>`;
+  if (g) return `<p class="note cline">Preview: <b>${ITEMS[g.out].name}</b> needs ${g.ins.map(([id, n]) => n + ' ' + ITEMS[id].name.toLowerCase()).join(', ')}${g.st !== 'hand' && !gridStations().includes(g.st) ? ' at a ' + STATIONS[g.st].toLowerCase() : ''}. Pick a green recipe to fill the grid for you.</p>`;
+  return '<p class="note cline">Put materials in the grid, or pick a recipe in the book on the right to fill it. Grey recipes show what you still need.</p>';
+}
+function potBook() { return POT_R.map(r => `<div class="rec info"><img src="${itemIcon(I[r[0]])}" alt=""><div class="nm">${ITEMS[I[r[0]]].name}${r[1] > 1 ? ' x' + r[1] : ''}<small>${Object.entries(r[3]).map(([k, n]) => (n > 1 ? n + ' ' : '') + POT_NAME(k)).join(', ')}, a water bucket and fuel, ${r[2]} s</small></div></div>`).join(''); }
 function renderBook() {
   const box = $('recipes'), q = ($('bookQ').value || '').toLowerCase();
   if (invCtx.chest) { box.innerHTML = ''; return; }
   if (invCtx.m) {
     const m = invCtx.m;
     box.innerHTML = m.t === 'kiln' ? bookTimes(SMELT) + `<h4>Fuel</h4>` + Object.entries(FUEL).map(([a, f]) => `<div class="rec info"><img src="${itemIcon(+a)}" alt=""><div class="nm">${ITEMS[+a].name}<small>smelts ${f} item${f === 1 ? '' : 's'}</small></div></div>`).join('')
+      : m.t === 'pot' ? potBook()
       : bookTimes(m.t === 'fire' ? COOK : DRY, m.t === 'rack' ? ' in shade, half that in sun' : '');
     return;
   }
@@ -8554,9 +8574,9 @@ function renderBook() {
   const list = RECIPES.filter(r => sts.includes(r.st) && (!q || ITEMS[r.out].name.toLowerCase().includes(q)));
   box.innerHTML = list.map(r => {
     const known = R().unlimited || r.ins.some(([id]) => P.known.has(id)) || P.known.has(r.out);
-    if (!known) return `<div class="rec no lock"><img src="${itemIcon(r.out)}" style="filter:brightness(0)" alt=""><div class="nm">Undiscovered recipe<small>Find one of its materials first</small></div></div>`;
+    if (!known) return `<div class="rec no lock" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" style="filter:brightness(0)" alt=""><div class="nm">Undiscovered recipe<small>Find one of these to unlock it</small>${ingHTML(r, have)}</div></div>`;
     const ok = R().unlimited || r.ins.every(([id, n]) => have(id) >= n);
-    return `<div class="rec ${ok ? 'ok' : 'no'}" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" alt=""><div class="nm">${ITEMS[r.out].name + (r.n > 1 ? ' x' + r.n : '')}<small>${r.ins.map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()} (${have(id)})`).join(', ')}</small>${ITEMS[r.out].armor ? gearHTML(ITEMS[r.out]) : ''}</div></div>`;
+    return `<div class="rec ${ok ? 'ok' : 'no'}" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" alt=""><div class="nm">${ITEMS[r.out].name + (r.n > 1 ? ' x' + r.n : '')}<small>${r.st === 'hand' ? 'By hand, or at any workbench' : 'At a ' + STATIONS[r.st].toLowerCase()}</small>${ingHTML(r, have)}${ITEMS[r.out].armor ? gearHTML(ITEMS[r.out]) : ''}</div></div>`;
   }).join('') || '<p class="note">Nothing to make here yet.</p>';
 }
 function renderCat() {
@@ -8608,7 +8628,7 @@ function setupInvUI() {
       slotClick(t[0], t[1], false, true);
     } else { lastTap = { g: t[0], i: t[1], at: now }; slotClick(t[0], t[1], false, false); }
   }, { passive: false });
-  $('recipes').addEventListener('click', e => { const d = e.target.closest('.rec.ok'); if (d) fillGrid(RECIPES[+d.dataset.r], e.shiftKey); });
+  $('recipes').addEventListener('click', e => { const d = e.target.closest('.rec.ok'); if (d) { invCtx.ghost = null; fillGrid(RECIPES[+d.dataset.r], e.shiftKey); return; } const g = e.target.closest('.rec[data-r]'); if (g) { invCtx.ghost = RECIPES[+g.dataset.r]; renderInv(); } });
   $('bookQ').addEventListener('input', renderBook);
   $('catQ').addEventListener('input', renderCat);
   $('ctabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { invTab = b.dataset.t; renderCat(); renderTop(); } });
@@ -10135,8 +10155,8 @@ deleteWorld = function (id) { LS.del('umv_x_' + id); return _wlDelete(id); };
 // hard night: if you are at your base, three waves of creatures come for it and break through weak walls.
 defI('bow', 'Hunting bow', tl('bow', 0, 1, 1, 240));
 defI('arrow', 'Arrow', {});
-defI('wooden_shield', 'Wooden shield', tl('shield', 0, 1, 1, 160, { block: .6 }));
-defI('iron_shield', 'Iron shield', tl('shield', 0, 1, 2, 480, { block: .82 }));
+defI('wooden_shield', 'Wooden shield', tl('shield', 0, 1, 1, 160, { guard: .6 }));
+defI('iron_shield', 'Iron shield', tl('shield', 0, 1, 2, 480, { guard: .82 }));
 for (const [o, n, ins, st] of [['bow', 1, [['stick', 3], ['fiber', 3]], 'bench'], ['arrow', 4, [['flint', 1], ['stick', 1], ['fiber', 1]], 'hand'], ['wooden_shield', 1, [['planks', 3], ['stick', 1]], 'hand'], ['iron_shield', 1, [['iron_ingot', 2], ['planks', 2], ['hide', 1]], 'bench']])
   RECIPES.push({ out: I[o], n, ins: ins.map(([k, c]) => [I[k], c]), st });
 const CB = { draw: -1, held: false, blocking: false, blockT: 0, dodgeT: 0, dodgeCd: 0, dash: [0, 0], touchBlock: false, padPrev: false, padT: 0, told: {}, raid: null, lastRaid: 0, warned: 0, trader: null, tradeT: 0, uiT: 0, hud: null };
@@ -10325,7 +10345,7 @@ damage = function (n, src, from) {
       const b = cbBlocker(); if (!b) return _cbDamage(n, src, from);
       if (CB.blockT < .28) return cbParry(from);
       if (R().hunger) P.stamina = Math.max(0, P.stamina - 9); cbWearBlock(b); tone(320, .06, 'square', .05, 200);
-      const k = b[0].tool.type === 'shield' ? 1 - b[0].block : .55; if (n * k < .5) { comicScreen('BLOCK!', 'buff'); return; }
+      const k = b[0].tool.type === 'shield' ? 1 - b[0].guard : .55; if (n * k < .5) { comicScreen('BLOCK!', 'buff'); return; }
       return _cbDamage(n * k, src, null);
     }
   }
@@ -14975,7 +14995,7 @@ defI('voidsteel_spear', 'Voidsteel spear', tl('spear', 0, 1, 14, 850, { reach: 5
 defI('iron_rod', 'Iron fishing rod', tl('rod', 4, 1, 1, 520)); defI('voidsteel_rod', 'Voidsteel fishing rod', tl('rod', 5, 1, 1, 900));
 defI('voidsteel_chisel', 'Voidsteel chisel', tl('chisel', 2, 1, 1, 2000, { precise: true }));
 defI('recurve_bow', 'Recurve bow', tl('bow', 0, 1, 2, 380)); defI('iron_bow', 'Iron longbow', tl('bow', 0, 1, 3, 560)); defI('prism_bow', 'Prism bow', tl('bow', 0, 1, 4, 900));
-defI('bronze_shield', 'Bronze shield', tl('shield', 0, 1, 1, 320, { block: .72 })); defI('voidsteel_shield', 'Voidsteel shield', tl('shield', 0, 1, 3, 900, { block: .9 }));
+defI('bronze_shield', 'Bronze shield', tl('shield', 0, 1, 1, 320, { guard: .72 })); defI('voidsteel_shield', 'Voidsteel shield', tl('shield', 0, 1, 3, 900, { guard: .9 }));
 ARMOR_MAT.voidsteel = ['Heavy', 300, 700, 2, 1, 24, 'dmg', 4];
 for (const [s, n] of [['head', 'helm'], ['armor', 'chestplate'], ['legs', 'leggings'], ['feet', 'boots'], ['hands', 'gauntlets']]) defI('voidsteel_' + s, 'Voidsteel ' + n, armI('voidsteel', ['head', 'armor', 'legs', 'feet', 'hands'].indexOf(s)));
 for (const k of ['shardrock', 'prism_core', 'stone_sword', 'flint_shears', 'voidsteel_spear', 'iron_rod', 'voidsteel_rod', 'voidsteel_chisel', 'recurve_bow', 'iron_bow', 'prism_bow', 'bronze_shield', 'voidsteel_shield',
@@ -15686,6 +15706,147 @@ if (EDITION === 'pc' && !MOBILE) (function () {
   });
   window.umvStructParse = parse;
 })();
+// ---------- Beginner guide (PC): a searchable master list in the main menu and the pause menu ----------
+// Every recipe, forge, campfire, drying rack and cooking pot list is read from the live tables (RECIPES, SMELT, FUEL,
+// COOK, DRY, POT_R), so the guide can never fall behind the game. Hand-written parts cover what tables can't say.
+// Each entry is a button, so a controller's D-pad walks through it like any other menu.
+const GUIDE = { tab: 'start', from: 'title', built: false };
+const GD_TABS = [['start', 'Start here'], ['controls', 'Controls'], ['craft', 'Crafting recipes'], ['stations', 'Stations and cooking'], ['mats', 'Materials and uses'], ['harvest', 'Harvesting'], ['survive', 'Survival tips']];
+const GD_GROUPS = ['Tools and weapons', 'Armor', 'Stations and furniture', 'Light', 'Materials', 'Building blocks', 'Leaves', 'Defense', 'Potions and dyes', 'Special and holiday'];
+function gdGroup(it) {
+  const k = it.key;
+  if (it.armor) return 'Armor';
+  if (/xmas|candy|gingerbread|icing|present|ornament|wreath|snowman|garland|pumpkin|jack_o|grave|cobweb|old_fence|hay|crystal_|honey|bee|wax|copper_block|exposed|weathered|oxidized|cosmic|pearl|void/.test(k)) return 'Special and holiday';
+  if (it.tool || it.brush || it.weapon || it.dmg || /sword|axe|pick|shovel|hoe|scythe|sickle|hammer|knife|shears|chisel|club|spear|bow|arrow|sling|rod|shield|bucket/.test(k)) return 'Tools and weapons';
+  if (/dye|potion|tonic|vial|elixir|brew|salve|bandage|soap|remedy/.test(k)) return 'Potions and dyes';
+  if (/spike|trap|barricade|blast|charge|palisade|wall_/.test(k)) return 'Defense';
+  if (/leaves|foliage/.test(k)) return 'Leaves';
+  if (/torch|lamp|lantern|candle/.test(k) || (it.block !== undefined && BLOCKS[it.block].light > 0)) return 'Light';
+  if (/bench|kiln|forge|rack|pot|chest|barrel|crate|bed|door|table|chair|shelf|rug|ladder|sign|campfire|fence|gate|trapdoor/.test(k)) return 'Stations and furniture';
+  if (it.block !== undefined) return 'Building blocks';
+  return 'Materials';
+}
+const gdN = id => ITEMS[id] ? ITEMS[id].name : '?';
+const gdIco = id => { try { return ITEMS[id] ? `<img src="${itemIcon(id)}" alt="">` : ''; } catch (e) { return ''; } };
+const gdOK = r => ITEMS[r.out] && r.ins.every(([id]) => ITEMS[id]); // skip anything this edition doesn't have
+const gdEsc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// one entry: icon, title, detail; q is the text the search box looks through
+const gdEnt = (ico, title, det, q) => `<button class="gent" data-q="${gdEsc((q || title + ' ' + det).toLowerCase().replace(/<[^>]+>/g, ''))}">${ico || ''}<span><b>${title}</b><small>${det}</small></span></button>`;
+const gdIng = ins => ins.map(([id, n]) => `${n} ${gdN(id).toLowerCase()}`).join(', ');
+const gdWhere = st => st === 'hand' ? 'by hand (or at any workbench)' : 'at a ' + STATIONS[st].toLowerCase();
+function gdPotIng(k) { return k === 'fish' ? 'any fish' : I[k] !== undefined ? gdN(I[k]).toLowerCase() : k; }
+
+function gdCraft() {
+  const by = {}; for (const g of GD_GROUPS) by[g] = [];
+  for (const r of RECIPES) if (gdOK(r)) by[gdGroup(ITEMS[r.out])].push(r);
+  return GD_GROUPS.filter(g => by[g].length).map(g => `<h4>${g} <i>${by[g].length}</i></h4>` + by[g].sort((a, b) => gdN(a.out).localeCompare(gdN(b.out)))
+    .map(r => gdEnt(gdIco(r.out), gdN(r.out) + (r.n > 1 ? ' x' + r.n : ''), `${gdIng(r.ins)}, ${gdWhere(r.st)}`)).join('')).join('')
+    + `<h4>Cooking pot <i>${POT_R.length}</i></h4>` + POT_R.map(r => gdEnt(gdIco(I[r[0]]), gdN(I[r[0]]) + (r[1] > 1 ? ' x' + r[1] : ''), `${Object.entries(r[3]).map(([k, n]) => n + ' ' + gdPotIng(k)).join(', ')}, plus a water bucket and fuel, in a cooking pot (${r[2]} s)`)).join('');
+}
+function gdStations() {
+  const t = (T, verb) => Object.entries(T).map(([a, r]) => gdEnt(gdIco(+a), `${gdN(+a)} → ${gdN(r[0])}${r.length > 2 && r[1] > 1 ? ' x' + r[1] : ''}`, `${verb}, ${r[r.length - 1]} seconds`)).join('');
+  return `<p class="note">You craft most things by hand in the bag (2 by 2 grid). Bigger things need a 3 by 3 grid at a workbench. Stand next to a station and use it to open its screen. The recipe book on the right of every station shows what it can make and what you still need; pick a recipe to fill the grid.</p>`
+    + gdEnt('', 'Workbench', 'Made from 4 planks. Opens a 3 by 3 grid with every hand recipe plus the workbench ones: better tools, armor, furniture, building blocks.')
+    + gdEnt('', 'Chemist bench', 'Opens its own 3 by 3 grid for dyes, potions and tonics.')
+    + gdEnt('', 'Forge', 'Top slot takes what to smelt, bottom slot takes fuel, the result comes out on the right. Ore becomes ingots, sand becomes glass, logs char into coal.')
+    + gdEnt('', 'Campfire', 'Four slots that cook raw food, and slowly char logs into coal. Stand close to keep warm at night and in winter.')
+    + gdEnt('', 'Meat drying rack', 'Raw meat slowly turns into jerky, which keeps well. It dries faster in open sun and slower in rain.')
+    + gdEnt('', 'Cooking pot', 'Three food slots, a water slot and a fuel slot. Each recipe needs a water bucket and firewood or coal. A bucket of snow melts into water here.')
+    + `<h4>Forge: smelting</h4>` + t(SMELT, 'in the forge')
+    + `<h4>Forge: fuel</h4>` + Object.entries(FUEL).map(([a, f]) => gdEnt(gdIco(+a), gdN(+a), `smelts ${f} item${f === 1 ? '' : 's'} per piece`)).join('')
+    + `<h4>Campfire: cooking</h4>` + t(COOK, 'on a campfire')
+    + `<h4>Drying rack</h4>` + t(DRY, 'in shade (about half that in sun)');
+}
+function gdMats() {
+  const use = new Map(), from = new Map(), add = (m, id, t) => { if (id === undefined) return; if (!m.has(id)) m.set(id, new Set()); m.get(id).add(t); };
+  for (const r of RECIPES) { if (!gdOK(r)) continue; for (const [id] of r.ins) add(use, id, gdN(r.out)); add(from, r.out, `crafting (${gdIng(r.ins)})`); }
+  for (const [a, r] of Object.entries(SMELT)) { add(use, +a, 'forge → ' + gdN(r[0])); add(from, r[0], 'smelting ' + gdN(+a).toLowerCase()); }
+  for (const [a, r] of Object.entries(COOK)) { add(use, +a, 'campfire → ' + gdN(r[0])); add(from, r[0], 'cooking ' + gdN(+a).toLowerCase() + ' on a campfire'); }
+  for (const [a, r] of Object.entries(DRY)) { add(use, +a, 'drying rack → ' + gdN(r[0])); add(from, r[0], 'drying ' + gdN(+a).toLowerCase()); }
+  for (const a of Object.keys(FUEL)) add(use, +a, 'forge and pot fuel');
+  for (const r of POT_R) { for (const k of Object.keys(r[3])) if (I[k] !== undefined) add(use, I[k], 'cooking pot → ' + gdN(I[r[0]])); add(from, I[r[0]], 'the cooking pot'); }
+  for (const b of BLOCKS) if (b.drop && b.drop !== b.key && I[b.drop] !== undefined && b.name) add(from, I[b.drop], 'mining ' + b.name.toLowerCase());
+  for (const [k, t] of [['flint', 'gravel (about 1 in 3)'], ['fiber', 'tall grass and plants'], ['wheat_seeds', 'tall grass and wheat'], ['stick', 'leaves and dead bushes'], ['thatch', 'trees (more with a pickaxe)'], ['sapling', 'oak leaves'], ['berries', 'berry bushes in season'], ['moss_clump', 'mossy stone and mossy bricks'], ['kelp', 'seagrass'], ['wheat', 'ripe wheat'], ['log', 'trees']]) if (I[k] !== undefined) add(from, I[k], t);
+  const ids = [...new Set([...use.keys(), ...from.keys()])].filter(id => ITEMS[id]).sort((a, b) => gdN(a).localeCompare(gdN(b)));
+  return `<p class="note">${ids.length} items. "From" says how you get it, "Used for" says what it turns into.</p>` + ids.map(id => {
+    const f = from.has(id) ? [...from.get(id)].slice(0, 4).join('; ') : 'found in the world', u = use.has(id) ? [...use.get(id)] : [];
+    return gdEnt(gdIco(id), gdN(id), `From: ${f}.${u.length ? ' Used for: ' + u.slice(0, 10).join(', ') + (u.length > 10 ? ' and ' + (u.length - 10) + ' more' : '') + '.' : ''}`);
+  }).join('');
+}
+const GD_TEXT = {
+  start: [['Your first day', 'Punch a tree for logs (hold mine). Turn logs into planks, planks into sticks, and 4 planks into a workbench. Pick up gravel for flint and pull tall grass for plant fiber.'],
+    ['First tools', 'Flint, a stick and fiber make a flint axe by hand. At the workbench make a pickaxe, a shovel and a sword. Stone and metal tools mine faster and last longer.'],
+    ['Before night', 'Make torches (a stick and fiber, or a stick and coal) and a campfire (2 logs, a stick and flint). Build a small shelter with a roof. Creatures come out in the dark.'],
+    ['Food and water', 'Hunt animals for raw meat and cook it on a campfire. Drink at water with an empty hand, or fill a glass vial to carry. Berries, bread and stews keep you going.'],
+    ['Metal', 'Dig down for ore: coal near the top, copper and tin in the middle, iron lower, crystal and voidsteel at the bottom. Smelt ore in a forge with coal or logs as fuel.'],
+    ['Recipes unlock as you go', 'A recipe shows its name once you pick up one of its materials. Locked recipes in the book still show the materials to look for.'],
+    ['Game modes', 'Survival has hunger, thirst, cold and creatures. Hardcore is one life. Creative gives every item, flight and terrain brushes.']],
+  harvest: [['Trees: axe or pickaxe', 'An axe gives logs most of the time with a little thatch. A pickaxe strips the bark: fewer logs, more thatch (for roofs and fuel). By hand you get logs slowly.'],
+    ['Wheat: scythe or hand', 'By hand ripe wheat comes off one plant at a time. A scythe cuts the ripe wheat around it in a 3 by 3 sweep and gives an extra wheat each. A sickle harvests and replants.'],
+    ['Grass and plants', 'Tall grass gives plant fiber and sometimes wheat seeds. Grass on top of dirt comes off first as turf, leaving the dirt.'],
+    ['Leaves', 'Leaves drop sticks, oak leaves sometimes a sapling or berries in season. Shears keep the leaf block whole.'],
+    ['Vines', 'Vines drop themselves. Hang them on any block as decoration. Pumpkin vines drop nothing.'],
+    ['Gravel and stone', 'Gravel gives flint about a third of the time. Stone needs a pickaxe; mossy stone also drops a moss clump. Harder ores need a better pickaxe (iron for crystal).'],
+    ['Water and lava', 'An empty bucket scoops still water or lava. Water cannot be placed; lava pours back out of a lava bucket and flows. If you mine a block next to lava, lava fills the hole straight away.'],
+    ['Animals', 'Animals drop raw meat, hide and more. A knife skins extra hide and meat.']],
+  survive: [['Health, hunger, thirst', 'Eat and drink to keep the bars up. Cooked food fills more than raw. Bandages (4 plant fiber) heal.'],
+    ['Cold and heat', 'Winter, peaks and night are cold: wear hide or fiber clothes, stand by fire, build walls and a roof. In deserts and heat waves find shade and water.'],
+    ['A safe home', 'Stone foundations stop night creatures spawning nearby. Spike traps hurt monsters that walk over them. A bed sets your return point and skips the night.'],
+    ['Lava', 'Lava burns fast and sets you alight; jump into water to put it out. Items dropped in lava burn up. In survival lava is only a liquid you carry in a bucket. In creative you also get a lava source block that keeps pouring lava where you place it.'],
+    ['Fuel', 'Coal burns longest. Logs, planks, sticks and thatch also burn. Rare ember cores and ember crystals burn for a very long time.'],
+    ['Skills and journal', 'Mining, woodcutting, farming, combat and taming level up as you use them. Press J for the journal: quests, milestones and skill levels. Press M for the map and waypoints.'],
+    ['Structures (PC)', 'Press L to import a saved structure file and place it; press U to undo the last placed structure.'],
+    ['Third person (PC)', 'Press F5 (or the eye button, or the controller View button) to switch between first person and two third-person views.']]
+};
+function gdControls() {
+  const P2 = PAD_LBL.ps, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [P2[7], 'Mine and attack'], [P2[6], 'Use and place'], [P2[0], 'Jump, twice to fly in creative'], [P2[1], 'Tap to dodge, hold to sneak'], [P2[10], 'Sprint'], [P2[11], 'Pick the block you look at'], [P2[4] + ' ' + P2[5], 'Change hotbar slot'], [P2[3], 'Bag and crafting'], [P2[8], 'Journal'], [P2[2], 'Drop one item'], ['Touchpad', 'Map'], [P2[9], 'Pause'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['In the bag', P2[4] + ' shows or hides the recipe book; D-pad jumps between slots; hold ' + P2[0] + ' to send to the hotbar']];
+  const help = document.querySelector('#help .keys');
+  let keys = ''; if (help) { const k = help.querySelectorAll('kbd'); k.forEach(e => { const s = e.nextElementSibling; keys += gdEnt('', e.textContent, s ? s.textContent : ''); }); }
+  return `<h4>Keyboard and mouse</h4>${keys}${gdEnt('', 'L and U', 'Import a structure file, undo the last placed structure')}${gdEnt('', 'F5', 'Third-person view')}<h4>PlayStation DualSense</h4>` + rows.map(r => gdEnt('', r[0], r[1])).join('');
+}
+function gdBody(tab) {
+  if (tab === 'controls') return gdControls();
+  if (tab === 'craft') return `<p class="note">Every recipe in the game, ${RECIPES.length + POT_R.length} in all. "By hand" recipes also work at a workbench.</p>` + gdCraft();
+  if (tab === 'stations') return gdStations();
+  if (tab === 'mats') return gdMats();
+  return (GD_TEXT[tab] || []).map(([a, b]) => gdEnt('', a, b)).join('');
+}
+function gdShow(tab) {
+  GUIDE.tab = tab; const q = ($('gdQ').value || '').trim().toLowerCase();
+  document.querySelectorAll('#gdTabs .btn').forEach(b => b.classList.toggle('pri', b.dataset.t === tab && !q));
+  const box = $('gdBody');
+  if (q) { // search looks through every section at once
+    let h = ''; for (const [t, nm] of GD_TABS) { const d = document.createElement('div'); d.innerHTML = gdBody(t); const hits = [...d.querySelectorAll('.gent')].filter(e => e.dataset.q.includes(q)); if (hits.length) h += `<h4>${nm} <i>${hits.length}</i></h4>` + hits.map(e => e.outerHTML).join(''); }
+    box.innerHTML = h || '<p class="note">Nothing matches that. Try a material, like iron or wheat.</p>';
+  } else box.innerHTML = gdBody(tab);
+  box.scrollTop = 0;
+}
+function gdOpen(from) {
+  GUIDE.from = from; $(from).classList.add('hide'); $('guide').classList.remove('hide'); gdShow(GUIDE.tab);
+}
+function gdClose() { $('guide').classList.add('hide'); $(GUIDE.from === 'pause' ? 'pause' : 'title').classList.remove('hide'); }
+function guideSetup() {
+  if (GUIDE.built || !document.getElementById('title')) return; GUIDE.built = true;
+  document.head.insertAdjacentHTML('beforeend', `<style>#guide .tab{max-width:980px;width:min(980px,96vw);display:flex;flex-direction:column;max-height:92vh}
+#gdTabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#gdTabs .btn{padding:6px 10px;font-size:13px}
+#gdBody{overflow:auto;flex:1;min-height:200px;padding-right:6px}#gdBody h4{margin:14px 0 6px;color:#ffd38a}#gdBody h4 i{font-style:normal;color:#a9a4bd;font-size:12px}
+.gent{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:6px 9px;margin:3px 0;color:inherit;font:inherit;cursor:default}
+.gent img{width:30px;height:30px;image-rendering:pixelated;flex:none}.gent b{display:block;font-size:14px}.gent small{display:block;color:#bdb6cf;font-size:12.5px;line-height:1.35}
+.gent:focus,.gent.pfoc{outline:2px solid #ffe14a}#gdQ{width:100%;padding:8px 10px;border-radius:8px;border:2px solid #3b3a4a;background:#15141b;color:#eee;font-size:14px}</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="guide" class="screen hide"><div class="tab"><h2>Beginner guide</h2>
+<input id="gdQ" type="search" placeholder="Search every recipe, material and tip (try: iron, bread, lava)" autocomplete="off">
+<div id="gdTabs">${GD_TABS.map(([t, n]) => `<button class="btn" data-t="${t}">${n}</button>`).join('')}</div><div id="gdBody"></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" id="bGuideBack">Back</button></div></div></div>`);
+  $('gdTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { $('gdQ').value = ''; gdShow(b.dataset.t); } });
+  $('gdQ').addEventListener('input', () => gdShow(GUIDE.tab));
+  $('gdQ').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') gdClose(); });
+  $('bGuideBack').onclick = gdClose;
+  if (typeof MENUS !== 'undefined') MENUS.push('guide');
+  // title menu: a big button under Continue/New world; pause menu: a button under Controls
+  const t = $('bHelp'); if (t) { const b = document.createElement('button'); b.className = 'mbtn'; b.id = 'bGuide'; b.innerHTML = '<span class="mi"><svg viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z M20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z" fill="#2d6b3a" stroke="#bff5a0" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Beginner guide'; const ref = $('bSet'); ref.parentNode.insertBefore(b, ref); b.onclick = () => gdOpen('title'); }
+  const ph = $('bPHelp'); if (ph) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'bPGuide'; b.textContent = 'Beginner guide'; ph.after(b); b.onclick = () => gdOpen('pause'); }
+}
+setTimeout(guideSetup, 0);
 // ===== Cooking pot and snow melting =====
 // The owner's cooking pot: three lashed log legs, a chain and an iron pot over a stone and moss fire ring (model in world.js, shape 'cookpot').
 // Built from 75 stone, 15 thatch, 10 wood and 5 flint. It burns firewood or coal (logs count as firewood). It does not cook plain raw meat:
@@ -16082,7 +16243,7 @@ function hdMobSteps() {
 // that kind across. Every menu, Settings included, can be driven with the D-pad: it jumps between buttons, sliders, lists
 // and slots, and left/right change the slider or list it is on.
 const IUI = { on: false, foc: null, key: null, rep: 0, dir: '', hold: null, last: null, bulk: false, lastId: -1 };
-const IU_SEL = 'button:not([disabled]),input:not([type=hidden]),select,textarea,[data-g],[data-c],.rec.ok,a[href]';
+const IU_SEL = 'button:not([disabled]),input:not([type=hidden]),select,textarea,[data-g],[data-c],.rec.ok,.rec[data-r],.gent,a[href]';
 (function iuStyle() {
   const RGB = 'conic-gradient(from var(--ia),#22e6ff,#3a6bff,#ff3fd0,#ffb347,#22e6ff)';
   const css = `@property --ia{syntax:'<angle>';inherits:true;initial-value:0deg}
@@ -16122,7 +16283,8 @@ function iuSetup() {
   inv.addEventListener('dblclick', e => { const t = at(e); if (!t || t[0] === 'out' || t[0] === 'trash') return; e.preventDefault(); if (e.shiftKey) iuBulk(t[0], t[1], IUI.lastId); else if (!P.cursor) iuSend(t[0], t[1], 'empty'); });
 }
 function iuBook() { const on = $('inv').classList.toggle('nobook'); try { localStorage.setItem('umvBook', on ? '0' : '1'); } catch (e) { } $('iuBook').classList.toggle('on', !on); }
-function iuBookInit() { let v = null; try { v = localStorage.getItem('umvBook'); } catch (e) { } const show = v ? v === '1' : innerWidth >= 900; $('inv').classList.toggle('nobook', !show); const b = $('iuBook'); if (b) b.classList.toggle('on', show); }
+// stations always open with the recipe book showing
+function iuBookInit() { let v = null; try { v = localStorage.getItem('umvBook'); } catch (e) { } const show = (typeof station !== 'undefined' && station !== 'hand') || (v ? v === '1' : innerWidth >= 900); $('inv').classList.toggle('nobook', !show); const b = $('iuBook'); if (b) b.classList.toggle('on', show); }
 // send one stack across: 'hot' merges into the hotbar first (from the hotbar: into the bag), 'empty' takes the first empty slot on the other side
 function iuSend(gn, i, mode) {
   const G = grids(), g = G[gn]; if (!g) return false; const s = g.get(i); if (!s) return false;

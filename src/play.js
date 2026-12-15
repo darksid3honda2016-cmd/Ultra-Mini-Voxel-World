@@ -279,7 +279,7 @@ function breakBlock(h, ok) {
   const mk = pk(x, y, z), mach = w.machines.get(mk); if (mach) { spill.push(...mach.s); w.machines.delete(mk); if (invCtx.m === mach) closeInv(); }
   if (id === B.micro) { const m = w.getMicro(x, y, z), vol = new Map(); if (m) octEach(m, (mid, a, b, c, sz) => { if (mid) vol.set(mid, (vol.get(mid) || 0) + sz * sz * sz); });
     if (!R().unlimited && ok) for (const [mid, v] of vol) if (v > .004) for (const [k, n] of blockDrops(mid, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], Math.max(1, Math.round(n * v * (BLOCKS[mid].light ? 3 : 1))), 0, true); }
-  w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) });
+  w.set(x, y, z, id === B.seagrass ? B.water : B.air, { onSpill: it => spill.push(...it) }); if (id !== B.seagrass) w.lavaRefill(x, y, z);
   if ((id === B.campfire || id === B.bed) && P.spawn && P.spawn[0] === x && P.spawn[2] === z) toast('Your ' + (id === B.bed ? 'bed' : 'campfire') + ' is gone, so your return point is the world spawn');
   dissolve(x, y, z, b);
   sfx('break', b.tool, b);
@@ -314,7 +314,8 @@ function freeForPlace(x, y, z, solid) {
 }
 function place(h) {
   const w = game.w, it = heldItem(); if (!it) return false;
-  if (it.block !== undefined && BLOCKS[it.block].liquid && !BLOCKS[it.block].lava) { toast('Water can be collected but not placed'); return false; } // creative lava places and flows; water never places
+  if (it.block !== undefined && BLOCKS[it.block].liquid && !BLOCKS[it.block].lava) { toast('Water can be collected but not placed'); return false; }
+  if (it.block !== undefined && BLOCKS[it.block].lava && !R().unlimited) { toast('Lava is a liquid here. Scoop it with an empty bucket'); return false; } // survival: lava only moves by bucket; creative keeps the lava source block // creative lava places and flows; water never places
   if (it.door) {
     const [x, y, z] = [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
     if (!canEdit(x, y, z, true) || !freeForPlace(x, y, z, true) || !freeForPlace(x, y + 1, z, true)) return false;
@@ -372,7 +373,7 @@ function brush(h, kind) {
   const cells = []; for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) if (x * x + y * y + z * z <= r * r + .5) cells.push([c[0] + x, c[1] + y, c[2] + z]);
   const solid = (x, y, z) => { const id = w.get(x, y, z); return isOpq(id); };
   if (kind === 'raise') for (const [x, y, z] of cells) { if (w.get(x, y, z) === B.air || isLiquid(w.get(x, y, z))) w.set(x, y, z, mat); }
-  if (kind === 'dig') for (const [x, y, z] of cells) { const id = w.get(x, y, z); if (id !== B.bedrock && id !== B.air) w.set(x, y, z, B.air); }
+  if (kind === 'dig') for (const [x, y, z] of cells) { const id = w.get(x, y, z); if (id !== B.bedrock && id !== B.air) { w.set(x, y, z, B.air); w.lavaRefill(x, y, z); } }
   if (kind === 'paint') for (const [x, y, z] of cells) { if (isOpq(w.get(x, y, z))) w.set(x, y, z, mat); }
   if (kind === 'moss') for (const [x, y, z] of cells) { const id = w.get(x, y, z); if (id === B.stone_bricks || id === B.cracked_bricks) w.set(x, y, z, B.mossy_bricks); else if ([B.stone, B.cobble, B.brick, B.cracked_stone, B.lichen_stone].includes(id)) w.set(x, y, z, B.moss_stone); else if (id === B.dirt) w.set(x, y, z, B.grass); }
   if (kind === 'smooth') { const ch = []; for (const [x, y, z] of cells) { let n = 0, tally = {}; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) { const id = w.get(x + a, y + b, z + e); if (isOpq(id)) { n++; tally[id] = (tally[id] || 0) + 1; } } const s = solid(x, y, z); if (s && n < 10) ch.push([x, y, z, B.air]); else if (!s && n > 17) { const best = +Object.entries(tally).sort((p, q) => q[1] - p[1])[0][0]; ch.push([x, y, z, best]); } } for (const [x, y, z, id] of ch) if (w.get(x, y, z) !== B.bedrock) w.set(x, y, z, id); }
@@ -697,7 +698,7 @@ const showCat = () => R().unlimited && !invCtx.chest && !invCtx.m && station ===
 function openInv(ctx) {
   invCtx = ctx; game.state = 'ui'; if (document.pointerLockElement) document.exitPointerLock();
   mouse.l = mouse.r = false; touch.mine = false; drag = null; hover = null;
-  station = ctx.station || 'hand'; invCtx.grid = Array(CRAFT_N[station] || 4).fill(null);
+  station = ctx.station || 'hand'; invCtx.grid = Array(CRAFT_N[station] || 4).fill(null); invCtx.ghost = null;
   if (ctx.chest) { const w = game.w; if (!w.chests.has(ctx.chest)) { w.chests.set(ctx.chest, rollLoot(ctx.chest)); } }
   $('catBox').classList.toggle('hide', !showCat()); $('bookBox').classList.toggle('hide', !!ctx.chest);
   $('inv').classList.remove('hide'); renderInv();
@@ -839,7 +840,7 @@ function gearHTML(it) { // stat lines for one piece
 }
 function renderTop() {
   const G = grids(); let h = '';
-  const S = (gn, i, ph) => { const s = G[gn].get(i); return `<div class="slot${!s && ph ? ' ghost' : ''}" data-g="${gn}" data-i="${i}"${ph ? ` data-ph="${ph}"` : ''}>${slotHTML(s)}</div>`; };
+  const S = (gn, i, ph) => { const s = G[gn].get(i), gh = !s && gn === 'craft' && ghostAt(i); return `<div class="slot${!s && ph ? ' ghost' : ''}" data-g="${gn}" data-i="${i}"${ph ? ` data-ph="${ph}"` : ''}>${gh ? `<img class="ghi" src="${itemIcon(gh)}" alt="">` : slotHTML(s)}</div>`; };
   const N = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
   if (invCtx.chest) h = `<h3>Chest</h3><div class="sgrid">${N(G.chest.n, i => S('chest', i))}</div>`;
   else if (invCtx.m) {
@@ -850,7 +851,7 @@ function renderTop() {
     else { const T = m.t === 'fire' ? COOK : DRY, rate = m.t === 'rack' ? rackRate(m) : 1;
       h = `<h3>${m.t === 'fire' ? 'Campfire' : 'Meat drying rack'}</h3><div class="mrow">${N(4, i => { const s = m.s[i], r = s && T[s.id]; return `<div class="mcell">${S('m', i, m.t === 'fire' ? 'Food' : 'Meat')}<div class="tbar"><i style="width:${r ? m.tm[i] / r[1] * 100 : s ? 100 : 0}%"></i></div></div>`; })}</div>`
         + `<p class="note">${m.t === 'fire' ? 'Cooks raw meat, and slowly chars logs into coal. Stand close to keep warm.' : rate > 1 ? 'Drying fast in the sun.' : rate < 1 ? 'Rain is slowing the drying.' : 'Raw meat turns into jerky. It dries faster in open sun.'}</p>`; }
-  } else if (CRAFT_N[station]) h = `<h3>${STATIONS[station]}</h3><div class="cg"><div class="g3">${N(9, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div>`;
+  } else if (CRAFT_N[station]) h = `<h3>${STATIONS[station]}</h3><div class="cg"><div class="g3">${N(9, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div>${craftLine()}`;
   else h = `<div class="pl"><div class="armc">${N(5, i => S('armor', i, ['Head', 'Chest', 'Legs', 'Feet', 'Hands'][i]))}</div><canvas id="pview" width="64" height="112"></canvas><div class="offc">${S('off', 0, 'Off hand')}</div><div class="cg"><div class="g2">${N(4, i => S('craft', i))}</div><span class="arr">&#10140;</span>${outSlot()}</div></div>${(g => `<div class="gtot">Armor <b>${g.armor}</b> (blocks ${armorPct()}%) · ${g.cls} <b>${g.weight}</b> · Cold ${resBar(Math.round(g.cold / 4))} +${g.cold} · Heat ${resBar(Math.round(g.heat / 3))} ${g.heat >= 0 ? '+' : ''}${g.heat}${g.dmg ? ' · +' + g.dmg + '% damage' : ''}${g.stam ? ' · +' + g.stam + '% stamina' : ''}${g.cool ? ' · ' + g.cool + '% less thirst' : ''}</div>`)(gearStats())}<p class="note">Wear gear in the five slots on the left. Hide keeps you warm, woven fiber keeps you cool, metal protects most but is heavy and hot. Off hand: a torch there lights your way.</p>`;
   $('topBox').innerHTML = h; const cv = $('pview'); if (cv) drawPlayerView(cv);
 }
@@ -878,12 +879,23 @@ function renderInv() {
   renderBook(); invDirty();
 }
 function bookTimes(T, unit) { return Object.entries(T).map(([a, r]) => `<div class="rec info"><img src="${itemIcon(+a)}" alt=""><span class="arr2">&#10140;</span><img src="${itemIcon(r[0])}" alt=""><div class="nm">${ITEMS[r[0]].name}<small>from ${ITEMS[+a].name.toLowerCase()}, ${r[r.length - 1]} s${unit || ''}</small></div></div>`).join(''); }
+// recipe book helpers: material chips (green when you have enough), the faint preview in the grid, and a line saying what the grid makes
+function ingHTML(r, have) { return '<span class="ings">' + r.ins.map(([id, n]) => { const h = have(id), ok = R().unlimited || h >= n; return `<span class="ing${ok ? '' : ' miss'}" title="${ITEMS[id].name}"><img src="${itemIcon(id)}" alt="">${n}<em>${ITEMS[id].name}${R().unlimited ? '' : ' ' + Math.min(h, 999) + '/' + n}</em></span>`; }).join('') + '</span>'; }
+function ghostAt(i) { const r = invCtx.ghost; if (!r || invCtx.m || invCtx.chest) return null; const f = r.ins.flatMap(([id, n]) => Array(n).fill(id)); return f[i] || null; }
+function craftLine() {
+  const r = craftMatch(), g = invCtx.ghost;
+  if (r) return `<p class="note cline">Makes <b>${ITEMS[r.out].name}${r.n > 1 ? ' x' + r.n : ''}</b>. Take it from the result slot, or Shift-click it to make as many as you can.</p>`;
+  if (g) return `<p class="note cline">Preview: <b>${ITEMS[g.out].name}</b> needs ${g.ins.map(([id, n]) => n + ' ' + ITEMS[id].name.toLowerCase()).join(', ')}${g.st !== 'hand' && !gridStations().includes(g.st) ? ' at a ' + STATIONS[g.st].toLowerCase() : ''}. Pick a green recipe to fill the grid for you.</p>`;
+  return '<p class="note cline">Put materials in the grid, or pick a recipe in the book on the right to fill it. Grey recipes show what you still need.</p>';
+}
+function potBook() { return POT_R.map(r => `<div class="rec info"><img src="${itemIcon(I[r[0]])}" alt=""><div class="nm">${ITEMS[I[r[0]]].name}${r[1] > 1 ? ' x' + r[1] : ''}<small>${Object.entries(r[3]).map(([k, n]) => (n > 1 ? n + ' ' : '') + POT_NAME(k)).join(', ')}, a water bucket and fuel, ${r[2]} s</small></div></div>`).join(''); }
 function renderBook() {
   const box = $('recipes'), q = ($('bookQ').value || '').toLowerCase();
   if (invCtx.chest) { box.innerHTML = ''; return; }
   if (invCtx.m) {
     const m = invCtx.m;
     box.innerHTML = m.t === 'kiln' ? bookTimes(SMELT) + `<h4>Fuel</h4>` + Object.entries(FUEL).map(([a, f]) => `<div class="rec info"><img src="${itemIcon(+a)}" alt=""><div class="nm">${ITEMS[+a].name}<small>smelts ${f} item${f === 1 ? '' : 's'}</small></div></div>`).join('')
+      : m.t === 'pot' ? potBook()
       : bookTimes(m.t === 'fire' ? COOK : DRY, m.t === 'rack' ? ' in shade, half that in sun' : '');
     return;
   }
@@ -891,9 +903,9 @@ function renderBook() {
   const list = RECIPES.filter(r => sts.includes(r.st) && (!q || ITEMS[r.out].name.toLowerCase().includes(q)));
   box.innerHTML = list.map(r => {
     const known = R().unlimited || r.ins.some(([id]) => P.known.has(id)) || P.known.has(r.out);
-    if (!known) return `<div class="rec no lock"><img src="${itemIcon(r.out)}" style="filter:brightness(0)" alt=""><div class="nm">Undiscovered recipe<small>Find one of its materials first</small></div></div>`;
+    if (!known) return `<div class="rec no lock" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" style="filter:brightness(0)" alt=""><div class="nm">Undiscovered recipe<small>Find one of these to unlock it</small>${ingHTML(r, have)}</div></div>`;
     const ok = R().unlimited || r.ins.every(([id, n]) => have(id) >= n);
-    return `<div class="rec ${ok ? 'ok' : 'no'}" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" alt=""><div class="nm">${ITEMS[r.out].name + (r.n > 1 ? ' x' + r.n : '')}<small>${r.ins.map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()} (${have(id)})`).join(', ')}</small>${ITEMS[r.out].armor ? gearHTML(ITEMS[r.out]) : ''}</div></div>`;
+    return `<div class="rec ${ok ? 'ok' : 'no'}" data-r="${RECIPES.indexOf(r)}"><img src="${itemIcon(r.out)}" alt=""><div class="nm">${ITEMS[r.out].name + (r.n > 1 ? ' x' + r.n : '')}<small>${r.st === 'hand' ? 'By hand, or at any workbench' : 'At a ' + STATIONS[r.st].toLowerCase()}</small>${ingHTML(r, have)}${ITEMS[r.out].armor ? gearHTML(ITEMS[r.out]) : ''}</div></div>`;
   }).join('') || '<p class="note">Nothing to make here yet.</p>';
 }
 function renderCat() {
@@ -945,7 +957,7 @@ function setupInvUI() {
       slotClick(t[0], t[1], false, true);
     } else { lastTap = { g: t[0], i: t[1], at: now }; slotClick(t[0], t[1], false, false); }
   }, { passive: false });
-  $('recipes').addEventListener('click', e => { const d = e.target.closest('.rec.ok'); if (d) fillGrid(RECIPES[+d.dataset.r], e.shiftKey); });
+  $('recipes').addEventListener('click', e => { const d = e.target.closest('.rec.ok'); if (d) { invCtx.ghost = null; fillGrid(RECIPES[+d.dataset.r], e.shiftKey); return; } const g = e.target.closest('.rec[data-r]'); if (g) { invCtx.ghost = RECIPES[+g.dataset.r]; renderInv(); } });
   $('bookQ').addEventListener('input', renderBook);
   $('catQ').addEventListener('input', renderCat);
   $('ctabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { invTab = b.dataset.t; renderCat(); renderTop(); } });

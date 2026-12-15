@@ -577,8 +577,7 @@ function wildlife(s) {
   if (night && !s.rain) {
     if (bio !== 'tundra' && bio !== 'mountain' && bio !== 'desert' || Math.random() < .2) { // crickets: quick pulse trains, a few of them at slightly different pitches
       const n = 2 + (Math.random() * 3 | 0); for (let c = 0; c < n; c++) { const f = 4300 + c * 260 + Math.random() * 120, d0 = Math.random() * .9; for (let i = 0; i < 3; i++) btone(f, .022, .007, null, d0 + i * .04); } }
-    if ((bio === 'swamp' || bio === 'jungle' || s.y < SEA + 4) && Math.random() < .45) { const f = 110 + Math.random() * 60; for (let i = 0; i < 2; i++) { const ctx = AU.ctx, t = ctx.currentTime + i * .28, o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .7, t + .18); fl.type = 'lowpass'; fl.frequency.value = 600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.03, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + .2); o.connect(fl).connect(g).connect(AU.master); o.start(t); o.stop(t + .25); } }
-    if ((bio === 'forest' || bio === 'taiga') && Math.random() < .08) { btone(420, .32, .03, 380, 0); btone(420, .5, .03, 360, .45); }
+    // (the old night croak and owl hoot came from no creature: real frogs now call through mobvoice.js and the owl was taken out)
   }
 }
 // windy places: wind is louder on peaks, tundra and the shore, and gusts follow the weather's wind strength
