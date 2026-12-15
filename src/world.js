@@ -224,7 +224,7 @@ class World {
       }
       if (col.bio === 'swamp' && (s === B.grass || s === B.mud)) {
         const wet = at(lx + (lx < 15 ? 1 : -1), y, lz) === B.water || at(lx, y, lz + (lz < 15 ? 1 : -1)) === B.water;
-        if (inner && s === B.grass && r < .025) { this.oakTree(st, lx, y + 1, lz, r2, B.leaves, true); continue; }
+        if (inner && s === B.grass && r < .025) { this.oakTree(st, lx, y + 1, lz, r2, B.leaves, true); if (this.gv >= 5 && hash3(wx, y, wz, 4041) < .07) this.beeNest(st, at, lx, y + 1, lz, wx, wz); continue; }
         if (wet && r < .35) { st(lx, y + 1, lz, B.reeds); if (r < .12) st(lx, y + 2, lz, B.reeds); }
         else if (r < .3) st(lx, y + 1, lz, s === B.mud ? B.reeds : B.tallgrass);
         continue;
@@ -242,7 +242,7 @@ class World {
         if (inner && r < tc) { // autumn groves in some forests, snowy and bare trees on snow
           const aut = forest && o.n2(wx / 90 + 300, wz / 90 - 120) > .05;
           if (pine && s === B.snow && r2 < .35) this.bareTree(st, at, lx, y + 1, lz, r2); else if (pine) this.pineTree(st, lx, y + 1, lz, r2, s === B.snow ? B.snow_leaves : B.pine_leaves);
-          else this.oakTree(st, lx, y + 1, lz, r2, aut ? B.autumn_leaves : B.leaves);
+          else { this.oakTree(st, lx, y + 1, lz, r2, aut ? B.autumn_leaves : B.leaves); if (this.gv >= 5 && hash3(wx, y, wz, 4041) < (forest ? .06 : col.bio === 'plains' ? .35 : 0)) this.beeNest(st, at, lx, y + 1, lz, wx, wz); }
           if (aut) for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-2, 0]]) if (hash3(wx + dx, y, wz + dz, 15) < .45 && at(lx + dx, y + 1, lz + dz) === B.air && at(lx + dx, y, lz + dz) === B.grass) st(lx + dx, y + 1, lz + dz, B.mushroom);
           st(lx, y, lz, B.roots); if (y > 2) st(lx, y - 1, lz, B.roots); continue; }
         if (s === B.snow) continue;
@@ -511,7 +511,7 @@ class World {
   }
   // switch which layer is live: the current layer's changes are put aside and the other layer's come back
   setLayer(L, extra) {
-    const keys = ['edits', 'micro', 'machines', 'chests', 'genChests', 'struct', 'fluidQ', 'regrow', 'charges', 'crops', 'protect', '_dg', '_dgBoss'];
+    const keys = ['edits', 'micro', 'machines', 'chests', 'genChests', 'struct', 'fluidQ', 'regrow', 'charges', 'crops', 'protect', '_dg', '_dgBoss', 'bees'];
     if (this.genMicro) { for (const k of this.genMicro) this.micro.delete(k); this.genMicro.clear(); }
     const cur = Object.assign({}, extra); for (const k of keys) cur[k] = this[k]; this.stash.set(this.layer, cur);
     const nx = this.stash.get(L) || null; this.stash.delete(L);
@@ -565,6 +565,14 @@ class World {
     for (let k = 0; k < h; k++) st(x, y + k, z, B.log);
     for (let dy = h - 2; dy <= h + 1; dy++) { const rad = dy >= h ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) { if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === h + 1 || hash3(x + dx, dy, z + dz, 5) < .5)) continue; st(x + dx, y + dy, z + dz, lf, true); } }
     if (vines || lf === B.jungle_leaves) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (hash3(x + dx, y, z + dz, 11) * 4) | 0; for (let k = 1; k <= n; k++) st(x + dx, y + h - 2 - k, z + dz, B.vine, true); }
+  }
+  // a wild bee nest on the side of an oak trunk, just under the leaves (bees.js gives it bees and honey)
+  beeNest(st, at, x, y, z, wx, wz) {
+    if (B.bee_nest_0 === undefined) return;
+    for (let dy = 11; dy >= 1; dy--) for (const [tx, tz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { if (at(x + tx, y + dy, z + tz) !== B.log) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + tx + dx, nz = z + tz + dz; if (nx < 0 || nz < 0 || nx >= CS || nz >= CS) continue;
+        if (at(nx, y + dy, nz) !== B.air || !BLOCKS[at(nx, y + dy + 1, nz)].leafy) continue;
+        st(nx, y + dy, nz, B.bee_nest_0 + ((hash3(wx, y + dy, wz, 4042) * 3) | 0)); return; } }
   }
   jungleTree(st, at, x, y, z, r) {
     const h = 9 + ((r * 5) | 0);

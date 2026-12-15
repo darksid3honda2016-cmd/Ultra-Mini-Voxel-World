@@ -182,7 +182,7 @@ function saveGame(quiet) {
   const w = game.w, m = game.meta;
   const data = { v: 2, gv: w.gv, wp: game.wp || [], ikeys: ITEMS.map(i => i.key), id: m.id, name: m.name, mode: game.mode, seed: w.seed, seedText: m.seedText, hc: m.hc, mapId: m.mapId, mapJson: m.mapJson, R: game.R, time: game.time, day: game.day, savedAt: Date.now(), drops: dropSave().concat(game.layerPend ? game.layerPend.drops || [] : []), layer: w.layer, layers: layersOut(w), rain: game.rain, rainOn: game.rainOn, rainT: game.rainT, objIdx: game.objIdx, objState: game.objState, stats: game.stats, dead: !!m.dead,
     player: { pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, stamina: P.stamina, water: P.water, temp: P.temp, inv: P.inv, armor: P.armor, off: P.off, fx: P.fx, known: [...P.known], spawn: P.spawn, spawnL: P.spawnL || 0, fly: P.fly, spectator: P.spectator, skills: P.skills }, jr: game.jr,
-    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [],
+    edits: {}, micro: {}, chests: {}, charges: [...w.charges], machines: [...w.machines], crops: w.crops ? [...w.crops.values()] : [], bees: [...(w.bees || [])],
     pets: petList(() => true).concat(game.layerPend ? game.layerPend.pets || [] : []) };
   for (const [k, e] of w.edits) { const a = []; for (const [i, id] of e) a.push(i, id); data.edits[k] = a; }
   for (const [k, u] of w.micro) if (!(w.genMicro && w.genMicro.has(k))) data.micro[k] = b64(octEncode(u));
@@ -201,14 +201,14 @@ function deleteWorld(id) { LS.del('umv_w_' + id); setIndex(worldIndex().filter(x
 const petRow = e => [e.type, +e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2), e.hp, e.stay ? 1 : 0, e.home || null];
 function petList(f) { return mobs.filter(e => e.tame && e.hp > 0 && MOBDEF[e.type] && f(e)).map(petRow); }
 function layerOut(e) {
-  const o = { edits: {}, micro: {}, chests: {}, charges: [...(e.charges || [])], machines: [...(e.machines || [])], crops: e.crops ? [...e.crops.values()] : [], drops: e.drops || [], pets: e.pets || [] };
+  const o = { edits: {}, micro: {}, chests: {}, charges: [...(e.charges || [])], machines: [...(e.machines || [])], crops: e.crops ? [...e.crops.values()] : [], bees: [...(e.bees || [])], drops: e.drops || [], pets: e.pets || [] };
   for (const [k, m] of e.edits || []) { const a = []; for (const [i, id] of m) a.push(i, id); o.edits[k] = a; }
   for (const [k, u] of e.micro || []) o.micro[k] = b64(octEncode(u));
   for (const [k, c] of e.chests || []) o.chests[k] = c;
   return o;
 }
 function layerIn(o) {
-  const e = { edits: new Map(), micro: new Map(), chests: new Map(), charges: new Map(o.charges || []), machines: new Map(o.machines || []), crops: new Map(), drops: o.drops || [], pets: o.pets || [] };
+  const e = { edits: new Map(), micro: new Map(), chests: new Map(), charges: new Map(o.charges || []), machines: new Map(o.machines || []), crops: new Map(), bees: new Map(o.bees || []), drops: o.drops || [], pets: o.pets || [] };
   for (const k in o.edits || {}) { const a = o.edits[k], m = new Map(); for (let i = 0; i < a.length; i += 2) m.set(a[i], a[i + 1]); e.edits.set(k, m); }
   for (const k in o.micro || {}) e.micro.set(k, octDecode(unb64(o.micro[k])));
   for (const k in o.chests || {}) e.chests.set(k, o.chests[k]);
@@ -288,7 +288,7 @@ function startWorld(cfg, save) {
     for (const k in save.chests) w.chests.set(k, save.chests[k]);
     for (const [k, t] of save.charges || []) w.charges.set(k, t);
     remapSave(save); for (const [k, m] of save.machines || []) w.machines.set(k, m);
-    w.crops = new Map(); for (const c of save.crops || []) w.crops.set(pk(c.x, c.y, c.z), c);
+    w.crops = new Map(); for (const c of save.crops || []) w.crops.set(pk(c.x, c.y, c.z), c); w.bees = new Map(save.bees || []);
     // deep layers: the layer you were in comes back live, the others wait until you dig to them
     const L0 = save.layer || 0; if (L0) { const base = { struct: w.struct, protect: w.protect }; w.struct = new Map(); w.protect = []; w._dg = NO_SITES; w.layer = L0; w.stash.set(0, Object.assign(layerIn((save.layers || {})[0] || {}), base)); }
     for (const k in save.layers || {}) if (+k !== L0 && +k !== 0) w.stash.set(+k, layerIn(save.layers[k]));
