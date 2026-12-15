@@ -60,7 +60,7 @@ uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform float uPar;
 uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uDry;uniform float uIce;uniform vec3 uGrT;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;uniform float uReal;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;${PCQ ? '\n' + WET_U : ''}
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -117,7 +117,7 @@ pN=normalize(mix(pT*nm.x+pB*nm.y+vNb*max(nm.z,.05),vNb,k));float n0=max(dot(vNb,
 #endif
 if(uSeaAmt>.001){float gr=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0)*(abs(t-uLeafB)<.5?.25:1.0);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l*uSeaCol*1.25,0.0,1.0),gr*uSeaAmt);}
 if(uDry>.001&&(abs(t-uGrT.x)<.5||abs(t-uGrT.y)<.5||abs(t-uGrT.z)<.5)){float gr2=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0);float l2=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,clamp(l2*vec3(1.45,1.22,.55),0.0,1.0),gr2*uDry);}
-if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}
+${PCQ ? WET_SNOW : 'if(vWt.z>.01){float nz=.5+.25*sin(vWp.x*1.3+sin(vWp.z*.9)*2.0)*sin(vWp.z*1.1+vWp.x*.3)+.25*sin(vWp.x*3.1+vWp.z*2.7);c.rgb=mix(c.rgb,vec3(.9,.93,.97),smoothstep(1.0-vWt.z*1.3,1.15-vWt.z*1.3,nz));}}'}
 float sh=(vSun.r+vSun.g+vSun.b)>.001?shadow():1.0;
 vec3 L=max(vAmb+vSun*sh*bmp,vTorch);L=max(L,vec3(uMin));vec3 col=c.rgb*L*dep;float a=1.0;
 #ifdef PBR
@@ -132,7 +132,7 @@ col=mix(col*(1.0-.25*uReal),refl,fr*(.75+.17*uReal))+uSunCol*sp*(2.2+1.4*uReal);
 float sp2=pow(max(dot(reflect(vd,normalize(n+vec3(sin(vWp.x*7.3+uTime*3.1),0.0,cos(vWp.z*6.7-uTime*2.7))*.06)),uSunDir),0.0),400.0)*sh;col+=uSunCol*sp2*(1.6+1.6*uReal);
 float sn=sin(vWp.x*2.3+uTime*1.4+sin(vWp.z*1.7))*sin(vWp.z*2.1-uTime*1.1+sin(vWp.x*1.3));float lap=.5+.5*sin(uTime*1.6-vShore*5.0+(vWp.x+vWp.z)*.35);
 float fm=smoothstep(.42,.8,vShore*(.75+.35*lap)+.22*sn)*step(.5,vWt.y);vec3 lit=clamp(vAmb+vSun*sh,0.0,1.4);col=mix(col,vec3(.93,.97,1.0)*lit*1.05,fm*.8);a=max(a,fm*.9);}
-if(vWt.x>.01){float up=step(.5,vWt.y),w=vWt.x;vec3 vd=normalize(vWp-cameraPosition);
+${PCQ ? WET_GL : ''}if(vWt.x>.01${PCQ ? '&&wmOn<.5' : ''}){float up=step(.5,vWt.y),w=vWt.x;vec3 vd=normalize(vWp-cameraPosition);
 float pd=up*smoothstep(.1,.55,sin(vWp.x*.53+sin(vWp.z*.41)*1.7)*sin(vWp.z*.47+sin(vWp.x*.37)*1.3));
 vec2 q=fract(vWp.xz*.8+floor(uTime*1.7)*vec2(.37,.61))-.5;float rl=length(q);float rp=sin(rl*40.0-uTime*11.0)*uRainNow*.05*(1.0-smoothstep(.05,.45,rl))*pd;
 vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0);float k=w*up*(.2+.65*pd);

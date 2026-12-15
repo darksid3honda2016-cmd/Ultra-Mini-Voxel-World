@@ -576,9 +576,9 @@ function growCrops(dt) {
       const st = w.get(c.x, c.y, c.z) - B.wheat_0, soil = w.get(c.x, c.y - 1, c.z);
       if (st < 0 || st > 3) { w.crops.delete(k); continue; }
       if (soil !== B.farmland && soil !== B.farmland_wet) { w.set(c.x, c.y, c.z, B.air); spawnDrop(c.x + .5, c.y + .4, c.z + .5, I.wheat_seeds, 1, 0, true); w.crops.delete(k); continue; }
-      c.s = st; c.o = w.skyAt(c.x, c.y, c.z) > .6 ? 1 : 0; const rainy = game.rain > .25 && c.o;
+      c.s = st; c.o = w.skyAt(c.x, c.y, c.z) > .6 ? 1 : 0; const sm = soilMoisture(c.x, c.z, c.y - 1), rainy = sm >= 0 ? sm >= 46 : game.rain > .25 && c.o, dry = sm >= 0 ? sm <= 20 : !rainy; // PC: the soil moisture map decides
       if (soil === B.farmland && (rainy || waterNear(w, c.x, c.y - 1, c.z))) w.set(c.x, c.y - 1, c.z, B.farmland_wet);
-      else if (soil === B.farmland_wet && !rainy && Math.random() < sec * .002 && !waterNear(w, c.x, c.y - 1, c.z)) w.set(c.x, c.y - 1, c.z, B.farmland);
+      else if (soil === B.farmland_wet && dry && Math.random() < sec * .002 && !waterNear(w, c.x, c.y - 1, c.z)) w.set(c.x, c.y - 1, c.z, B.farmland);
       c.w = w.get(c.x, c.y - 1, c.z) === B.farmland_wet ? 1 : 0;
     }
     if (c.s < 3) { c.p += sec * cropRate(c) / CROP.stageT; while (c.p >= 1 && c.s < 3) { c.p -= 1; c.s++; } if (c.s === 3) c.p = 0; }

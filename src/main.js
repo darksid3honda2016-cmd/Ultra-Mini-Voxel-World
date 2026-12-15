@@ -559,7 +559,7 @@ function frame(now) {
     // time + weather
     game.time += dt / game.dayLen; if (game.time >= 1) { game.time -= 1; game.day++; const ns = (game.day - 1) % SZN.len === 0; if (ns) toast(SEASONS[Math.floor((game.day - 1) / SZN.len) % 4] + ' begins'); else if (R().hunger) toast('Day ' + game.day); }
     game.rainT -= dt; if (game.rainT <= 0) { game.rainOn = !game.rainOn; game.rainT = game.rainOn ? 90 + Math.random() * 120 : (240 + Math.random() * 360) * [.7, 1.3, .9, .8][SZN.idx]; }
-    game.rain += ((game.rainOn ? 1 : 0) - game.rain) * Math.min(1, dt * .15);
+    game.rain += ((game.rainOn ? (PCQ ? RW.lvl : 1) : 0) - game.rain) * Math.min(1, dt * .15);
     if (st === 'play' && !P.dead) moving = updatePlayer(dt) || false;
     else if (P.spectator && st === 'play') moving = updatePlayer(dt) || false;
     if (st === 'play') interact(dt); else { selBox.visible = false; crackMesh.visible = false; }

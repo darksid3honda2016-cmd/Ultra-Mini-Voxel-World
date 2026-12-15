@@ -88,17 +88,17 @@ function applyFlash(under) {
 }
 // rain drops bursting on the ground and on water, in front of the camera only
 function splashes(dt, w, cp, rain) {
-  WX.splashAcc += dt * rain * (MOBILE ? 38 : 70);
+  WX.splashAcc += dt * rain * (MOBILE ? 38 : 70) * (PCQ ? rwSplashK() : 1);
   const yaw = P.yaw;
   while (WX.splashAcc >= 1) {
     WX.splashAcc--;
     const a = yaw + Math.PI + (Math.random() - .5) * 2.4, r = 1.5 + Math.random() * 11, x = cp.x + Math.sin(a) * r, z = cp.z + Math.cos(a) * r;
     const bx = Math.floor(x), bz = Math.floor(z); if (!w.loaded(bx, bz)) continue;
     const t = w.topAt(bx, bz); let y = t + 1; while (y < WH - 1 && isLiquid(w.get(bx, y, bz))) y++;
-    const water = y > t + 1, top = water ? y - 1 + (BLOCKS[w.get(bx, y - 1, bz)].lvl ? .7 : .88) : y; if (Math.abs(top - cp.y) > 14) continue;
+    const water = y > t + 1 || (PCQ && rwPuddle(bx, bz) > .25), hard = PCQ && !water && rwHard(bx, bz), top = water ? y - 1 + (BLOCKS[w.get(bx, y - 1, bz)].lvl ? .7 : .88) : y; if (Math.abs(top - cp.y) > 14) continue;
     for (let k = 0; k < (water ? 3 : 2); k++) {
       const i = PT.i = (PT.i + 1) % PT.N, p = PT.p[i];
-      Object.assign(p, { x: x + (Math.random() - .5) * .1, y: top + .03, z: z + (Math.random() - .5) * .1, vx: (Math.random() - .5) * 1.6, vy: 1.2 + Math.random() * 1.4, vz: (Math.random() - .5) * 1.6, life: .22 + Math.random() * .12, max: .3, sz: water ? .05 : .035, rx: 0 });
+      Object.assign(p, { x: x + (Math.random() - .5) * .1, y: top + .03, z: z + (Math.random() - .5) * .1, vx: (Math.random() - .5) * 1.6, vy: (1.2 + Math.random() * 1.4) * (hard ? 1.6 : 1), vz: (Math.random() - .5) * 1.6, life: .22 + Math.random() * .12, max: .3, sz: water ? .05 : .035, rx: 0 });
       PT.m.setColorAt(i, water ? tmpC.setRGB(.8, .9, 1) : tmpC.setRGB(.72, .8, .9));
     }
     PT.m.instanceColor.needsUpdate = true;

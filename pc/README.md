@@ -9,3 +9,6 @@ The installed game has a `texturepacks` folder next to the game for texture pack
 
 ## Texture packs
 Open Settings > Texture Library to switch packs and pick 16 to 512 px textures. Drop pack folders into the `texturepacks` folder next to the game. See `textures/README.md` for how to make one.
+
+## Rain and puddles
+Rain now wets the ground block by block: dirt turns to mud, puddles fill low ground and plowed furrows, snow piles up and melts into runoff. Open Settings > Rain and puddles to pick Low, Medium, High or Ultra. See `docs/rain-wet-ground.md`.

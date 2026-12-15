@@ -1,0 +1,333 @@
+{
+ "units": {
+  "moisture": "0 to 1 (percent / 100)",
+  "water": "puddle fill, 0 to 1.25 (1 = full puddle)",
+  "snow": "0 to 1",
+  "rates": "per second"
+ },
+ "quality": [
+  {
+   "level": "low",
+   "mapBlocks": 64,
+   "rainStreaks": 500,
+   "splashRate": 0.6,
+   "rippleLayers": 1
+  },
+  {
+   "level": "medium",
+   "mapBlocks": 96,
+   "rainStreaks": 900,
+   "splashRate": 1,
+   "rippleLayers": 2
+  },
+  {
+   "level": "high",
+   "mapBlocks": 128,
+   "rainStreaks": 1400,
+   "splashRate": 1.4,
+   "rippleLayers": 3
+  },
+  {
+   "level": "ultra",
+   "mapBlocks": 160,
+   "rainStreaks": 2200,
+   "splashRate": 2,
+   "rippleLayers": 4
+  }
+ ],
+ "classes": [
+  {
+   "id": 0,
+   "name": "none",
+   "physics": null,
+   "shader": {
+    "colourKeptWhenSoaked": 1,
+    "wetGloss": 0,
+    "standingWaterShown": 0,
+    "mudStrength": 0
+   }
+  },
+  {
+   "id": 1,
+   "name": "dirt",
+   "physics": {
+    "soak": 0.03,
+    "store": 1.1,
+    "seep": 0.005,
+    "dry": 0.0025,
+    "floor": 0
+   },
+   "shader": {
+    "colourKeptWhenSoaked": 0.55,
+    "wetGloss": 0.55,
+    "standingWaterShown": 1,
+    "mudStrength": 1
+   }
+  },
+  {
+   "id": 2,
+   "name": "grass",
+   "physics": {
+    "soak": 0.05,
+    "store": 1,
+    "seep": 0.012,
+    "dry": 0.003,
+    "floor": 0
+   },
+   "shader": {
+    "colourKeptWhenSoaked": 0.74,
+    "wetGloss": 0.45,
+    "standingWaterShown": 0.75,
+    "mudStrength": 0.25
+   }
+  },
+  {
+   "id": 3,
+   "name": "mud_clay",
+   "physics": {
+    "soak": 0.01,
+    "store": 1.4,
+    "seep": 0.0015,
+    "dry": 0.0012,
+    "floor": 0.55
+   },
+   "shader": {
+    "colourKeptWhenSoaked": 0.5,
+    "wetGloss": 0.8,
+    "standingWaterShown": 1,
+    "mudStrength": 1
+   }
+  },
+  {
+   "id": 4,
+   "name": "plowed_farmland",
+   "physics": {
+    "soak": 0.045,
+    "store": 1.2,
+    "seep": 0.004,
+    "dry": 0.0022,
+    "floor": 0
+   },
+   "shader": {
+    "colourKeptWhenSoaked": 0.5,
+    "wetGloss": 0.6,
+    "standingWaterShown": 1,
+    "mudStrength": 0.9
+   }
+  },
+  {
+   "id": 5,
+   "name": "sand_gravel",
+   "physics": {
+    "soak": 0.2,
+    "store": 0.8,
+    "seep": 0.03,
+    "dry": 0.004,
+    "floor": 0
+   },
+   "shader": {
+    "colourKeptWhenSoaked": 0.62,
+    "wetGloss": 0.35,
+    "standingWaterShown": 0.6,
+    "mudStrength": 0
+   }
+  },
+  {
+   "id": 6,
+   "name": "hard",
+   "physics": {
+    "soak": 0,
+    "store": 0,
+    "seep": 0.012,
+    "dry": 0.01,
+    "floor": 0
+   },
+   "shader": {
+    "colourKeptWhenSoaked": 0.8,
+    "wetGloss": 0.7,
+    "standingWaterShown": 1,
+    "mudStrength": 0
+   }
+  }
+ ],
+ "profiles": {
+  "dry_dirt": {
+   "cls": 1,
+   "moist": [
+    0,
+    0.2
+   ],
+   "base": 1,
+   "rough": 0.92,
+   "metal": 0,
+   "ao": 1,
+   "normal": 1,
+   "puddles": false
+  },
+  "damp_dirt": {
+   "cls": 1,
+   "moist": [
+    0.21,
+    0.45
+   ],
+   "base": 0.8,
+   "rough": 0.7,
+   "metal": 0,
+   "ao": 1,
+   "normal": 0.9,
+   "puddles": false
+  },
+  "wet_dirt": {
+   "cls": 1,
+   "moist": [
+    0.46,
+    0.7
+   ],
+   "base": 0.64,
+   "rough": 0.45,
+   "metal": 0,
+   "ao": 0.95,
+   "normal": 0.8,
+   "puddles": true
+  },
+  "mud": {
+   "cls": 1,
+   "moist": [
+    0.71,
+    0.9
+   ],
+   "base": 0.55,
+   "rough": 0.25,
+   "metal": 0,
+   "ao": 0.9,
+   "normal": 0.7,
+   "puddles": true
+  },
+  "saturated_mud": {
+   "cls": 3,
+   "moist": [
+    0.91,
+    1
+   ],
+   "base": 0.5,
+   "rough": 0.08,
+   "metal": 0,
+   "ao": 0.85,
+   "normal": 0.6,
+   "puddles": true
+  },
+  "plowed_dry": {
+   "cls": 4,
+   "moist": [
+    0,
+    0.45
+   ],
+   "base": 1,
+   "rough": 0.9,
+   "metal": 0,
+   "ao": 1,
+   "normal": 1.3,
+   "puddles": false
+  },
+  "plowed_wet": {
+   "cls": 4,
+   "moist": [
+    0.46,
+    0.9
+   ],
+   "base": 0.58,
+   "rough": 0.4,
+   "metal": 0,
+   "ao": 0.9,
+   "normal": 1.2,
+   "puddles": true
+  },
+  "waterlogged_furrows": {
+   "cls": 4,
+   "moist": [
+    0.91,
+    1
+   ],
+   "base": 0.5,
+   "rough": 0.04,
+   "metal": 0,
+   "ao": 0.85,
+   "normal": 1.1,
+   "puddles": true
+  },
+  "dry_grass": {
+   "cls": 2,
+   "moist": [
+    0,
+    0.45
+   ],
+   "base": 1,
+   "rough": 0.85,
+   "metal": 0,
+   "ao": 1,
+   "normal": 1,
+   "puddles": false
+  },
+  "wet_grass": {
+   "cls": 2,
+   "moist": [
+    0.46,
+    1
+   ],
+   "base": 0.78,
+   "rough": 0.4,
+   "metal": 0,
+   "ao": 0.95,
+   "normal": 0.9,
+   "puddles": true
+  },
+  "sand": {
+   "cls": 5,
+   "moist": [
+    0,
+    0.3
+   ],
+   "base": 1,
+   "rough": 0.95,
+   "metal": 0,
+   "ao": 1,
+   "normal": 1,
+   "puddles": false
+  },
+  "wet_sand": {
+   "cls": 5,
+   "moist": [
+    0.31,
+    1
+   ],
+   "base": 0.65,
+   "rough": 0.55,
+   "metal": 0,
+   "ao": 0.95,
+   "normal": 0.85,
+   "puddles": true
+  }
+ },
+ "moistureBands": [
+  {
+   "upToPercent": 20,
+   "state": "Dry soil"
+  },
+  {
+   "upToPercent": 45,
+   "state": "Lightly moist soil"
+  },
+  {
+   "upToPercent": 70,
+   "state": "Moist soil"
+  },
+  {
+   "upToPercent": 90,
+   "state": "Very wet soil"
+  },
+  {
+   "upToPercent": 100,
+   "state": "Saturated soil"
+  }
+ ]
+}
