@@ -806,8 +806,12 @@ function gridStations() { return station === 'bench' ? ['hand', 'bench'] : stati
 function craftMatch() {
   const g = invCtx.grid; if (!g || invCtx.m || invCtx.chest) return null; const cnt = new Map();
   for (const s of g) if (s) cnt.set(s.id, (cnt.get(s.id) || 0) + 1); if (!cnt.size) return null;
-  const sts = gridStations(); return RECIPES.find(r => sts.includes(r.st) && r.ins.length === cnt.size && r.ins.every(([id, n]) => cnt.get(id) === n)) || null;
+  const sts = gridStations(), all = RECIPES.filter(r => sts.includes(r.st) && r.ins.length === cnt.size && r.ins.every(([id, n]) => cnt.get(id) === n));
+  // several recipes can share the same materials: the one picked in the recipe book wins, so every recipe can be made
+  return all.length > 1 && invCtx.want && all.includes(invCtx.want) ? invCtx.want : all[0] || null;
 }
+function craftAlts(r) { const g = invCtx.grid; if (!r || !g) return []; const cnt = new Map(); for (const s of g) if (s) cnt.set(s.id, (cnt.get(s.id) || 0) + 1); const sts = gridStations();
+  return RECIPES.filter(q => q !== r && sts.includes(q.st) && q.ins.length === cnt.size && q.ins.every(([id, n]) => cnt.get(id) === n)); }
 function craftOnce(r) { const g = invCtx.grid; for (let i = 0; i < g.length; i++) if (g[i] && --g[i].n <= 0) g[i] = null; P.known.add(r.out); objEvent('craft', r.out); }
 function canFit(id, n) { const ms = maxStack(id); let room = 0; for (const s of P.inv) room += !s ? ms : s.id === id ? ms - s.n : 0; return room >= n; }
 function takeOutput(shift) {
@@ -817,7 +821,7 @@ function takeOutput(shift) {
   renderInv();
 }
 function fillGrid(r, many) {
-  returnGrid(); const g = invCtx.grid, need = r.ins.reduce((a, [, n]) => a + n, 0);
+  returnGrid(); invCtx.want = r; const g = invCtx.grid, need = r.ins.reduce((a, [, n]) => a + n, 0);
   if (need > g.length) return toast('Needs a 3 by 3 grid. Use a workbench');
   const free = R().unlimited; let per = 1;
   if (many) per = Math.max(1, Math.min(...r.ins.map(([id, n]) => free ? 64 : Math.floor(countItem(id) / n)), ...r.ins.map(([id]) => maxStack(id))));
@@ -884,7 +888,7 @@ function ingHTML(r, have) { return '<span class="ings">' + r.ins.map(([id, n]) =
 function ghostAt(i) { const r = invCtx.ghost; if (!r || invCtx.m || invCtx.chest) return null; const f = r.ins.flatMap(([id, n]) => Array(n).fill(id)); return f[i] || null; }
 function craftLine() {
   const r = craftMatch(), g = invCtx.ghost;
-  if (r) return `<p class="note cline">Makes <b>${ITEMS[r.out].name}${r.n > 1 ? ' x' + r.n : ''}</b>. Take it from the result slot, or Shift-click it to make as many as you can.</p>`;
+  if (r) { const alt = craftAlts(r); return `<p class="note cline">Makes <b>${ITEMS[r.out].name}${r.n > 1 ? ' x' + r.n : ''}</b>. Take it from the result slot, or Shift-click it to make as many as you can.${alt.length ? ' The same materials also make ' + alt.map(q => ITEMS[q.out].name).join(', ') + ': pick it in the recipe book to switch.' : ''}</p>`; }
   if (g) return `<p class="note cline">Preview: <b>${ITEMS[g.out].name}</b> needs ${g.ins.map(([id, n]) => n + ' ' + ITEMS[id].name.toLowerCase()).join(', ')}${g.st !== 'hand' && !gridStations().includes(g.st) ? ' at a ' + STATIONS[g.st].toLowerCase() : ''}. Pick a green recipe to fill the grid for you.</p>`;
   return '<p class="note cline">Put materials in the grid, or pick a recipe in the book on the right to fill it. Grey recipes show what you still need.</p>';
 }

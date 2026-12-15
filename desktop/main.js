@@ -21,6 +21,41 @@ ipcMain.handle('structs:list', () => {
 });
 ipcMain.handle('structs:open', () => shell.openPath(ensureStructDir()));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
+// ---------- launch options (read before the GPU starts) ----------
+const launchFile = () => path.join(app.getPath('userData'), 'launch.json');
+const readLaunch = () => { try { return JSON.parse(fs.readFileSync(launchFile(), 'utf8')) || {}; } catch (e) { return {}; } };
+if (readLaunch().vsync === false) { app.commandLine.appendSwitch('disable-frame-rate-limit'); app.commandLine.appendSwitch('disable-gpu-vsync'); }
+ipcMain.on('sys:getLaunch', e => { e.returnValue = readLaunch(); });
+ipcMain.on('sys:setLaunch', (e, o) => { try { const v = Object.assign(readLaunch(), { vsync: o.vsync !== false }); fs.writeFileSync(launchFile(), JSON.stringify(v)); e.returnValue = true; } catch (er) { e.returnValue = false; } });
+
+// ---------- world saves: Saves/<id>.json, backups <id>.bak1 (newest) ... bakN, written via a temp file so a crash can't leave half a save ----------
+const saveDir = () => { const d = path.join(app.getPath('userData'), 'Saves'); fs.mkdirSync(d, { recursive: true }); return d; };
+const okId = id => /^[\w-]{1,64}$/.test(id);
+const sp = (id, ext) => path.join(saveDir(), id + ext);
+function writeAtomic(f, text) { const t = f + '.tmp'; const fd = fs.openSync(t, 'w'); try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); } fs.renameSync(t, f); }
+const BAK_EVERY = 10 * 60 * 1000;
+ipcMain.on('save:write', (e, id, text, force, keep) => {
+  try {
+    if (!okId(id) || typeof text !== 'string') throw new Error('bad save id');
+    const f = sp(id, '.json'); keep = Math.max(1, Math.min(10, keep | 0 || 5));
+    if (fs.existsSync(f)) { // roll the current save into the backups: always on a manual save or quit, otherwise every 10 minutes
+      const b1 = sp(id, '.bak1'), age = fs.existsSync(b1) ? Date.now() - fs.statSync(b1).mtimeMs : Infinity;
+      if (force || age > BAK_EVERY) { for (let i = keep; i > 1; i--) { const a = sp(id, '.bak' + (i - 1)); if (fs.existsSync(a)) fs.renameSync(a, sp(id, '.bak' + i)); } fs.copyFileSync(f, b1); const now = new Date(); fs.utimesSync(b1, now, now); }
+    }
+    writeAtomic(f, text);
+    if (fs.statSync(f).size !== Buffer.byteLength(text)) throw new Error('the save on disk is the wrong size');
+    e.returnValue = { ok: true };
+  } catch (er) { e.returnValue = { ok: false, err: String(er && er.message || er) }; }
+});
+ipcMain.on('save:read', (e, id) => { try { e.returnValue = okId(id) && fs.existsSync(sp(id, '.json')) ? fs.readFileSync(sp(id, '.json'), 'utf8') : null; } catch (er) { e.returnValue = null; } });
+ipcMain.on('save:list', e => { try { e.returnValue = fs.readdirSync(saveDir()).filter(f => /^[\w-]{1,64}\.json$/.test(f)).map(f => { const st = fs.statSync(path.join(saveDir(), f)); return { id: f.slice(0, -5), size: st.size, mtime: st.mtimeMs }; }); } catch (er) { e.returnValue = []; } });
+ipcMain.on('save:backups', (e, id) => { const out = []; try { if (okId(id)) for (let i = 1; i <= 10; i++) { const f = sp(id, '.bak' + i); if (fs.existsSync(f)) { const st = fs.statSync(f); out.push({ n: i, size: st.size, mtime: st.mtimeMs }); } } } catch (er) { } e.returnValue = out; });
+ipcMain.on('save:readBak', (e, id, n) => { try { e.returnValue = okId(id) && n >= 1 && n <= 10 ? fs.readFileSync(sp(id, '.bak' + (n | 0)), 'utf8') : null; } catch (er) { e.returnValue = null; } });
+// deleting a world moves its files to Saves/Deleted, so a mistake can still be undone by hand
+ipcMain.on('save:del', (e, id) => { try { if (!okId(id)) throw 0; const dd = path.join(saveDir(), 'Deleted'); fs.mkdirSync(dd, { recursive: true });
+  for (const f of fs.readdirSync(saveDir())) if (f === id + '.json' || f.startsWith(id + '.bak')) fs.renameSync(path.join(saveDir(), f), path.join(dd, Date.now() + '-' + f)); e.returnValue = true; } catch (er) { e.returnValue = false; } });
+ipcMain.handle('save:open', () => shell.openPath(saveDir()));
+ipcMain.on('save:folder', e => { try { e.returnValue = saveDir(); } catch (er) { e.returnValue = ''; } });
 app.whenReady().then(() => {
   const root = path.join(__dirname, 'game');
   protocol.handle('app', req => { const u = new URL(req.url), f = path.normalize(path.join(root, decodeURIComponent(u.pathname)));

@@ -863,7 +863,7 @@ function makeWaterCanvas() {
 // ===== Icons =====
 const iconCache = {}, iconCvs = {};
 function tileCanvas(t) { const c = document.createElement('canvas'); c.width = c.height = TS; c.getContext('2d').drawImage(atlas, (t % ATW) * TS, Math.floor(t / ATW) * TS, TS, TS, 0, 0, TS, TS); return c; }
-function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
+function pix(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d', { willReadFrequently: true }); /* CPU-side canvas: turning it into an icon doesn't stall the GPU */ const p = (col, ...rects) => { x.fillStyle = col; for (const [a, b, w, h] of rects) x.fillRect(a, b, w || 1, h || 1); }; draw(p, x); return c; }
 const TIERC = { voidheart: '#38d8ff', voidsteel: '#8a5cf0', bronze: '#c08a3a', flint: '#4a4a52', stone: '#8a8780', copper: '#d0773a', iron: '#d8dde2' };
 function toolIcon(type, mat) {
   const h = TIERC[mat] || '#999', hd = '#6a4a2a';

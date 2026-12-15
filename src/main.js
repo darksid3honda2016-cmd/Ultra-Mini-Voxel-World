@@ -569,7 +569,7 @@ function frame(now) {
     updateMobs(dt); updateDrops(dt); updateMachines(dt); if (!P.spectator) spawnTick(dt); chargesTick(dt);
     fluidT += dt; if (game.settleT > 0) { game.settleT--; w.fluidTick(300); } else if (fluidT > .3) { fluidT = 0; w.fluidTick(70); }
     regrowT += dt; if (regrowT > 1) { for (const [k, t] of w.regrow) { if (t - regrowT <= 0) { const [x, y, z] = k.split(',').map(Number); const id = w.get(x, y, z); if (id === B.sapling) { if (w.loaded(x, z)) { growSapling(w, x, y, z); w.regrow.delete(k); } continue; } if (!berrySeason()) continue; if (id === B.bush_empty) w.set(x, y, z, B.berry_bush); w.regrow.delete(k); } else w.regrow.set(k, t - regrowT); } regrowT = 0; }
-    saveT += dt; if (saveT > 120) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
+    saveT += dt; if (settings.autosave !== 0 && saveT > (settings.autosave || 2) * 60) { saveT = 0; if (st === 'play' && !(game.meta.dead && game.meta.hc === 'delete')) saveGame(true); }
     if (game.map) { const o = curObj(); if (o && o.type === 'survive') { game.objState.t = (game.objState.t || 0) + dt; } }
   }
   stream(P.pos.x, P.pos.z, FT.heavy ? 2.5 : MOBILE ? 4 : 6); // the builder backs off when frames run long so moving stays smooth
@@ -608,6 +608,8 @@ function boot() {
   if (EDITION === 'pc') { document.title += ' · PC'; const v = document.querySelector('.mver'); if (v) v.textContent = 'PC build · progress saves in this browser'; }
   try { buildArt(); initRenderer(); initWeather(); genInit(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', '<div class="screen"><div class="tab"><h2>This device could not start the 3D view</h2><p class="sub">The game needs WebGL. Try another browser or turn on hardware acceleration.</p></div></div>'); return; }
   try { tpBoot(); } catch (e) { console.error(e); }
+  // a shapeless recipe that needs more than 4 items can't fit the 2 by 2 bag grid: it belongs at a workbench
+  for (const r of RECIPES) if (r.st === 'hand' && r.ins.reduce((a, [, n]) => a + n, 0) > 4) r.st = 'bench';
   setupInput(); setupInvUI(); setupMenus(); startTitle();
   requestAnimationFrame(frame);
   window.__umv = { game, P, mobs, B, I, ITEMS, BLOCKS, RECIPES, saveGame, startWorld, give, raycast, breakBlock, place, explode, spawnMob, meshes, MOBDEF, objProgress, curObj, useAction };

@@ -126,7 +126,10 @@ renderFrame = function () {
 // the toggles: F5 on a keyboard, View / Create on a controller, the eye button on touch
 addEventListener('keydown', ev => { if (ev.code === 'F5') { ev.preventDefault(); if (game.state === 'play') expSetMode(EXP.mode + 1); } }, true);
 (function expPadLoop() {
-  try { if (typeof PAD !== 'undefined' && PAD.on && navigator.getGamepads) { const g = navigator.getGamepads()[PAD.idx], b = g && g.buttons[8], p = !!(b && (b.pressed || b.value > .5)); if (p && !EXP.padWas && game.state === 'play') expSetMode(EXP.mode + 1); EXP.padWas = p; } } catch (e) { }
+  try { if (typeof PAD !== 'undefined' && PAD.on && navigator.getGamepads) { const g = navigator.getGamepads()[PAD.idx], b = g && g.buttons[8], p = !!(b && (b.pressed || b.value > .5)), jr = typeof progOn === 'function' && progOn();
+    // where the journal is on this button (survival), hold it to switch the view; elsewhere a tap switches it
+    if (p && !EXP.padWas) { EXP.padT = performance.now(); EXP.padDone = false; }
+    if (p && !EXP.padDone && game.state === 'play' && (!jr || performance.now() - EXP.padT >= 400)) { EXP.padDone = true; expSetMode(EXP.mode + 1); } EXP.padWas = p; } } catch (e) { }
   requestAnimationFrame(expPadLoop);
 })();
 (function expTouchBtn() {

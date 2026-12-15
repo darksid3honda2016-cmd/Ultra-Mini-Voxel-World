@@ -162,7 +162,10 @@ pollPad = function (dt) {
   let g = null; try { g = PAD.idx >= 0 && navigator.getGamepads ? navigator.getGamepads()[PAD.idx] : null; } catch (e) { }
   const now = !!(g && g.buttons[8] && g.buttons[8].pressed), was = !!(PAD.prev && PAD.prev[8]);
   _pPP(dt);
-  if (now && !was && progOn()) { if (game.state === 'play') openJournal(); else if (game.state === 'ui' && invCtx && invCtx.journal) closeInv(); }
+  // the same button also switches the camera view when held (explorer.js), so in play the journal opens on a short tap
+  if (now && !was) PAD.b8T = performance.now();
+  if (now && !was && progOn() && game.state === 'ui' && invCtx && invCtx.journal) closeInv();
+  else if (!now && was && progOn() && game.state === 'play' && performance.now() - (PAD.b8T || 0) < 400) openJournal();
 };
 
 // ---------- fishing: cast a rod at water, wait for a bite, use again to reel in ----------
