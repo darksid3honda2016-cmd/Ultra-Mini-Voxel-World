@@ -4,8 +4,11 @@
 // albedo, normal, roughness, metallic, ao, height and emissive. A missing map falls back to a default, a missing material falls back to the
 // pack it inherits from and in the end to Ultra Mini Default, the game's own drawn tiles. Switching packs only swaps textures on the GPU:
 // worlds and saves are never touched. This is the three.js adapter; the pack format itself is engine-neutral.
-const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: 32, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
-const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
+const TPPC = EDITION === 'pc', TP = { on: true, phone: !TPPC, base: TPPC ? 'textures/' : 'pc/textures/', packs: [], active: 'builtin:ultra-mini-default', res: TPPC ? 256 : 128, pbr: true, ultra: false, busy: false, msg: '', cur: null, glow0: null, avg0: null };
+// Visual standard (docs/visual-standard.md): one block is 1 m, so a 256 px tile is about 4 mm per texel (the 5 mm tier) and 128 px about 8 mm (the 10 mm tier).
+// PC starts on Ultra Mini HD at 256 px with every material map, phones on 128 px albedo; 512 px (about 2 mm) is the PC ultra choice.
+const TP_STD = 1, TP_HD = 'builtin:ultra-mini-hd';
+const TP_RES = TPPC ? [16, 32, 64, 128, 256, 512] : [32, 64, 128], TP_MAPS = ['albedo', 'normal', 'roughness', 'metallic', 'ao', 'height', 'emissive'];
 const TP_TERR = new Set('stone bedrock cobble dirt grass_side grass_top sand gravel clay sandstone snow_side snow water moss_stone lichen_stone cracked_stone mud basalt ash magma lava obsidian deepstone farmland farmland_wet packed_snow'.split(' '));
 const TP_VEG = /^(leaves|pine_leaves|jungle_leaves|autumn_|snow_leaves|xmas_|dense_leaves|pine_foliage|snowy_foliage|log_|pine_side|cosmic_|tallgrass|flower_|berry_bush|bush_empty|deadbush|seagrass|cactus_|fern|reeds|vine|roots|mushroom|wheat|grass_tuft|grass_fringe|moss_block)/;
 const TP_REALMAN = { format: 'UMV-TEXTURE-PACK', formatVersion: 1, id: 'ultra-mini-realistic', name: 'Realistic', author: 'G3N3S1D3GAMING INC.', version: '1.0.0', resolution: 256, inherits: 'ultra-mini-hd',
@@ -21,6 +24,7 @@ function tpId(n) {
   return c + '.' + n.replace(/_/g, '.');
 }
 let TP_CAT = null;
+const tpResName = r => ' · ' + (Math.round(10000 / r) / 10) + ' mm texels' + (r === 512 ? ' (ultra, needs a strong graphics card)' : r === 256 ? ' (HD, standard)' : r === 128 ? (TPPC ? '' : ' (HD, standard)') : r <= 32 ? ' (classic pixel art)' : '');
 function tpTile(id) { if (!TP_CAT) { TP_CAT = {}; for (const n in TILES) { const i = tpId(n); if (i) TP_CAT[i] = TILES[n]; } } return id in TP_CAT ? TP_CAT[id] : (id in TILES && tpId(id) ? TILES[id] : undefined); }
 const tpSafe = p => typeof p === 'string' && p.length < 200 && !/(^|[\\/])\.\.([\\/]|$)|^[\\/]|:|\\/.test(p);
 const tpKind = p => /\.(png|webp|jpe?g)$/i.test(p) ? 'img' : /\.ktx2$/i.test(p) ? 'ktx2' : 'bad';
@@ -151,6 +155,54 @@ function tpReal(A, S, X, Y, res, n, N, P) { // height from brightness, rounded o
     const cav = Math.min(1, Math.max(0, (Hb[i] - H[i]) * rg * 3)), fl = /_ore$/.test(n) ? Math.min(1, Math.max(0, (h - .62) / .25)) : 0;
     P[o] = (r0 + rv * (1 - h)) * (1 - fl * .6) * 255; P[o + 1] = (oreM ? fl * .85 : m0) * 255; P[o + 2] = (1 - .55 * cav) * 255; P[o + 3] = h * 255; }
 }
+// micro-voxel HD fill: a 32 px art tile becomes res px of small raised cubes, the look of the HD pack, so every surface keeps the same texel density
+const TP_FLAT = /^(water|lava|fire|wildfire|embers|crack\d|ice|packed_ice|air|micro|cobweb|candle_flame)$|glass/;
+function tpMicro(src, n, res, name, seed) { // src: n*n RGBA; returns { A: res*res RGBA, H: res*res heights 0..1 }
+  const k = res / n, A = new Uint8ClampedArray(res * res * 4), H = new Float32Array(res * res), lum = new Float32Array(n * n), lv = new Float32Array(n * n);
+  let mn = 1, mx = 0;
+  for (let i = 0; i < n * n; i++) { const l = (src[i * 4] * .2126 + src[i * 4 + 1] * .7152 + src[i * 4 + 2] * .0722) / 255; lum[i] = l; if (src[i * 4 + 3] > 128) { if (l < mn) mn = l; if (l > mx) mx = l; } }
+  const rg = mx - mn > .03 ? 1 / (mx - mn) : 0;
+  const at = (x, y) => ((y + n) % n) * n + (x + n) % n, cd = (a, b) => Math.abs(src[a * 4] - src[b * 4]) + Math.abs(src[a * 4 + 1] - src[b * 4 + 1]) + Math.abs(src[a * 4 + 2] - src[b * 4 + 2]);
+  const ds = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) ds.push(cd(at(x, y), at(x + 1, y)), cd(at(x, y), at(x, y + 1)));
+  ds.sort((a, b) => a - b); const thr = Math.max(28, ds[Math.floor(ds.length * .74)]); // only the bigger colour steps of this tile become cube edges
+  // height: pixels inside wide patches of one colour stand up as cubes, thin lines (mortar, cracks, gaps) sit low; brightness adds a little
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const p = at(x, y); if (src[p * 4 + 3] < 128) { lv[p] = -.6; continue; } let s = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (cd(p, at(x + i, y + j)) <= thr && src[at(x + i, y + j) * 4 + 3] >= 128) s++;
+    lv[p] = Math.round(Math.min(1, Math.max(0, (s - 6) / 16 * .7 + (rg ? (lum[p] - mn) * rg : .5) * .3)) * 4) / 4; }
+  const diff = (a, b) => (src[a * 4 + 3] < 128) !== (src[b * 4 + 3] < 128) || cd(a, b) > thr;
+  const wood = /plank|^log_|pine_side|bark|bookshelf|crate|chest|barrel|bench|door|^bed|palisade|rack|gate|shingles/.test(name), metal = /metal|gold_block|silver_block|iron|copper_block|bell|lantern|anvil/.test(name);
+  const rel = Math.min(1, Math.max(.3, (mx - mn) / .3)), amp = metal ? .02 : wood ? .045 : .04, ew = Math.max(1, Math.round(k * .14)), crease = k >= 4 && rel > .5; // soft, low-contrast art (clay, snow) gets gentler relief
+  const sd = (seed * 2654435761) >>> 0, hash = (x, y) => { let v = (x * 374761393 + y * 668265263 + sd) | 0; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+  const rowN = new Float32Array(res); for (let y = 0; y < res; y++) rowN[y] = hash(7, y * 3 + 1) - .5;
+  for (let py = 0; py < n; py++) for (let px = 0; px < n; px++) {
+    const p = at(px, py), hp = lv[p], al = src[p * 4 + 3], pv = (hash(px + 101, py + 57) - .5) * .05;
+    const L = at(px - 1, py), T = at(px, py - 1), R = at(px + 1, py), D = at(px, py + 1);
+    const eL = diff(p, L), eT = diff(p, T), eR = diff(p, R), eD = diff(p, D);
+    // a taller cube to the top or left shows its shaded side face across this one (view from the top left)
+    const sT = eT && lv[T] > hp ? Math.round(Math.min(.5, (lv[T] - hp) * .55 * rel) * k) : 0, sL = eL && lv[L] > hp ? Math.round(Math.min(.5, (lv[L] - hp) * .55 * rel) * k) : 0;
+    for (let ly = 0; ly < k; ly++) for (let lx = 0; lx < k; lx++) {
+      const X = px * k + lx, Y = py * k + ly, o = (Y * res + X) * 4; let f = 1 + pv, hh = Math.max(0, hp), c = p, a = al;
+      if (ly < sT && al >= 128 || ly < sT && lx >= sL) { c = T; f = .62 - ly / k * .1; hh = Math.max(0, lv[T]) - ly / k; a = src[T * 4 + 3]; }
+      else if (lx < sL) { c = L; f = .8 - lx / k * .08; hh = Math.max(0, lv[L]) - lx / k; a = src[L * 4 + 3]; }
+      else if (al >= 128) {
+        f *= .9 + .2 * hp;
+        if (eT && ly - sT < ew && lv[T] <= hp) { f *= 1 + .15 * rel; hh -= .05; } if (eL && lx - sL < ew && lv[L] <= hp) { f *= 1 + .1 * rel; hh -= .05; }
+        if (eD && k - 1 - ly < ew) { f *= 1 - .2 * rel; hh -= .08; } if (eR && k - 1 - lx < ew) { f *= 1 - .16 * rel; hh -= .08; }
+        if (crease && ((eD && ly === k - 1) || (eR && lx === k - 1))) f *= .82;
+        f += (wood ? rowN[Y] * .7 + (hash(X, Y) - .5) * .3 : metal ? rowN[Y] * .8 + (hash(X, Y) - .5) * .2 : hash(X, Y) - .5) * amp * 2;
+      }
+      A[o] = src[c * 4] * f; A[o + 1] = src[c * 4 + 1] * f; A[o + 2] = src[c * 4 + 2] * f; A[o + 3] = a; H[Y * res + X] = Math.min(1, Math.max(0, hh * .8 + .1));
+    }
+  }
+  return { A, H };
+}
+function tpHMaps(H, res, n, N, P, X, Y, S) { // normal, roughness, metal, AO and height from a micro fill's own height map
+  const Hs = tpBox(H, res, Math.max(1, Math.round(res / TS * .25))), Hb = tpBox(Hs, res, Math.max(2, res >> 3)), [r0, rv, m0, st] = tpClass(n), k = .45 * res / TS * Math.min(st, 2);
+  for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const i = y * res + x, o = ((Y + y) * S + X + x) * 4, h = Hs[i];
+    const dx = (Hs[y * res + (x + 1) % res] - Hs[y * res + (x + res - 1) % res]) * k, dy = (Hs[((y + 1) % res) * res + x] - Hs[((y + res - 1) % res) * res + x]) * k, il = 1 / Math.hypot(dx, dy, 1);
+    N[o] = (-dx * il * .5 + .5) * 255; N[o + 1] = (dy * il * .5 + .5) * 255; N[o + 2] = (il * .5 + .5) * 255; N[o + 3] = 255;
+    const cav = Math.min(1, Math.max(0, (Hb[i] - Hs[i]) * 3)); P[o] = (r0 + rv * (1 - h)) * 255; P[o + 1] = m0 * 255; P[o + 2] = (1 - .55 * cav) * 255; P[o + 3] = h * 255; }
+}
 function tpMips(top, S, alphaW) { // flip to the GL row order and build every mip level with 2x2 boxes, which never cross a tile edge
   const row = S * 4, L0 = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) L0.set(top.subarray((S - 1 - y) * row, (S - y) * row), y * row);
   const mips = [{ data: L0, width: S, height: S }]; let src = L0, w = S;
@@ -179,6 +231,15 @@ async function tpBuild(merged, res, pbr, step, real) {
   await tpPool(jobs, 8, step);
   const sc = document.createElement('canvas'); sc.width = sc.height = res; const sx = sc.getContext('2d', { willReadFrequently: true });
   const slot = t => [(t % ATW) * res, Math.floor(t / ATW) * res];
+  const names = []; for (const n in TILES) names[TILES[n]] = n;
+  const MH = new Map(); // tiles a pack doesn't draw get the micro fill above the art's own size, so texel density matches the HD maps
+  if (res > TS) { const AD = atlas.getContext('2d').getImageData(0, 0, TS * ATW, TS * ATW).data, tb = new Uint8Array(TS * TS * 4);
+    for (let t = 0; t < ATW * ATW; t++) { const nm = names[t]; if (!nm || TP_FLAT.test(nm) || imgs.has(t + ':albedo')) continue;
+      const X0 = (t % ATW) * TS, Y0 = Math.floor(t / ATW) * TS; let op = 0;
+      for (let y = 0; y < TS; y++) tb.set(AD.subarray(((Y0 + y) * TS * ATW + X0) * 4, ((Y0 + y) * TS * ATW + X0 + TS) * 4), y * TS * 4);
+      for (let i = 3; i < tb.length; i += 4) if (tb[i] >= 128) op++; if (!op) continue;
+      const m = tpMicro(tb, TS, res, nm, t + 1), [X, Y] = slot(t); x.putImageData(new ImageData(m.A, res, res), X, Y); MH.set(t, m.H);
+      if (t % 16 === 15) { step(t + 1, ATW * ATW); await new Promise(r => setTimeout(r, 0)); } } }
   const draw = (c, im, X, Y) => { c.imageSmoothingEnabled = im.width > res; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, im.width, im.height, X, Y, res, res); };
   for (const [t] of merged) { const [X, Y] = slot(t), a = imgs.get(t + ':albedo'), em = imgs.get(t + ':emissive');
     if (a) { x.clearRect(X, Y, res, res); draw(x, a, X, Y); }
@@ -186,7 +247,6 @@ async function tpBuild(merged, res, pbr, step, real) {
   const A = x.getImageData(0, 0, S, S).data, G = gx.getImageData(0, 0, S, S).data; let N = null, P = null, hasH = false;
   if (pbr) {
     N = new Uint8ClampedArray(S * S * 4); P = new Uint8ClampedArray(S * S * 4);
-    const names = []; for (const n in TILES) names[TILES[n]] = n;
     const dx = document.createElement('canvas'); dx.width = dx.height = TS; const dctx = dx.getContext('2d', { willReadFrequently: true });
     const put = (buf, X, Y, src, w, chan) => { for (let y = 0; y < res; y++) for (let xx = 0; xx < res; xx++) { const si = ((Math.floor(y * w / res)) * w + Math.floor(xx * w / res)) * 4, o = ((Y + y) * S + X + xx) * 4;
       if (chan < 0) { buf[o] = src[si]; buf[o + 1] = src[si + 1]; buf[o + 2] = src[si + 2]; buf[o + 3] = 255; } else buf[o + chan] = src[si]; } };
@@ -197,6 +257,7 @@ async function tpBuild(merged, res, pbr, step, real) {
       for (let y = 0; y < res; y++) for (let xx = 0; xx < res; xx++) { const o = ((Y + y) * S + X + xx) * 4; P[o] = r0; P[o + 1] = m0; P[o + 2] = 255; P[o + 3] = 128; }
       const nm = imgs.get(t + ':normal');
       if (nm) put(N, X, Y, grab(nm), res, -1);
+      else if (MH.has(t)) { tpHMaps(MH.get(t), res, n, N, P, X, Y, S); hasH = true; }
       else if (real) tpReal(A, S, X, Y, res, n, N, P);
       else if (imgs.get(t + ':albedo')) { const src = A.slice(0, 0), w = res, buf = new Uint8ClampedArray(res * res * 4);
         for (let y = 0; y < res; y++) buf.set(A.subarray(((Y + y) * S + X) * 4, ((Y + y) * S + X + res) * 4), y * res * 4);
@@ -296,23 +357,24 @@ function tpMeter() {
 function tpPhone() {
   tpMeter();
   for (const [after, id] of [['tGrass', 'tTex'], ['sGrass', 'sTex']]) if ($(after)) {
-    $(after).insertAdjacentHTML('afterend', `<label class="f" for="${id}">Block textures</label><select id="${id}"><option value="32">32 px (standard)</option><option value="64">64 px (HD test)</option></select>
+    $(after).insertAdjacentHTML('afterend', `<label class="f" for="${id}">Block textures</label><select id="${id}">${TP_RES.map(r => `<option value="${r}">${r} px${tpResName(r)}</option>`).join('')}</select>
       <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}F" style="width:auto;flex:none;margin:0"> Show the speed meter</label>
       <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${id}L" style="width:auto;flex:none;margin:0"> Falling leaves</label>`);
     $(id + 'L').checked = fxLeafOn(); $(id + 'L').onchange = () => { settings.leaves = $(id + 'L').checked; saveSettings(); for (const x of ['tTexL', 'sTexL']) if ($(x)) $(x).checked = settings.leaves; };
     $(id).value = TP.res; $(id + 'F').checked = fpsOn();
     $(id).onchange = async () => { TP.res = +$(id).value; for (const x of ['tTex', 'sTex']) if ($(x)) $(x).value = TP.res; if (!TP.packs.length) await tpDiscover();
-      await tpApply(TP.res === 64 && TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default'); if (TP.msg && /wasn't/.test(TP.msg)) toastMsg(TP.msg); };
+      await tpApply(TP.res >= 64 && TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default'); if (TP.msg && /wasn't/.test(TP.msg)) toastMsg(TP.msg); };
     $(id + 'F').onchange = () => { settings.fps = $(id + 'F').checked; saveSettings(); for (const x of ['tTexF', 'sTexF']) if ($(x)) $(x).checked = settings.fps; }; }
 }
-const tpSave = () => LS.set('umv_texpack', JSON.stringify({ key: TP.active, res: TP.res, pbr: TP.pbr, ultra: TP.ultra }));
+const tpSave = () => LS.set('umv_texpack', JSON.stringify({ key: TP.active, res: TP.res, pbr: TP.pbr, ultra: TP.ultra, std: TP_STD }));
 const toastMsg = s => { try { if (typeof toast === 'function') toast(s); else console.warn(s); } catch (e) { } };
 function tpSync() { for (const p of ['t', 's']) { if ($(p + 'TexRes')) $(p + 'TexRes').value = TP.res; if ($(p + 'Cap')) $(p + 'Cap').value = settings.fpsCap || 0; if ($(p + 'FpsM')) $(p + 'FpsM').checked = fpsOn();
     if ($(p + 'Style')) $(p + 'Style').value = /^builtin:(ultra-mini-default|ultra-mini-hd|realistic)$/.test(TP.active) ? TP.active : ''; if ($(p + 'Par')) $(p + 'Par').checked = TP.ultra; if ($(p + 'Ssao')) $(p + 'Ssao').checked = settings.ssao === true; if ($(p + 'Leaf')) $(p + 'Leaf').checked = fxLeafOn(); } if ($('tlRes')) $('tlRes').value = TP.res; }
 function tpBoot() {
   if (!document.head || !document.body || !document.body.insertAdjacentHTML) return;
-  try { const s = JSON.parse(LS.get('umv_texpack') || '{}'); if (TP_RES.includes(s.res)) TP.res = s.res; if (typeof s.pbr === 'boolean') TP.pbr = s.pbr; TP.ultra = s.ultra === true; if (typeof s.key === 'string') TP.want = s.key; } catch (e) { }
-  if (TP.phone) { tpPhone(); if (TP.res !== 32) tpDiscover().then(() => tpApply(TP.packs.some(p => p.key === 'builtin:ultra-mini-hd') ? 'builtin:ultra-mini-hd' : 'builtin:ultra-mini-default')); return; }
+  try { const s = JSON.parse(LS.get('umv_texpack') || '{}'); TP.ultra = s.ultra === true; // choices saved before the HD standard move once to it; later choices are kept
+    if (s.std === TP_STD) { if (TP_RES.includes(s.res)) TP.res = s.res; if (typeof s.pbr === 'boolean') TP.pbr = s.pbr; if (typeof s.key === 'string') TP.want = s.key; } else TP.want = TP_HD; } catch (e) { TP.want = TP_HD; }
+  if (TP.phone) { tpPhone(); if (TP.res !== 32) tpDiscover().then(() => tpApply(TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default')); return; }
   document.head.insertAdjacentHTML('beforeend', `<style>.tlCard{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:10px;margin:8px 0;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
 .tlCard.on{border-color:#7fd17f}.tlThumb{width:72px;height:72px;flex:none;border-radius:6px;overflow:hidden;background:#222}.tlT{width:72px;height:72px;image-rendering:pixelated;display:block}
 .tlTag{font-size:12px;padding:1px 6px;border-radius:6px;background:#2f6b2f}.tlErr{color:#ff9a8a;font-size:13px;margin-top:4px}.tlGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
@@ -320,7 +382,7 @@ function tpBoot() {
   document.body.insertAdjacentHTML('beforeend', `<div id="texLib" class="screen hide"><div class="tab" style="max-width:760px;max-height:92vh;overflow:auto">
   <h2>Texture Library</h2><p class="sub" id="tlActive"></p>
   <div class="row" style="flex-direction:column;align-items:stretch">
-    <label class="f" for="tlRes">Texture resolution</label><select id="tlRes">${TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : r === 512 ? ' (test, needs a strong graphics card)' : ''}</option>`).join('')}</select>
+    <label class="f" for="tlRes">Texture resolution</label><select id="tlRes">${TP_RES.map(r => `<option value="${r}">${r} px${tpResName(r)}</option>`).join('')}</select>
     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tlPbr"> Full material lighting for packs (normal, roughness, metal, AO and height maps)</label>
   </div>
   <p class="note" id="tlMsg" aria-live="polite"></p><div id="tlList"></div><div id="tlPrev"></div>
@@ -330,12 +392,12 @@ function tpBoot() {
   $('tlBack').onclick = () => { $('texLib').classList.add('hide'); if (tpFrom) $(tpFrom).classList.remove('hide'); };
   $('tlRes').onchange = () => { TP.res = +$('tlRes').value; tpApply(TP.active); tpSync(); };
   $('tlPbr').onchange = () => { TP.pbr = $('tlPbr').checked; tpApply(TP.active); };
-  $('tlDefault').onclick = () => { TP.res = 32; tpApply('builtin:ultra-mini-default'); tpSync(); };
+  $('tlDefault').onclick = () => { TP.res = TPPC ? 256 : 128; TP.pbr = true; tpApply(TP.packs.some(p => p.key === TP_HD) ? TP_HD : 'builtin:ultra-mini-default'); tpSync(); };
   $('tlImport').onclick = () => $('tlFile').click();
   $('tlFile').onchange = async () => { TP.busy = true; TP.msg = 'Checking the pack…'; tpUI(); try { await tpImport($('tlFile').files); } catch (e) { TP.msg = 'The pack could not be imported: ' + String(e && e.message || e).slice(0, 200); } TP.busy = false; tpUI(); $('tlFile').value = ''; };
   if ($('tlFolder')) $('tlFolder').onclick = () => window.umvPacks.openFolder();
   // PC graphics block at the top of Settings and in the pause menu: texture resolution, frame rate limit, speed meter, Texture Library
-  tpMeter(); const resOpts = TP_RES.map(r => `<option value="${r}">${r} px${r === 32 ? ' (standard)' : r === 256 ? ' (HD)' : r === 512 ? ' (test, needs a strong graphics card)' : ''}</option>`).join('');
+  tpMeter(); const resOpts = TP_RES.map(r => `<option value="${r}">${r} px${tpResName(r)}</option>`).join('');
   for (const [anchor, where, p, from] of [['tVol', 'beforebegin', 't', 'settings'], ['bPHelp', 'afterend', 's', 'pause']]) if ($(anchor)) {
     const lb = $(anchor).previousElementSibling, at = where === 'beforebegin' && lb && lb.tagName === 'LABEL' ? lb : $(anchor);
     at.insertAdjacentHTML(where, `<div class="f" style="font-weight:700;margin-top:6px">PC graphics</div>

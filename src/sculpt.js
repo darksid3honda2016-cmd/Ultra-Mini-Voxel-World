@@ -6,7 +6,7 @@
 // piece no longer joined to the ground falls as one, tumbling, then shatters where it lands.
 const BRUSHES = ['raise', 'dig', 'smooth', 'flatten', 'paint', 'moss', 'cracks', 'chip'];
 const BRUSH_OPP = { raise: 'dig', dig: 'raise', moss: 'unmoss' };
-const DETAIL = [1, 1 / 4, 1 / 16, 1 / 64, 1 / 256, 1 / 1024];
+const DETAIL = [1, 1 / 4, 1 / 16, 1 / 128, 1 / 256, 1 / 1024];
 const detailName = s => s >= 1 ? '1 m' : carveName(s);
 P.det = 0;
 function nextBrush(step = 1) {
