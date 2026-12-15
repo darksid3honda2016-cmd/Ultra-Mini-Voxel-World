@@ -20,9 +20,9 @@ Cells are powers of two so carved blocks stay exact in the octree; each tier is 
 
 | Asset | Map size | Texel size |
 |---|---|---|
-| Block tile, phone | 128 px (32 / 64 px classic fallbacks) | 7.8 mm (10 mm tier) |
-| Block tile, PC default | 256 px | 3.9 mm (5 mm tier) |
-| Block tile, PC ultra | 512 px | 2 mm |
+| Block tile, phone default | 64 px (phone standard; 128 px HD and 32 px classic to choose) | 15.6 mm (7.8 mm at 128 px) |
+| Block tile, PC default | 128 px | 7.8 mm (10 mm tier) |
+| Block tile, PC HD / ultra | 256 / 512 px | 3.9 mm (5 mm tier) / 2 mm |
 | Creatures, characters, props (up to about 2 m) | 1024 px | about 1 to 2 mm |
 | Large close-up assets (bosses, big structures) | 2048 px | about 1 mm |
 | Hero assets seen very close | 4096 px (PC only) | under 1 mm |
@@ -36,6 +36,12 @@ Surfaces that touch use the same texel density. A pack that draws only some bloc
 the game fills every tile the pack doesn't draw with the micro-voxel fill (src/texpacks.js `tpMicro`), which rebuilds the 32 px art at the
 chosen size as small raised cubes (lit top-left edges, shaded side faces, recessed mortar and gaps, fine material grain), so a cobble wall
 next to HD grass has the same density.
+
+## Texel detail
+
+Each texel carries its own detail, not just more pixels: the micro fill gives every texel cube edges, side shading and fine material grain
+(stone speckle, wood streaks, brushed metal), and pack art scaled down from its source size gets an unsharp pass inside each tile so
+texels stay crisp instead of soft blends.
 
 ## Texture maps
 
@@ -52,7 +58,7 @@ Packs may ship them; anything missing is derived from the albedo or the micro fi
 
 | | Phone (index.html) | PC (pc/index.html, Windows app) |
 |---|---|---|
-| Default pack | Ultra Mini HD, 128 px, albedo | Ultra Mini HD, 256 px, all maps |
+| Default pack | Ultra Mini HD, 64 px, albedo | Ultra Mini HD, 128 px, all maps |
 | Options | 32, 64, 128 px | 16 to 512 px, Realistic, Ultra parallax, SSAO |
 | Speed goal | 60 fps; the game lowers render scale before dropping below 30 fps | refresh-rate cap |
 

@@ -480,8 +480,8 @@ function setViewModel(id) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.34, .34), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .4, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 999; g.add(m); g.rotation.set(-.2, -.5, 0); }
 }
 function updateViewModel(dt, moving, light) {
-  const u = vm.userData; u.bob += dt * (moving ? 9 : 2); u.swing = Math.max(0, u.swing - dt * 4.5);
-  const s = Math.sin(u.swing * Math.PI);
+  const u = vm.userData; u.bob += dt * (moving ? 9 : 2); u.swing = Math.max(0, u.swing - dt * 4.5); u.calm = Math.max(0, (u.calm || 0) - dt);
+  const s = Math.sin(u.swing * Math.PI) * (u.calm > 0 ? .3 : 1); // mining and harvesting use a small steady chop, so the view stays still
   vm.position.set(.42 + Math.sin(u.bob) * (moving ? .012 : .003), -.42 - Math.abs(Math.cos(u.bob)) * (moving ? .016 : .004) - s * .08, -.62 + s * .06);
   vm.rotation.set(-s * .9, s * .3, 0);
   vm.traverse(o => { if (o.material) { if (!o.userData.base) o.userData.base = o.material.color.clone(); o.material.color.copy(o.userData.base).multiplyScalar(clamp(light, .18, 1)); } });
