@@ -235,7 +235,7 @@ function blockDrops(id, x, y, z) {
   else if (BLOCKS[id].leafy && heldItem() && heldItem().tool && heldItem().tool.type === 'shears') out.push([k, 1]); // shears keep the leaves whole
   else if (k === 'leaves' || k === 'pine_leaves' || k === 'jungle_leaves') { if (r < .38) out.push(['stick', 1 + (Math.random() < .25 ? 1 : 0)]); if (k === 'leaves' && Math.random() < .06) out.push(['sapling', 1]); if (k === 'leaves' && berrySeason() && Math.random() < .04) out.push(['berries', 1]); }
   else if (/^(tallgrass|grass_short|grass_tall|grass_wild|clover|weeds|leafy_plant)$/.test(k)) { if (r < .7) out.push(['fiber', 1 + (Math.random() < .25 ? 1 : 0)]); if (Math.random() < .14) out.push(['wheat_seeds', 1]); }
-  else if (k === 'wheat_3') out.push(['wheat', 1 + (r < .5 ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
+  else if (k === 'wheat_3' || k === 'wheat_field') out.push(['wheat', 1 + (r < .5 ? 1 : 0) + (heldItem() && heldItem().tool && heldItem().tool.type === 'scythe' ? 1 : 0)], ['wheat_seeds', 1 + Math.floor(Math.random() * 3)]);
   else if (k.startsWith('wheat_')) out.push(['wheat_seeds', 1]);
   else if (k === 'berry_bush') { if (berrySeason()) out.push(['berries', 2]); out.push(['berry_bush', 1]); }
   else if (k === 'moss_stone') { out.push(['cobble', 1]); if (r < .5) out.push(['moss_clump', 1]); }
@@ -269,6 +269,10 @@ function breakBlock(h, ok) {
   dissolve(x, y, z, b);
   sfx('break', b.tool, b);
   if (!R().unlimited && ok) { for (const [k, n] of blockDrops(id, x, y, z)) spawnDrop(x + .5, y + .5, z + .5, I[k], n, 0, true); }
+  // a scythe cuts the ripe wheat around it too (3x3); by hand it comes off one at a time
+  if (ok && (id === B.wheat_field || id === B.wheat_3) && heldItem() && heldItem().tool && heldItem().tool.type === 'scythe') for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    const n = w.get(x + dx, y, z + dz); if ((!dx && !dz) || (n !== B.wheat_field && n !== B.wheat_3) || !canEdit(x + dx, y, z + dz)) continue;
+    w.set(x + dx, y, z + dz, B.air); dissolve(x + dx, y, z + dz, BLOCKS[n], .6); if (!R().unlimited) for (const [k, c] of blockDrops(n, x + dx, y, z + dz)) spawnDrop(x + dx + .5, y + .5, z + dz + .5, I[k], c, 0, true); }
   for (const s of spill) if (s) spawnDrop(x + .5, y + .5, z + .5, s.id, s.n, s.dur, true);
   if (b.tool && heldItem() && heldItem().tool && heldItem().tool.type === b.tool) wearTool();
   // leaves decay a little: break floating plants above

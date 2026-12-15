@@ -2,8 +2,8 @@
 const WEV = { kind: null, t: 0, next: 300, strikeT: 8, tick: 0, hurtT: 0, magmaTold: false, heatTold: false };
 const FIRES = new Map();
 const FIRE_CAP = 36;
-const BURNS = new Set(['grass', 'leaves', 'pine_leaves', 'jungle_leaves', 'tallgrass', 'grass_short', 'grass_tall', 'grass_wild', 'clover', 'weeds', 'leafy_plant', 'flower_white', 'moss_patch', 'fern', 'vine', 'reeds', 'deadbush', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'log', 'log_x', 'log_z', 'pine_log', 'thatch'].filter(k => B[k] !== undefined).map(k => B[k]));
-const PLANTS_BURN = new Set(['tallgrass', 'grass_short', 'grass_tall', 'grass_wild', 'clover', 'weeds', 'leafy_plant', 'flower_white', 'moss_patch', 'fern', 'vine', 'reeds', 'deadbush', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush'].filter(k => B[k] !== undefined).map(k => B[k]));
+const BURNS = new Set(['grass', 'leaves', 'pine_leaves', 'jungle_leaves', 'tallgrass', 'wheat_field', 'grass_short', 'grass_tall', 'grass_wild', 'clover', 'weeds', 'leafy_plant', 'flower_white', 'moss_patch', 'fern', 'vine', 'reeds', 'deadbush', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush', 'log', 'log_x', 'log_z', 'pine_log', 'thatch'].filter(k => B[k] !== undefined).map(k => B[k]));
+const PLANTS_BURN = new Set(['tallgrass', 'wheat_field', 'grass_short', 'grass_tall', 'grass_wild', 'clover', 'weeds', 'leafy_plant', 'flower_white', 'moss_patch', 'fern', 'vine', 'reeds', 'deadbush', 'flower_red', 'flower_yellow', 'flower_blue', 'berry_bush'].filter(k => B[k] !== undefined).map(k => B[k]));
 const EAT = new Set(['leaves', 'pine_leaves', 'jungle_leaves'].map(k => B[k]));
 BIO_T.swamp = 16; BIO_T.jungle = 25; BIO_T.volcanic = 27; BIO_SWING.volcanic = 7; BIO_SWING.jungle = 4;
 WINDY.volcanic = 1.2;

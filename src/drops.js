@@ -33,6 +33,18 @@ function voxelIcon(cv) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C3, 3)); return g;
 }
+// Its own 3D model for dropped wheat: a tied sheaf of voxel stalks with grain heads, which floats and turns like every drop.
+function wheatGeo() {
+  const P3 = [], N3 = [], C3 = [], hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+  const box = (x0, y0, z0, x1, y1, z1, c) => { const col = hex(c), dk = col.map(v => v * .72), F = [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], dk], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], dk], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], col], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], col], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], dk]];
+    for (const [a, b, cc, d, nr, k] of F) for (const v of [a, b, cc, a, cc, d]) { P3.push(...v); N3.push(...nr); C3.push(...k); } };
+  for (let i = 0; i < 7; i++) { const a = i * .898, rr = i ? .045 : 0, lean = i ? .045 : 0, sx = Math.cos(a), sz = Math.sin(a), s = .009;
+    for (let k = 0; k < 6; k++) { const t = k / 6, cx = sx * (rr + lean * t), cz = sz * (rr + lean * t), y0 = -.18 + k * .05; box(cx - s, y0, cz - s, cx + s, y0 + .05, cz + s, k < 2 ? '#8f8a2e' : '#b8a23a'); }
+    const hx = sx * (rr + lean), hz = sz * (rr + lean), g = .016; for (let k = 0; k < 4; k++) { const y0 = .12 + k * .028, o = k % 2 ? .006 : -.006; box(hx - g + o, y0, hz - g, hx + g + o, y0 + .026, hz + g, k % 2 ? '#d9a530' : '#ecc451'); }
+    box(hx - .004, .232, hz - .004, hx + .004, .27, hz + .004, '#f2d98a'); }
+  box(-.07, -.06, -.07, .07, -.03, .07, '#8a5a2a');
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C3, 3)); return geo;
+}
 function dropGeo(id) {
   let r = DROPS.geo.get(id); if (r) return r;
   const it = ITEMS[id], b = it.block !== undefined && it.key !== 'blast_charge' ? BLOCKS[it.block] : null;
@@ -42,7 +54,8 @@ function dropGeo(id) {
     const sy = b.shape === 'slab' ? .5 : 1, g = new THREE.BoxGeometry(.3, .3 * sy, .3), uv = g.attributes.uv;
     for (let f = 0; f < 6; f++) { const t = b.faces[f]; for (let k = 0; k < 4; k++) { const [u, v] = tileUV(t, uv.getX(f * 4 + k), uv.getY(f * 4 + k)); uv.setXY(f * 4 + k, u, v); } }
     r = { g, m: 'cube', h: .15 * sy };
-  } else r = { g: voxelIcon((itemIcon(id), iconCvs[id])), m: 'vox', h: .2 };
+  } else if (it.key === 'wheat') r = { g: wheatGeo(), m: 'vox', h: .2 };
+  else r = { g: voxelIcon((itemIcon(id), iconCvs[id])), m: 'vox', h: .2 };
   DROPS.geo.set(id, r); return r;
 }
 // A small cluster of faceted crystals in the ore's colours, dark at the root and bright at the tips.

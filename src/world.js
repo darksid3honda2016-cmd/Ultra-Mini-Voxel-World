@@ -249,7 +249,8 @@ class World {
         if (forest && inner && r2 < .006) { const ax = r < .5, L = 3 + (r2 * 1000 | 0) % 2; let ok = true; for (let k = 0; k < L; k++) { const a = ax ? lx + k : lx, b = ax ? lz : lz + k; if (a >= CS || b >= CS || top[a + b * CS] !== y || at(a, y + 1, b) !== B.air) ok = false; } if (ok) { for (let k = 0; k < L; k++) st(ax ? lx + k : lx, y + 1, ax ? lz : lz + k, ax ? B.log_x : B.log_z); continue; } }
         const g = forest ? .32 : .22;
         const GV = World.GV || (World.GV = [B.tallgrass, B.tallgrass, B.tallgrass, B.grass_short, B.grass_short, B.grass_wild, B.grass_tall]);
-        if (r < g + tc) st(lx, y + 1, lz, GV[(hash3(wx, y, wz, 77) * GV.length) | 0]);
+        if (col.bio === 'plains' && r < .7 && hash3(wx >> 3, 0, wz >> 3, 88) < .07) st(lx, y + 1, lz, B.wheat_field); // wild wheat patches
+        else if (r < g + tc) st(lx, y + 1, lz, GV[(hash3(wx, y, wz, 77) * GV.length) | 0]);
         else if (r < g + tc + .03) st(lx, y + 1, lz, [B.flower_red, B.flower_yellow, B.flower_blue, B.flower_white][(r2 * 4) | 0]);
         else if (r < g + tc + .036) st(lx, y + 1, lz, B.berry_bush);
         else if (r < g + tc + .05) st(lx, y + 1, lz, [B.clover, B.weeds, B.leafy_plant, B.fern][(r2 * 4) | 0]);
