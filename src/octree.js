@@ -3,7 +3,8 @@
 // child index = x | y << 1 | z << 2. Only carved parts are split, so a block with one 1 mm notch costs about 80 nodes,
 // where a dense grid at that size would need a billion cells. Depth 10 cells are 1/1024 m, just under 1 mm.
 const OCT_MAX = 10, OCT_COL = 4; // finest carve depth; collision boxes stop at 6.25 cm
-const CARVE = [1 / 4, 1 / 16, 1 / 64, 1 / 256, 1 / 1024];
+// precision steps match the visual standard detail tiers: 7.8 mm (standard, 10 mm or finer), 3.9 mm (enhanced, 5 mm or finer), 1 mm (ultra)
+const CARVE = [1 / 4, 1 / 16, 1 / 128, 1 / 256, 1 / 1024];
 const carveName = s => s >= .01 ? Math.round(s * 1000) / 10 + ' cm' : Math.round(s * 10000) / 10 + ' mm';
 function octMerge(ch) { const a = ch[0]; if (typeof a !== 'number') return ch; for (let i = 1; i < 8; i++) if (ch[i] !== a) return ch; return a; }
 function octGet(n, x, y, z) { // x, y, z inside [0,1)

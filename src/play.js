@@ -312,7 +312,7 @@ function place(h) {
   if (placed) { sfx('place', null, bd); if (bd.shape === 'cube' && bd.opaque) P.brushMat = P.chiselMat = bid; }
   return placed > 0;
 }
-// Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 1.6 cm, 4 mm or 1 mm (press [ ] or tap its slot again)
+// Chisel cell size: chisel 25 cm, fine chisel 6.25 cm, precision chisel 7.8 mm, 3.9 mm or 1 mm (press [ ] or tap its slot again)
 const carveSize = it => !it ? CARVE[0] : it.precise ? CARVE[P.carve || 2] : it.fine ? CARVE[1] : CARVE[0];
 function cycleCarve(step) { P.carve = 2 + ((P.carve || 2) - 2 + step + 3) % 3; toast('Carve size ' + carveName(CARVE[P.carve])); }
 function carveCell(h, add, s) { // the block and the cell inside it (block-local box) that the chisel works on
