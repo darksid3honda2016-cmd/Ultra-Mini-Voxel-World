@@ -14,7 +14,7 @@ build() {
   echo '};</script>'
   echo '<script>'
   echo '"use strict";'
-  cat core.js octree.js world.js wetgl.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js rig.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js sculpt.js beta.js rainfx.js stalker.js pumpkin.js fx.js minimap.js xmas.js crystals.js bees.js $([ "$1" = pc ] && echo structs.js guide.js) cookpot.js sfxhd.js invui.js mobvoice.js explorer.js main.js
+  cat core.js octree.js world.js wetgl.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js rig.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js sculpt.js beta.js rainfx.js stalker.js pumpkin.js fx.js minimap.js xmas.js crystals.js bees.js $([ "$1" = pc ] && echo structs.js guide.js) cookpot.js sfxhd.js invui.js mobvoice.js explorer.js $([ "$1" = pc ] && echo gear.js wxhd.js) main.js
   echo '</script>'
   echo '</body></html>'
 }
