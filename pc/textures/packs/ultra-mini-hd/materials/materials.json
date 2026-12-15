@@ -273,6 +273,23 @@
       "metallicValue": 0,
       "ao": "terrain/snow_ao.png",
       "height": "terrain/snow_height.png"
+    },
+    "terrain.ore.emerald": {
+      "albedo": "terrain/ores/emerald_ore.png",
+      "normal": "terrain/ores/emerald_ore_normal.png",
+      "roughness": "terrain/ores/emerald_ore_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/ores/emerald_ore_ao.png",
+      "height": "terrain/ores/emerald_ore_height.png",
+      "emissive": "terrain/ores/emerald_ore_emissive.png"
+    },
+    "vegetation.jungle.leaves": {
+      "albedo": "vegetation/jungle_leaves.png",
+      "normal": "vegetation/jungle_leaves_normal.png",
+      "roughness": "vegetation/jungle_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/jungle_leaves_ao.png",
+      "height": "vegetation/jungle_leaves_height.png"
     }
   }
 }

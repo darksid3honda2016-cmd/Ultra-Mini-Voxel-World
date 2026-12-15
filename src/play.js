@@ -314,7 +314,8 @@ function place(h) {
   for (const [x, y, z] of cells) {
     if (!R().unlimited && (!held() || held().id !== it.id)) break;
     if (!canEdit(x, y, z, true) || !freeForPlace(x, y, z, bd.solid && bd.shape !== 'cross')) continue;
-    if (bd.shape === 'cross' && bid !== B.torch) { const below = w.get(x, y - 1, z); if (![B.grass, B.dirt, B.sand, B.snow, B.roots].includes(below)) continue; }
+    if (bid === B.vine) { if (![[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]].some(([a, b, c]) => { const n = w.get(x + a, y + b, z + c); return BLOCKS[n].solid || n === B.vine; })) continue; }
+    else if (bd.shape === 'cross' && bid !== B.torch) { const below = w.get(x, y - 1, z); if (![B.grass, B.dirt, B.sand, B.snow, B.roots].includes(below)) continue; }
     w.set(x, y, z, bid); placed++; useHeld();
     if (bid === B.campfire) { P.spawn = [x, y + 1, z]; P.spawnL = game.w.layer; toast('Campfire lit. You will return here if you fall'); }
     if (bid === B.charge) w.charges.set(pk(x, y, z), 3);

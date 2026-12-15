@@ -171,6 +171,7 @@ class World {
             else if (!deep && y > 7 && y < 34 && o.n3(wx / 4 - 170, y / 4 + 40, wz / 4 + 60) > .72) id = B.tin_ore;
             else if (y < 30 && o.n3(wx / 4 - 410, y / 4 + 70, wz / 4 - 250) > .785 && o.n2(wx / 44 + 51, wz / 44 - 13) > .2) id = B.silver_ore;
             else if (y < 18 && o.n3(wx / 4 + 730, y / 4 - 30, wz / 4 + 380) > .8 && o.n2(wx / 46 - 61, wz / 46 + 17) > .25) id = B.gold_ore;
+            else if (y < 22 && o.n3(wx / 4 + 150, y / 4 + 260, wz / 4 - 520) > .81 && o.n2(wx / 52 + 33, wz / 52 - 71) > .3) id = B.emerald_ore; // rare, deep, in a few regions
             else if (y < 26 && o.n3(wx / 4 + 200, y / 4, wz / 4) > (y < 14 ? .68 : .73)) id = B.iron_ore;
             else if (y < 16 && o.n3(wx / 3 + 520, y / 3, wz / 3 - 80) > .8 && o.n2(wx / 48 + 77, wz / 48 - 31) > .45) id = B.glow_ore;
             else if (y < 22 && o.n3(wx / 3 - 610, y / 3, wz / 3 + 140) > .8 && o.n2(wx / 52 - 9, wz / 52 + 23) > .35) id = B.amethyst_ore;
