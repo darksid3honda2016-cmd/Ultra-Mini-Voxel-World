@@ -257,6 +257,14 @@
       "metallicValue": 0,
       "ao": "vegetation/snow_leaves_ao.png",
       "height": "vegetation/snow_leaves_height.png"
+    },
+    "terrain.mud": {
+      "albedo": "terrain/mud.png",
+      "normal": "terrain/mud_normal.png",
+      "roughness": "terrain/mud_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/mud_ao.png",
+      "height": "terrain/mud_height.png"
     }
   }
 }
