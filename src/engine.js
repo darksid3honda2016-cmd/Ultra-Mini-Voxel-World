@@ -139,7 +139,7 @@ vec3 n=normalize(vec3(rp,1.0,rp*.8));float fr=.04+.96*pow(1.0-max(-vd.y,0.0),5.0
 col*=1.0-.3*w-.12*pd*w;vec3 refl=mix(uFog,uSkyTop,.6)*(.3+.7*clamp(vAmb.b*1.6+vSun.b,0.0,1.0));
 col=mix(col,refl,fr*k)+uSunCol*pow(max(dot(reflect(vd,n),uSunDir),0.0),70.0)*k*sh*1.6;}
 if(uWater<.5&&vShore>.5){{vec3 e=texture2D(uGlowMap,guv).rgb*(1.0-gk*.6);float h=fract(sin(dot(floor(vWp*.999),vec3(12.9898,78.233,37.719)))*43758.5453);float pul=.86+.14*sin(uTime*1.9+h*6.2832);float dk=1.0-clamp(dot(L,vec3(.333))*1.5,0.0,1.0);col+=e*(.22+dk*1.35)*pul;vec2 gtx=floor(guv*16.0*uTexRes);float gsp=pow(max(sin(uTime*2.3+fract(sin(dot(gtx,vec2(41.3,289.1)))*917.3)*60.0),0.0),36.0)*step(.3,max(e.r,max(e.g,e.b)));col+=e*gsp*(1.0+dk*2.2);}}
-if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){col=mix(col,lavaCol(vWp,normalize(vNb+vec3(0.0,.001,0.0))),.94);}
+if(uWater<.5&&abs(floor(vT+.5)-uLavaT)<.5){col=mix(c.rgb*1.25,lavaCol(vWp,normalize(vNb+vec3(0.0,.001,0.0))),.38);}
 float lu=dot(col,vec3(.2126,.7152,.0722));col=max(mix(vec3(lu),col,1.32-.12*uReal),0.0);
 if(uReal>.5){col=mix(col,col*vec3(.84,.88,1.16)+vec3(.006,.004,.016),(1.0-smoothstep(.0,.38,lu))*.6);col*=mix(vec3(1.0),vec3(1.05,1.01,.94),smoothstep(.45,1.2,lu)*.6);}
 col=aces(col*(.98+.06*uReal));

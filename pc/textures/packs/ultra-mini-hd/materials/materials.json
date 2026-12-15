@@ -209,6 +209,15 @@
       "metallicValue": 0,
       "ao": "objects/dark_planks_ao.png",
       "height": "objects/dark_planks_height.png"
+    },
+    "terrain.lava": {
+      "albedo": "terrain/lava.png",
+      "normal": "terrain/lava_normal.png",
+      "roughness": "terrain/lava_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/lava_ao.png",
+      "height": "terrain/lava_height.png",
+      "emissive": "terrain/lava_emissive.png"
     }
   }
 }

@@ -637,15 +637,15 @@ class World {
   }
   // ---------- fluids (cellular flow, 7 levels for water) ----------
   fluidTick(max = 80) {
-    // lava moves on every third tick, so it creeps
-    let n = 0; const keys = [...this.fluidQ], lt = (this._ft = (this._ft || 0) + 1) % 3 === 0; this.fluidQ.clear();
+    // lava moves on every fifth tick (about one block every 1.5 seconds), so it creeps
+    let n = 0; const keys = [...this.fluidQ], lt = (this._ft = (this._ft || 0) + 1) % 5 === 0; this.fluidQ.clear();
     for (const k of keys) { if (n++ > max) { this.fluidQ.add(k); continue; } const [x, y, z] = k.split(',').map(Number); if (!lt && BLOCKS[this.get(x, y, z)].lava) { this.fluidQ.add(k); continue; } this.flowAt(x, y, z); }
   }
   flowAt(x, y, z) {
     if (!this.loaded(x, z)) return;
     const id = this.get(x, y, z); if (!isLiquid(id)) return;
     const lava = !!BLOCKS[id].lava, lvl = BLOCKS[id].lvl || 0, MAX = lava ? 3 : 7;
-    const same = t => isLiquid(t) && !!BLOCKS[t].lava === lava, open = t => t === B.air || (BLOCKS[t].shape === 'cross' && t !== B.torch && !isLiquid(t));
+    const same = t => isLiquid(t) && !!BLOCKS[t].lava === lava, open = t => t === B.air || (BLOCKS[t].shape === 'cross' && (lava || t !== B.torch) && !isLiquid(t)); // lava also burns torches away, with no drop
     const flowId = l => B[(lava ? 'lflow' : 'flow') + l], S4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     // lava touching water hardens: a source into volcanic glass, a flow into cobblestone
     if (lava) for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const t = this.get(x + dx, y + dy, z + dz); if (isLiquid(t) && !BLOCKS[t].lava) { this.set(x, y, z, lvl ? B.cobble : B.obsidian); (this.fizzQ || (this.fizzQ = [])).push([x, y, z]); return; } }

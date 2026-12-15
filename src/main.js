@@ -360,7 +360,7 @@ function respawn() {
   if (P.spawn && (P.spawnL || 0) !== game.w.layer) switchLayer(P.spawnL || 0, null, P.spawn[0], P.spawn[2]);
   const w = game.w; let sp = P.spawn && [B.campfire, B.bed].includes(w.get(P.spawn[0], P.spawn[1] - 1, P.spawn[2])) ? [P.spawn[0] + .5, P.spawn[1], P.spawn[2] + .5] : null;
   if (!sp) { P.spawn = null; sp = P.spawnPt; if (w.layer) switchLayer(0, null, sp[0], sp[2]); }
-  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0; P.water = Math.max(P.water, 14); P.temp = 37;
+  P.pos.set(sp[0], sp[1] + .5, sp[2]); P.vel.set(0, 0, 0); P.hp = 20; P.burnT = 0; P.hunger = Math.max(P.hunger, 14); P.stamina = 100; P.dead = false; P.peakY = P.pos.y; P.cold = 0; P.water = Math.max(P.water, 14); P.temp = 37;
   for (const e of [...mobs]) if (!e.persist && Math.hypot(e.pos.x - sp[0], e.pos.z - sp[2]) < 14 && MOBDEF[e.type].kind !== 'passive') removeMob(e);
   hideEnd(); invDirty();
   if (game.grave) toast('Your chest is at ' + game.grave.join(', '));

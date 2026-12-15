@@ -83,8 +83,14 @@ function lavaTick(dt) {
   const w = game.w; if (!w) return;
   if (w.fizzQ && w.fizzQ.length) { for (const [x, y, z] of w.fizzQ.splice(0, 8)) burst(x + .5, y + 1, z + .5, [215, 215, 225], 10, 2, .16, 1.3); w.fizzQ.length = 0; tone(300, .35, 'sawtooth', .04, 80); }
   const fx = Math.floor(P.pos.x), fy = Math.floor(P.pos.y), fz = Math.floor(P.pos.z);
-  if (!P.dead && (isLavaB(w.get(fx, fy, fz)) || isLavaB(w.get(fx, fy + 1, fz)))) { damage(3, 'heat'); if (!LAVA.told) { LAVA.told = true; toast('Lava burns fast. Climb out, or block it off with stone'); } }
-  for (const e of mobs) { if (e.dead) continue; if (isLavaB(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .2), Math.floor(e.pos.z)))) hurtMob(e, 4); }
+  // touching lava sets you alight for a few seconds; water puts it out
+  const wet = id => isLiquid(id) && !isLavaB(id);
+  if (P.burnT > 0) { P.burnT = wet(w.get(fx, fy, fz)) || wet(w.get(fx, fy + 1, fz)) ? 0 : P.burnT - .5; if (P.burnT > 0 && !P.dead) { damage(1, 'heat'); burst(P.pos.x, P.pos.y + 1, P.pos.z, [255, 140, 40], 5, 1.6, .08, .6); } }
+  for (const e of mobs) if (!e.dead && e.burnT > 0) { e.burnT = wet(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .2), Math.floor(e.pos.z))) ? 0 : e.burnT - .5; if (e.burnT > 0) { hurtMob(e, 1); burst(e.pos.x, e.pos.y + 1, e.pos.z, [255, 140, 40], 4, 1.4, .08, .6); } }
+  // items that fall into lava burn up
+  for (const d of DROPS.list.slice()) if (isLavaB(w.get(Math.floor(d.x), Math.floor(d.y), Math.floor(d.z))) || isLavaB(w.get(Math.floor(d.x), Math.floor(d.y - .4), Math.floor(d.z)))) { burst(d.x, d.y + .4, d.z, [255, 120, 30], 8, 2, .1, .7); dropRemove(d); }
+  if (!P.dead && (isLavaB(w.get(fx, fy, fz)) || isLavaB(w.get(fx, fy + 1, fz)))) { damage(3, 'heat'); P.burnT = 4; if (!LAVA.told) { LAVA.told = true; toast('Lava burns fast. Climb out, or block it off with stone'); } }
+  for (const e of mobs) { if (e.dead) continue; if (isLavaB(w.get(Math.floor(e.pos.x), Math.floor(e.pos.y + .2), Math.floor(e.pos.z)))) { hurtMob(e, 4); e.burnT = 4; } }
   for (const l of w.lights.values()) {
     if (Math.abs(l.x - P.pos.x) > 18 || Math.abs(l.z - P.pos.z) > 18 || Math.abs(l.y - P.pos.y) > 14) continue;
     const x = Math.floor(l.x), y = Math.floor(l.y), z = Math.floor(l.z); if (!isLavaB(w.get(x, y, z)) || w.get(x, y + 1, z) !== B.air) continue;
