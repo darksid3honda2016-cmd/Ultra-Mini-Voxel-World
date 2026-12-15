@@ -225,6 +225,38 @@
       "metallicValue": 0,
       "ao": "vegetation/autumn_snow_leaves_ao.png",
       "height": "vegetation/autumn_snow_leaves_height.png"
+    },
+    "vegetation.pine.leaves": {
+      "albedo": "vegetation/pine_leaves.png",
+      "normal": "vegetation/pine_leaves_normal.png",
+      "roughness": "vegetation/pine_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/pine_leaves_ao.png",
+      "height": "vegetation/pine_leaves_height.png"
+    },
+    "vegetation.pine.foliage": {
+      "albedo": "vegetation/pine_leaves.png",
+      "normal": "vegetation/pine_leaves_normal.png",
+      "roughness": "vegetation/pine_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/pine_leaves_ao.png",
+      "height": "vegetation/pine_leaves_height.png"
+    },
+    "vegetation.snow.leaves": {
+      "albedo": "vegetation/snow_leaves.png",
+      "normal": "vegetation/snow_leaves_normal.png",
+      "roughness": "vegetation/snow_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/snow_leaves_ao.png",
+      "height": "vegetation/snow_leaves_height.png"
+    },
+    "vegetation.snowy.foliage": {
+      "albedo": "vegetation/snow_leaves.png",
+      "normal": "vegetation/snow_leaves_normal.png",
+      "roughness": "vegetation/snow_leaves_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/snow_leaves_ao.png",
+      "height": "vegetation/snow_leaves_height.png"
     }
   }
 }
