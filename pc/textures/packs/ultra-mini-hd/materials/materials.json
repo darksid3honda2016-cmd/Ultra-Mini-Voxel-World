@@ -290,6 +290,30 @@
       "metallicValue": 0,
       "ao": "vegetation/jungle_leaves_ao.png",
       "height": "vegetation/jungle_leaves_height.png"
+    },
+    "vegetation.pine.side": {
+      "albedo": "vegetation/pine_side.png",
+      "normal": "vegetation/pine_side_normal.png",
+      "roughness": "vegetation/pine_side_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/pine_side_ao.png",
+      "height": "vegetation/pine_side_height.png"
+    },
+    "vegetation.log.pine.top": {
+      "albedo": "vegetation/log_pine_top.png",
+      "normal": "vegetation/log_pine_top_normal.png",
+      "roughness": "vegetation/log_pine_top_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/log_pine_top_ao.png",
+      "height": "vegetation/log_pine_top_height.png"
+    },
+    "vegetation.log.pine.bottom": {
+      "albedo": "vegetation/log_pine_bottom.png",
+      "normal": "vegetation/log_pine_bottom_normal.png",
+      "roughness": "vegetation/log_pine_bottom_roughness.png",
+      "metallicValue": 0,
+      "ao": "vegetation/log_pine_bottom_ao.png",
+      "height": "vegetation/log_pine_bottom_height.png"
     }
   }
 }
