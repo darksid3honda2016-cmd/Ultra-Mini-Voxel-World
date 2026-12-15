@@ -193,6 +193,22 @@
       "metallicValue": 0,
       "ao": "terrain/grass_side_ao.png",
       "height": "terrain/grass_side_height.png"
+    },
+    "objects.planks": {
+      "albedo": "objects/planks.png",
+      "normal": "objects/planks_normal.png",
+      "roughness": "objects/planks_roughness.png",
+      "metallicValue": 0,
+      "ao": "objects/planks_ao.png",
+      "height": "objects/planks_height.png"
+    },
+    "objects.dark.planks": {
+      "albedo": "objects/dark_planks.png",
+      "normal": "objects/dark_planks_normal.png",
+      "roughness": "objects/dark_planks_roughness.png",
+      "metallicValue": 0,
+      "ao": "objects/dark_planks_ao.png",
+      "height": "objects/dark_planks_height.png"
     }
   }
 }
