@@ -177,6 +177,22 @@
       "metallicValue": 0,
       "ao": "terrain/moss_stone_ao.png",
       "height": "terrain/moss_stone_height.png"
+    },
+    "terrain.dirt": {
+      "albedo": "terrain/dirt.png",
+      "normal": "terrain/dirt_normal.png",
+      "roughness": "terrain/dirt_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/dirt_ao.png",
+      "height": "terrain/dirt_height.png"
+    },
+    "terrain.grass.side": {
+      "albedo": "terrain/grass_side.png",
+      "normal": "terrain/grass_side_normal.png",
+      "roughness": "terrain/grass_side_roughness.png",
+      "metallicValue": 0,
+      "ao": "terrain/grass_side_ao.png",
+      "height": "terrain/grass_side_height.png"
     }
   }
 }
