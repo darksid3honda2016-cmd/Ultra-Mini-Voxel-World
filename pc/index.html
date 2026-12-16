@@ -6816,24 +6816,26 @@ const OREN = ORE_GLOW.length + CRYS.length + GEMS.length + GIANT.length;
 const UNI = { uEdge: { value: 200 }, uTexRes: { value: 32 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))).concat(GIANT.map(g => tile('giant_' + g[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 }, uReal: { value: 0 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uDry: { value: 0 }, uIce: { value: 0 }, uGrT: { value: new THREE.Vector3(tile('grass_top'), tile('grass_side'), tile('tallgrass')) }, uSwayOn: { value: 1 },
-  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066', '#ff5a4a', '#ffa03a', '#ffe25a', '#6cf07a', '#5a8cff', '#b46cff'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
+  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLeafT: { value: new Array(12).fill(-9) }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066', '#ff5a4a', '#ffa03a', '#ffe25a', '#6cf07a', '#5a8cff', '#b46cff'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
 // up to four moving coloured lights (pumpkin.js fills them): xyz + reach in uDP, colour times strength in uDC; a reach of 0 is off
 UNI.uDP = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, .001)) }; UNI.uDC = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
-const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;';
+const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;uniform float uLeafT[12];';
 const SWAY = `vec3 sway(vec3 p,float fi,float t,float v){vec3 o=vec3(0.0);if(uSwayOn<.5)return o;
 if(fi>5.5&&fi<6.5){if(abs(t-uTorchT)<.5||abs(t-uFireT)<.5)return o;float h=clamp(v,0.0,1.0);h*=h;float ph=p.x*.37+p.z*.29;
 if(abs(t-uSeaT)<.5){o.xz=vec2(sin(uTime*.9+ph)*.7+sin(uTime*1.7+ph*1.9)*.3,cos(uTime*.8+ph*1.3)*.6)*.16*h;return o;}
 float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float rw=sin(dot(p.xz,uWindDir)*.32-uTime*(1.1+uWind*2.6))*.5+.5;float w=uWind*(.45+.35*g+.55*rw*rw);float s=sin(uTime*(1.6+uWind)+ph)*.6+sin(uTime*(2.9+uWind*2.0)+ph*1.7)*.3;
 o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;vec3 dp=p-uPlayer;float pd=length(dp.xz);if(pd<1.5&&dp.y>-.6&&dp.y<1.8){float pf=(1.5-pd)/1.5;o.xz+=dp.xz/max(pd,.05)*pf*.5*h;o.y-=pf*.22*h;}o.y-=length(o.xz)*.3;return o;}
+if(fi<5.5&&uLeafT[0]>-.5){bool lf=false;for(int i=0;i<12;i++){if(abs(t-uLeafT[i])<.5)lf=true;}if(lf){float ph=p.x*.53+p.z*.41+p.y*.37;float w=(.3+uWind)*(.6+.4*sin(uTime*.37+p.x*.021+p.z*.017));
+o.xz=uWindDir*(sin(uTime*(1.7+uWind)+ph)*.6+sin(uTime*2.9+ph*1.7)*.4)*.035*w+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.3+ph*2.1)*.015*w;o.y=sin(uTime*2.3+ph*1.3)*.012*w;}}
 return o;}`;
 const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[16];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform vec4 uDP[4];uniform vec3 uDC[4];uniform float uWater;uniform float uOreT[${OREN}];uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
 varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
 ${SWAY}
 void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
-float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=vec2(uTime*.03,uTime*.017);}
+float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=fi>1.5&&fi<3.5?vec2(uTime*.03,uTime*.017):vec2(0.0,uTime*.42);}
 float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float lhu=floor(aL.y+.0005);float bl=max(aL.y-lhu,held);vec3 ltc=lhu<.5||held>aL.y-lhu?vec3(1.0,.74,.42):uLC[int(lhu)];float ao=uWater>.5?1.0:aL.z;float og=0.0;if(uWater<.5){float ot=floor(vT+.5);for(int i=0;i<${OREN};i++){if(abs(ot-uOreT[i])<.5)og=1.0;}}vShore=uWater>.5?1.0-aL.z:og;
 float ndl=mix(max(dot(n,uSunDir),0.0),.55+.35*clamp(uSunDir.y*3.0,0.0,1.0),plant);
 vWt=vec3(uWet*smoothstep(.8,.98,aL.x)*(1.0-plant)*(1.0-uWater)*(n.y>.5?1.0:.4),n.y,uSnow*smoothstep(.75,.95,aL.x)*(1.0-uWater)*step(.5,n.y)*(1.0-plant));
@@ -6889,7 +6891,7 @@ vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.0,1.0);}
 void main(){vec4 c;vec2 guv=vec2(0.0);float gk=0.0;float bmp=1.0;float dep=1.0;vec3 pN=vNb;float pR=.9,pM=0.0,pAO=1.0;
 if(uWater>.5){c=texture2D(map,vUv);if(uIce>.02&&vWt.y>.5){vec2 iq=vWp.xz*.7;float cr=smoothstep(.06,0.0,abs(fract(iq.x+sin(iq.y*1.7)*.35)-.5)-.44)+smoothstep(.06,0.0,abs(fract(iq.y+sin(iq.x*1.3)*.3)-.5)-.45);vec3 ic=mix(vec3(.78,.88,.95),vec3(.92,.97,1.0),.5+.5*sin(vWp.x*.9+vWp.z*.6));c.rgb=mix(c.rgb,ic-cr*.12,uIce*.85);c.a=mix(c.a,.94,uIce);}}else{
 float t=floor(vT+.5);vec2 o=vec2(mod(t,16.0),15.0-floor(t/16.0));vec4 avT=texture2D(avgMap,(o+.5)/16.0);
-float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);vec2 gdx=dFdx(vUv)/16.0,gdy=dFdy(vUv)/16.0;
+float lvF=step(abs(t-uLavaT),.5);vec2 lu0=vUv+lvF*step(abs(vNb.y),.5)*vec2(0.0,uTime*.16)+lvF*vec2(uTime*.035+sin(vUv.y*6.2832+uTime*.6)*.04,uTime*.021+sin(vUv.x*6.2832-uTime*.45)*.04);vec2 fu=clamp(fract(lu0),.0015,.9985);vec2 gdx=dFdx(vUv)/16.0,gdy=dFdy(vUv)/16.0;
 bool pOk=vNb.x*vNb.x+vNb.y*vNb.y+vNb.z*vNb.z>.5;vec3 pT=abs(vNb.y)>.5?vec3(1.0,0.0,0.0):vec3(vNb.z,0.0,-vNb.x);vec3 pB=abs(vNb.y)>.5?vec3(0.0,0.0,-vNb.y):vec3(0.0,1.0,0.0);
 float vry=0.0;float rh=fract(sin(dot(floor(vWp-vNb*.01),vec3(12.9898,78.233,37.719)))*43758.5453);
 if(pOk&&lvF<.5){float va=avT.a;vry=step(.99,va);if(va>.97){vec3 tq;
@@ -6988,7 +6990,7 @@ function initRenderer() {
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
   shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
-  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT, uPlayer: UNI.uPlayer }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
+  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT, uPlayer: UNI.uPlayer, uLeafT: UNI.uLeafT }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
   matShM = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 0 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
   UNI.uShadowMap.value = shadowRT.texture;
   hemi = new THREE.AmbientLight(0xffffff, .62); dirL = new THREE.DirectionalLight(0xffffff, .55); dirL.position.set(.4, 1, .3); scene.add(hemi, dirL);
@@ -7082,6 +7084,7 @@ function renderFrame() {
     M.blur.uniforms.dir.value.set(1 / L[i].width, 0); bloomPass(M.blur, L[i], T[i]);
     M.blur.uniforms.dir.value.set(0, 1 / L[i].height); bloomPass(M.blur, T[i], L[i]);
   }
+  if (typeof grPass === 'function') grPass(BLOOM.main, L[0]); // PC sunbeams
   const c = M.comp.uniforms; c.b0.value = L[0].texture; c.b1.value = (L[1] || L[0]).texture; c.b2.value = (L[2] || L[0]).texture;
   bloomPass(M.comp, BLOOM.main, null);
 }
@@ -18085,6 +18088,91 @@ setupMenus = function (...a) {
 </style>`);
   return r;
 };
+// ===== PC only: smooth streaming, living sky, sunbeams =====
+// Streaming: the chunks you look at (and run toward) are built first, finished background chunks join the world a
+// few at a time within a time budget, and brand-new chunk meshes are shown a few per frame so their upload to the
+// graphics card never lands in one frame. Settings > Render distance picks how far the world loads.
+// Sky: the mini-voxel clouds catch the sun (bright silver edges when you look toward it, warm at sunrise and sunset)
+// and each puff has its own shade, so they read as soft, lumpy 3D clouds; they still drift with the wind and darken
+// in storms. Sunbeams: low sun shines through leaves, trees and cloud gaps as soft shafts of light (Settings >
+// Sunbeams: Off, Low, High). Leaves on trees ripple in the wind (engine.js sway) and waterfalls run down (engine.js).
+const PCW = { dx: 0, dz: 0, ring: null, q: [], tris: 0, px: 0, pz: 0, cl: 0 };
+const _pcwV = new THREE.Vector3();
+// --- streaming order: ahead of the camera (and where you're moving) first, behind you later ---
+function pcwRingFace() {
+  if (!camera || !RING.length) return;
+  const d = camera.getWorldDirection(_pcwV); let fx = d.x, fz = d.z, l = Math.hypot(fx, fz); if (l < .15) return; fx /= l; fz /= l;
+  const sp = Math.hypot(P.vel.x, P.vel.z); if (game.state === 'play' && sp > 2) { fx += P.vel.x / sp * .7; fz += P.vel.z / sp * .7; l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; }
+  if (PCW.ring === RING && fx * PCW.dx + fz * PCW.dz > .97) return;
+  PCW.ring = RING; PCW.dx = fx; PCW.dz = fz;
+  for (const e of RING) { const r = Math.max(Math.abs(e[0]), Math.abs(e[1])), L = Math.sqrt(e[2]), c = L ? (e[0] * fx + e[1] * fz) / L : 1; e[3] = r <= 1 ? e[2] - 1e4 : e[2] * (1.7 - .7 * c); }
+  RING.sort((a, b) => a[3] - b[3]);
+}
+// --- new chunk meshes go on screen within a triangle budget per frame (the first one always does) ---
+const PCW_TRIS = 90000;
+function pcwReveal() {
+  PCW.tris = 0;
+  while (PCW.q.length) { const [key, m] = PCW.q[0]; if (meshes.get(key) !== m) { PCW.q.shift(); continue; }
+    if (PCW.tris && PCW.tris + m.tris > PCW_TRIS) break; PCW.q.shift(); PCW.tris += m.tris || 1; for (const o of [m.o, m.c, m.w, m.g]) if (o) o.visible = true; }
+}
+// --- sunbeams: screen-space light shafts from the sun, added into the bloom so they glow softly ---
+const GR = { rt: null, m: null, add: null, sp: new THREE.Vector3() };
+function grPass(src, dst) {
+  const q = settings.sunQ ?? 2; if (!q || !camera || !game.w || game.w.layer || P.headWater) return;
+  const sd = UNI.uSunDir.value, cd = camera.getWorldDirection(_pcwV), face = sd.dot(cd);
+  let k = sstep(-.06, .05, sd.y) * (.25 + .75 * (1 - sstep(.16, .5, sd.y))) * sstep(.05, .45, face) * (1 - clamp(game.rain || 0, 0, 1) * .85);
+  if (k < .01) return;
+  GR.sp.copy(sd).multiplyScalar(400).add(camera.position).project(camera);
+  k *= 1 - sstep(0, .7, Math.max(Math.abs(GR.sp.x) - 1, Math.abs(GR.sp.y) - 1, 0)); if (k < .01) return;
+  const w = Math.max(1, src.width >> 2), h = Math.max(1, src.height >> 2);
+  if (!GR.rt || GR.rt.width !== w || GR.rt.height !== h) { if (GR.rt) GR.rt.dispose(); GR.rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false }); }
+  if (!GR.m) {
+    const VQ = 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.0,1.0);}';
+    GR.m = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, uS: { value: new THREE.Vector2() }, uK: { value: 0 }, uN: { value: 48 }, uA: { value: 1 }, uC: { value: new THREE.Color() } }, vertexShader: VQ, depthTest: false, depthWrite: false,
+      fragmentShader: `uniform sampler2D t;uniform vec2 uS;uniform float uK,uN,uA;uniform vec3 uC;varying vec2 vU;
+void main(){vec2 d=uS-vU;float dl=length(d*vec2(uA,1.0));vec2 st=d*(.9/uN);vec2 p=vU+st*fract(sin(dot(vU,vec2(12.9898,78.233)))*43758.5453);float a=0.0,wt=1.0;
+for(int i=0;i<64;i++){if(float(i)>=uN)break;vec3 c=texture2D(t,p).rgb;a+=smoothstep(.6,.97,dot(c,vec3(.2126,.7152,.0722)))*wt;wt*=.962;p+=st;}
+gl_FragColor=vec4(uC*(a/(uN*.45))*exp(-dl*2.4)*uK,1.0);}` });
+    GR.add = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: VQ, fragmentShader: 'uniform sampler2D t;varying vec2 vU;void main(){gl_FragColor=vec4(texture2D(t,vU).rgb,1.0);}', depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending });
+  }
+  const u = GR.m.uniforms; u.uS.value.set(GR.sp.x * .5 + .5, GR.sp.y * .5 + .5); u.uN.value = q > 1 ? 48 : 24; u.uA.value = src.width / src.height; u.uK.value = k * 1.8; u.uC.value.copy(UNI.uSunCol.value).lerp(tmpC.setRGB(1, .8, .55), .3);
+  bloomPass(GR.m, src, GR.rt);
+  const ac = renderer.autoClear; renderer.autoClear = false; bloomPass(GR.add, GR.rt, dst); renderer.autoClear = ac;
+}
+// --- clouds: sunlit silver edges and per-puff shading on the voxel cloud layer ---
+function pcwClouds() {
+  const m = SV.clouds && SV.clouds.material; if (!m) return; SV.cu.uSun = UNI.uSunDir;
+  const vs = m.vertexShader.replace('uniform float uTime,uPx;varying float vS,vF;', 'uniform float uTime,uPx;uniform vec3 uSun;varying float vS,vF,vG,vN;')
+    .replace('vS=sh;', 'vS=sh;vG=pow(max(dot(normalize(p-cameraPosition),uSun),0.0),5.0)*smoothstep(-.12,.08,uSun.y);vN=fract(sin(ph*91.7)*437.58);');
+  const fs = m.fragmentShader.replace('varying float vS,vF;', 'varying float vS,vF,vG,vN;').replace('gl_FragColor=vec4(c,', 'c*=.9+.16*vN;c+=uLit*vG*(.85-vS*.45)*(1.0-b*.3);gl_FragColor=vec4(c,');
+  if (vs === m.vertexShader || fs === m.fragmentShader) return; // the cloud shader changed; leave it as it is
+  m.vertexShader = vs; m.fragmentShader = fs; m.needsUpdate = true;
+}
+if (PCQ) {
+  BETA_SET.push(['sunQ', 'Sunbeams', '<select><option value="0">Off</option><option value="1">Low</option><option value="2">High</option></select>']);
+  { const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.sunQ == null) settings.sunQ = 2;
+    for (const id of ['wDist', 'sDist']) { const l = document.querySelector(`label[for="${id}"]`); if (l) l.textContent = 'Render distance'; } return bsu(...a); }; }
+  // leaf tiles that ripple in the wind (every face of leaf blocks and the darker leaf layer inside them)
+  { const s = new Set(); for (const b of BLOCKS) if (b.leafy && b.faces) for (const f of b.faces) s.add(f);
+    for (const k of ['dense_leaves', 'pine_foliage', 'autumn_orange', 'snowy_foliage']) { try { s.add(tile(k)); } catch (e) { } }
+    const a = [...s].filter(t => t >= 0).slice(0, 12); for (let i = 0; i < a.length; i++) UNI.uLeafT.value[i] = a[i]; }
+  const _st = stream; stream = function (px, pz, budget) { PCW.px = px; PCW.pz = pz; pcwRingFace(); pcwReveal(); return _st(px, pz, budget); };
+  const _mp = meshPut; meshPut = function (c, lod, r) {
+    const key = ck(c.cx, c.cz), had = meshes.has(key); _mp(c, lod, r); const m = meshes.get(key); if (had || !m) return;
+    const ring = Math.max(Math.abs(c.cx - Math.floor(PCW.px / CS)), Math.abs(c.cz - Math.floor(PCW.pz / CS)));
+    if (ring <= 1 || !PCW.tris || PCW.tris + m.tris <= PCW_TRIS) { PCW.tris += m.tris || 1; return; }
+    for (const o of [m.o, m.c, m.w, m.g]) if (o) o.visible = false; PCW.q.push([key, m]);
+  };
+  // finished background chunks join the world nearest first, about 3 ms a frame
+  const _gc = genCollect; genCollect = function (w, pcx, pcz, R) {
+    const all = GW.done; if (!all.length) return 0; const dd = m => Math.max(Math.abs(m.cx - pcx), Math.abs(m.cz - pcz));
+    if (all.length > 1) all.sort((a, b) => dd(a) - dd(b));
+    const t0 = performance.now(); let n = 0;
+    try { while (all.length) { GW.done = [all.shift()]; n += _gc(w, pcx, pcz, R); if (performance.now() - t0 > 3) break; } } finally { GW.done = all; }
+    return n;
+  };
+  const _sv = skyVox; skyVox = function (...a) { if (SV.ok && !PCW.cl) { PCW.cl = 1; pcwClouds(); } return _sv(...a); };
+}
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },
