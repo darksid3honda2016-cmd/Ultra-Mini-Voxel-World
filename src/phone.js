@@ -4,11 +4,11 @@
 // Every button can be moved and resized (pause menu > Edit controls); the layout is kept on this phone.
 // Quality: Low / Medium / High presets set view distance, grass, smooth lighting, sunbeams, weather effects and the
 // sharpest resolution the auto resolution may use. Battery saver caps the game at 30 fps at a lower resolution.
-const PHN = { as: false, jt: 0, sel0: 0, hx: 0, edit: null, drag: null, saved: {} };
+const PHN = { aim: null, aimT: 0, in: 0, as: false, jt: 0, sel0: 0, hx: 0, edit: null, drag: null, saved: {} };
 // default spot for each button: corner it hangs from (l/r + t/b), centre distance from that corner in px, size in px
 const PH_LAY = {
   joy: ['lb', 96, 150, 128], tJump: ['rb', 66, 122, 76], tDown: ['rb', 152, 100, 54], tDodge: ['rb', 152, 172, 50], tBlock: ['rb', 66, 206, 54],
-  tUse: ['rb', 232, 128, 58], tMine: ['rb', 236, 200, 68], tSprint: ['lb', 196, 92, 48],
+  tUse: ['rb', 236, 112, 60], tMine: ['rb', 240, 196, 72], tSprint: ['lb', 196, 92, 48],
   tPause: ['rt', 32, 30, 44], tView: ['rt', 84, 30, 44], tInv: ['rt', 136, 30, 44], tFly: ['rt', 188, 30, 44], tShape: ['rt', 240, 30, 44],
   tBrush: ['rt', 32, 82, 44], tBSize: ['rt', 84, 82, 44], tBDet: ['rt', 136, 82, 44]
 };
@@ -30,23 +30,23 @@ function phTap() {
   const use = it && (it.block !== undefined || it.food || it.drink || it.use || it.heal || it.fx || /bucket|seed|sapling|bow|map|book/.test(it.key || ''));
   if (use || (ix.target && PH_USE.has(ix.target.id))) mouse.rPress = true; else phHit();
 }
-function phHit() { touch.mine = true; setTimeout(() => { if (!PHN.hold) touch.mine = false; }, 150); }
+function phHit() { touch.mine = true; setTimeout(() => { if (!PHN.hold && !($('tMine') && $('tMine').classList.contains('on'))) touch.mine = false; }, 150); }
 const phVib = ms => { try { if (navigator.vibrate && settings.haptic !== 0) navigator.vibrate(ms); } catch (e) { } };
 function phTouchSetup() {
   const gl = $('gl'), T = { id: null, x: 0, y: 0, t: 0, mv: 0, tm: 0 };
   gl.addEventListener('touchstart', e => {
     if (game.state !== 'play' || T.id !== null || document.body.classList.contains('tedit')) return; const t = e.changedTouches[0];
-    Object.assign(T, { id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp, mv: 0 }); PHN.hold = false; clearTimeout(T.tm);
+    Object.assign(T, { id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp, mv: 0 }); phAim(t); clearTimeout(PHN.aimT); PHN.hold = false; clearTimeout(T.tm);
     T.tm = setTimeout(() => { if (T.id !== null && T.mv < 14 && game.state === 'play') { PHN.hold = true; touch.mine = true; phVib(8); } }, 260);
   }, { passive: true });
   addEventListener('touchmove', e => {
-    for (const t of e.changedTouches) if (t.identifier === T.id) T.mv = Math.max(T.mv, Math.hypot(t.clientX - T.x, t.clientY - T.y));
+    for (const t of e.changedTouches) if (t.identifier === T.id) { T.mv = Math.max(T.mv, Math.hypot(t.clientX - T.x, t.clientY - T.y)); if (PHN.hold) phAim(t); else if (T.mv >= 14) PHN.aim = null; }
     if (settings.autoSprint !== 0) { const s = touch.mz > .9 && Math.abs(touch.mx) < .45; if (s !== PHN.as) { PHN.as = s; touch.sprint = s; } }
   }, { passive: true });
   const end = e => {
     for (const t of e.changedTouches) if (t.identifier === T.id) {
       clearTimeout(T.tm); const quick = e.timeStamp - T.t < 260 && T.mv < 14; // event times, so a slow frame can't turn a tap into a hold
-      if (PHN.hold) { PHN.hold = false; touch.mine = false; } if (quick && game.state === 'play') phTap(); T.id = null; }
+      if (PHN.hold) { PHN.hold = false; touch.mine = false; } if (quick && game.state === 'play') phTap(); T.id = null; PHN.aimT = setTimeout(() => { PHN.aim = null; }, 250); }
     if (PHN.as && touch.mz < .9) { PHN.as = false; touch.sprint = false; }
   };
   addEventListener('touchend', end, { passive: true }); addEventListener('touchcancel', end, { passive: true });
@@ -61,13 +61,20 @@ function phTouchSetup() {
   }, { passive: false });
   setInterval(phTick, 300);
 }
+// the block or creature under your finger is the target while you touch the world (Settings > Touch > Aim)
+function phAim(t) { if (settings.touchAim === 0) { PHN.aim = null; return; } PHN.aim = { x: t.clientX / innerWidth * 2 - 1, y: -(t.clientY / innerHeight) * 2 + 1 }; }
+const _phV = new THREE.Vector3(), _phE = new THREE.Vector3();
+if (MOBILE) {
+  const _ld = lookDir; lookDir = function (v) { const r = _ld(v); if (PHN.in && PHN.aim && camera) { camera.getWorldPosition(_phE); v.copy(_phV.set(PHN.aim.x, PHN.aim.y, .5).unproject(camera).sub(_phE).normalize()); } return r; };
+  const _ia = interact; interact = function (...a) { PHN.in = 1; try { return _ia(...a); } finally { PHN.in = 0; } };
+}
 // buttons that only show when they can do something
 function phTick() {
   if (!document.body.classList.contains('touch') || document.body.classList.contains('tedit')) return;
   for (const id in PH_LAY) { const el = $(id); if (el && el.dataset.pl !== id) phPlace(el, id); }
   const side = $('sideR'); if (side && !side._ph) { side._ph = 1; side.addEventListener('touchstart', e => { e.preventDefault(); if (game.state === 'play') openInv({}); }, { passive: false }); }
   const it = heldItem(), show = (id, on) => { const el = $(id); if (el) el.style.display = on ? '' : 'none'; };
-  show('tFly', game.rules && R().fly); show('tShape', !!(it && it.block !== undefined)); show('tMine', !!settings.mineBtn); show('tUse', !!settings.mineBtn); show('tSprint', settings.autoSprint === 0);
+  show('tFly', game.rules && R().fly); show('tShape', !!(it && it.block !== undefined)); show('tMine', settings.mineBtn !== false); show('tUse', settings.mineBtn !== false); show('tSprint', settings.autoSprint === 0);
 }
 // ----- moving and resizing buttons -----
 function phEditOpen() {
@@ -83,7 +90,7 @@ function phEditOpen() {
     const up = e => { if (!pick(e)) return; PHN.drag = null; }; addEventListener('touchend', up, { capture: true, passive: false }); addEventListener('touchcancel', up, { capture: true, passive: false });
   }
   PHN.saved = {}; for (const id in PH_LAY) { const el = $(id); if (el) { PHN.saved[id] = el.style.display; el.style.display = ''; } }
-  if (!settings.mineBtn) for (const id of ['tMine', 'tUse']) if ($(id)) $(id).style.display = 'none';
+  if (settings.mineBtn === false) for (const id of ['tMine', 'tUse']) if ($(id)) $(id).style.display = 'none';
   if (settings.autoSprint !== 0 && $('tSprint')) $('tSprint').style.display = 'none';
   PHN.back = $('pcset') && !$('pcset').classList.contains('hide') ? 'pcset' : 'pause'; $('pause').classList.add('hide'); if ($('pcset')) $('pcset').classList.add('hide'); document.body.classList.add('tedit'); PHN.edit = null; $('teSel').textContent = 'No button picked'; $('teSize').disabled = true;
 }
@@ -116,8 +123,8 @@ if (EDITION === 'phone') {
     const L = (f, t) => `<label class="f" for="${f}">${t}</label>`;
     if (tab === 'key' && MOBILE) return L('psSens', 'Look speed') + psRng('psSens', .3, 2.5, .05) + L('psInv', 'Invert look up and down') + psSel('psInv', [['0', 'Off'], ['1', 'On']])
       + L('phScale', 'Button size') + psRng('phScale', .7, 1.5, .05) + L('phAuto', 'Sprint') + psSel('phAuto', [['1', 'Push the joystick all the way forward'], ['0', 'RUN button']])
-      + L('phMine', 'MINE and USE buttons') + psSel('phMine', [['0', 'Off (tap and hold the screen)'], ['1', 'On']]) + L('phHap', 'Vibration') + psSel('phHap', [['1', 'On'], ['0', 'Off']])
-      + '<p class="note">Tap the screen to use or place what you hold, open chests and doors, or hit a creature. Touch and hold to break a block. Swipe the hotbar to change slots. Tap JUMP twice to fly in creative.</p>'
+      + L('phMine', 'MINE and USE buttons') + psSel('phMine', [['1', 'On'], ['0', 'Off (tap and hold the screen)']]) + L('phAim', 'Aim') + psSel('phAim', [['1', 'Where you touch'], ['0', 'Crosshair only']]) + L('phHap', 'Vibration') + psSel('phHap', [['1', 'On'], ['0', 'Off']])
+      + '<p class="note">MINE breaks blocks and hits creatures, USE places blocks, eats and opens things. Or tap the screen to use or place, and touch and hold a block to break it. Swipe the hotbar to change slots. Tap JUMP twice to fly in creative.</p>'
       + '<div class="row"><button class="btn" id="phEdit">Move and resize buttons</button></div>';
     let h = _psH(tab);
     if (tab === 'vid') h = L('phGfx', 'Graphics quality') + psSel('phGfx', [['low', 'Low (smoothest, older phones)'], ['med', 'Medium'], ['high', 'High (newer phones)']])
@@ -127,7 +134,7 @@ if (EDITION === 'phone') {
   };
   const _psT = psTab;
   psTab = function (t) {
-    const r = _psT(t), v = { phGfx: settings.gfx || 'med', phBatt: settings.batt ? '1' : '0', phScale: settings.tScale || 1, phAuto: settings.autoSprint === 0 ? '0' : '1', phMine: settings.mineBtn ? '1' : '0', phHap: settings.haptic === 0 ? '0' : '1' };
+    const r = _psT(t), v = { phGfx: settings.gfx || 'med', phBatt: settings.batt ? '1' : '0', phScale: settings.tScale || 1, phAuto: settings.autoSprint === 0 ? '0' : '1', phMine: settings.mineBtn === false ? '0' : '1', phHap: settings.haptic === 0 ? '0' : '1', phAim: settings.touchAim === 0 ? '0' : '1' };
     for (const k in v) if ($(k)) $(k).value = v[k];
     if ($('phEdit')) $('phEdit').onclick = phEditOpen; return r;
   };
@@ -137,7 +144,7 @@ if (EDITION === 'phone') {
     const on = e => { const t = e.target, v = t.value; switch (t.id) {
       case 'phGfx': phQuality(v); break; case 'phBatt': phBattery(v === '1'); break;
       case 'phScale': settings.tScale = +v; saveSettings(); phLayout(); break; case 'phAuto': settings.autoSprint = +v; saveSettings(); break;
-      case 'phMine': settings.mineBtn = v === '1'; saveSettings(); break; case 'phHap': settings.haptic = +v; saveSettings(); break;
+      case 'phMine': settings.mineBtn = v === '1'; saveSettings(); break; case 'phHap': settings.haptic = +v; saveSettings(); break; case 'phAim': settings.touchAim = +v; saveSettings(); break;
       case 'psCap': settings.fpsCapUser = +v; if (settings.batt) { settings.batt = false; if ($('phBatt')) $('phBatt').value = '0'; phRes(); } saveSettings(); break; } };
     ps.addEventListener('change', on); ps.addEventListener('input', e => { if (e.target.id === 'phScale') on(e); });
   };
@@ -161,7 +168,7 @@ body.touch #hotbar #sideL{display:none}body.touch #hotbar #sideR{cursor:pointer}
 body,#touch{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 #tEdit{display:none;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:70;background:rgba(20,18,15,.9);border:2px solid var(--edge);border-radius:12px;padding:8px 12px;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:94vw;font-size:13px}
 #tEdit input{width:140px}#tEdit span{font-weight:800;color:var(--ember2)}
-body.touch #tut{pointer-events:none}body.tedit #tut{display:none}
+body.touch #tut{pointer-events:none}#gl{touch-action:none}body.tedit #tut{display:none}
 body.tedit #tEdit{display:flex}body.tedit #touch{display:block!important;z-index:65}body.tedit #touch .b,body.tedit #joy{outline:2px dashed rgba(255,214,107,.85);outline-offset:3px}
 </style>`);
     return r;
