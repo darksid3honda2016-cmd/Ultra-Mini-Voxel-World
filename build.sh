@@ -14,9 +14,18 @@ build() {
   echo '};</script>'
   echo '<script>'
   echo '"use strict";'
-  cat core.js $([ "$1" = pc ] && echo keymap.js) octree.js world.js wetgl.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js rig.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js sculpt.js beta.js rainfx.js stalker.js pumpkin.js fx.js minimap.js xmas.js crystals.js bees.js $([ "$1" = pc ] && echo structs.js guide.js music.js goals.js tutorial.js) cookpot.js sfxhd.js invui.js mobvoice.js explorer.js $([ "$1" = pc ] && echo gear.js wxhd.js pcplus.js pcworld.js light.js) main.js
+  code "$1" | if [ "$1" = phone ]; then mini; else cat; fi
   echo '</script>'
   echo '</body></html>'
+}
+code() {
+  cat core.js keymap.js octree.js world.js wetgl.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js rig.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js sculpt.js beta.js rainfx.js stalker.js pumpkin.js fx.js minimap.js xmas.js crystals.js bees.js $([ "$1" = pc ] && echo structs.js) guide.js music.js goals.js tutorial.js cookpot.js sfxhd.js invui.js mobvoice.js explorer.js gear.js wxhd.js pcplus.js pcworld.js light.js $([ "$1" = phone ] && echo phone.js) main.js
+}
+# minify with esbuild (npm) if it can be had; keeps every top-level name, so nothing that looks a name up breaks
+mini() {
+  t=$(mktemp); cat > "$t"
+  if npx --yes esbuild@0.24.2 --minify-whitespace --minify-syntax --log-level=error --charset=utf8 < "$t" > "$t.min" 2>/dev/null && [ -s "$t.min" ]; then cat "$t.min"; else cat "$t"; fi
+  rm -f "$t" "$t.min"
 }
 build phone ../models > "$OUT/index.html"
 build pc ../pc/models > "$OUT/pc/index.html"

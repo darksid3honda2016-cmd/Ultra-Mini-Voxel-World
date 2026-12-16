@@ -16192,24 +16192,24 @@ updateHUD = function (dt) {
 const TUT = { on: false, i: 0, t: 0, a: 0, b: 0, yaw: 0, pitch: 0, x: 0, z: 0, hunger: 0, jump: false, done: 0 };
 const tuK = s => `<kbd>${s}</kbd>`, tuP = i => `<kbd class="pad">${padLabel(i)}</kbd>`, tuPad = () => typeof PAD !== 'undefined' && PAD.on;
 const TUT_STEPS = [
-  { t: 'Look around', k: () => 'Move the ' + tuK('mouse') + ' to look around.', p: () => 'Use the ' + tuK('right stick') + ' to look around.',
+  { t: 'Look around', m: () => 'Drag on the right side of the screen to look around.', k: () => 'Move the ' + tuK('mouse') + ' to look around.', p: () => 'Use the ' + tuK('right stick') + ' to look around.',
     go: () => { TUT.yaw = P.yaw; TUT.pitch = P.pitch; TUT.a = 0; }, ok: () => { TUT.a += Math.abs(P.yaw - TUT.yaw) + Math.abs(P.pitch - TUT.pitch); TUT.yaw = P.yaw; TUT.pitch = P.pitch; return TUT.a > 2; } },
-  { t: 'Walk', k: () => 'Walk with ' + tuK('W') + tuK('A') + tuK('S') + tuK('D') + '.', p: () => 'Walk with the ' + tuK('left stick') + '. Click it in (' + tuP(10) + ') to sprint.',
+  { t: 'Walk', m: () => 'Walk with the ' + tuK('joystick') + '. Push it all the way forward to sprint.', k: () => 'Walk with ' + tuK('W') + tuK('A') + tuK('S') + tuK('D') + '.', p: () => 'Walk with the ' + tuK('left stick') + '. Click it in (' + tuP(10) + ') to sprint.',
     go: () => { TUT.x = P.pos.x; TUT.z = P.pos.z; TUT.a = 0; }, ok: () => { TUT.a += Math.hypot(P.pos.x - TUT.x, P.pos.z - TUT.z); TUT.x = P.pos.x; TUT.z = P.pos.z; return TUT.a > 6; } },
-  { t: 'Jump', k: () => 'Press ' + tuK('Space') + ' to jump up a block.', p: () => 'Press ' + tuP(0) + ' to jump up a block.',
-    go: () => { TUT.jump = false; }, ok: () => TUT.jump || (typeof PAD !== 'undefined' && PAD.jump) },
-  { t: 'Mine a block', k: () => 'Look at a block and hold ' + tuK('left click') + ' to break it. Trees give logs.', p: () => 'Look at a block and hold ' + tuP(7) + ' to break it. Trees give logs.',
+  { t: 'Jump', m: () => 'Tap ' + tuK('JUMP') + ' to jump up a block.', k: () => 'Press ' + tuK('Space') + ' to jump up a block.', p: () => 'Press ' + tuP(0) + ' to jump up a block.',
+    go: () => { TUT.jump = false; }, ok: () => TUT.jump || touch.jump || (typeof PAD !== 'undefined' && PAD.jump) },
+  { t: 'Mine a block', m: () => 'Look at a block, then touch and hold the screen to break it. Trees give logs.', k: () => 'Look at a block and hold ' + tuK('left click') + ' to break it. Trees give logs.', p: () => 'Look at a block and hold ' + tuP(7) + ' to break it. Trees give logs.',
     go: () => { TUT.a = achN('break'); TUT.b = 0; }, ok: () => TUT.b > 0 },
-  { t: 'Open your bag', k: () => 'Press ' + tuK('E') + ' or ' + tuK('Tab') + ' to open your bag.', p: () => 'Press ' + tuP(3) + ' to open your bag.',
+  { t: 'Open your bag', m: () => 'Tap ' + tuK('BAG') + ' at the end of the hotbar to open your bag.', k: () => 'Press ' + tuK('E') + ' or ' + tuK('Tab') + ' to open your bag.', p: () => 'Press ' + tuP(3) + ' to open your bag.',
     ok: () => game.state === 'ui' && $('inv') && !$('inv').classList.contains('hide') },
-  { t: 'Craft something', k: () => 'In the bag, click a recipe you can make, like planks from a log. Your workbench and forge unlock more.', p: () => 'In the bag, steer the pointer with the ' + tuK('left stick') + ' and press ' + tuP(0) + ' on a recipe, like planks from a log.',
+  { t: 'Craft something', m: () => 'In the bag, tap a recipe you can make, like planks from a log. Your workbench and forge unlock more.', k: () => 'In the bag, click a recipe you can make, like planks from a log. Your workbench and forge unlock more.', p: () => 'In the bag, steer the pointer with the ' + tuK('left stick') + ' and press ' + tuP(0) + ' on a recipe, like planks from a log.',
     go: () => { TUT.b = 0; }, ok: () => TUT.b > 0 },
-  { t: 'Place a block', k: () => 'Close the bag, pick a block with ' + tuK('1') + '-' + tuK('9') + ' or the ' + tuK('mouse wheel') + ', then ' + tuK('right click') + ' to place it.', p: () => 'Close the bag, pick a block with ' + tuP(4) + ' ' + tuP(5) + ', then press ' + tuP(6) + ' to place it.',
+  { t: 'Place a block', m: () => 'Close the bag, tap a block on the hotbar (or swipe the hotbar), then tap the screen to place it.', k: () => 'Close the bag, pick a block with ' + tuK('1') + '-' + tuK('9') + ' or the ' + tuK('mouse wheel') + ', then ' + tuK('right click') + ' to place it.', p: () => 'Close the bag, pick a block with ' + tuP(4) + ' ' + tuP(5) + ', then press ' + tuP(6) + ' to place it.',
     go: () => { TUT.b = 0; }, ok: () => TUT.b > 0 },
-  { t: 'Eat', k: () => 'Hold food on the hotbar and ' + tuK('right click') + ' to eat. Keep your hunger bar up.', p: () => 'Hold food on the hotbar and press ' + tuP(6) + ' to eat. Keep your hunger bar up.',
+  { t: 'Eat', m: () => 'Pick food on the hotbar and tap the screen to eat. Keep your hunger bar up.', k: () => 'Hold food on the hotbar and ' + tuK('right click') + ' to eat. Keep your hunger bar up.', p: () => 'Hold food on the hotbar and press ' + tuP(6) + ' to eat. Keep your hunger bar up.',
     go: () => { TUT.hunger = P.hunger; TUT.t = 0; if (I.berries !== undefined && !P.inv.some(s => s && ITEMS[s.id] && ITEMS[s.id].food)) give(I.berries, 3, true); },
     ok: () => { const up = P.hunger > TUT.hunger + .1; TUT.hunger = Math.min(TUT.hunger, P.hunger); return up || (P.hunger >= 19.5 && TUT.t > 14); }, full: () => P.hunger >= 19.5 ? ' You are full now, so this step clears by itself.' : '' },
-  { t: 'You are ready', k: () => 'Press ' + tuK('J') + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuK('Esc') + ').', p: () => 'Press ' + tuP(8) + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuP(9) + ').',
+  { t: 'You are ready', m: () => 'Your goals are in the journal, and the Beginner guide and Achievements are in the pause menu (' + tuK('II') + ').', k: () => 'Press ' + tuK('J') + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuK('Esc') + ').', p: () => 'Press ' + tuP(8) + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuP(9) + ').',
     ok: () => TUT.t > 9 }
 ];
 function tutStart() {
@@ -16222,7 +16222,7 @@ function tutEnd(skipped) {
 }
 function tutDraw(force) {
   const el = $('tut'), s = TUT_STEPS[TUT.i]; if (!el || !s) return;
-  const h = `<small>Tutorial · ${TUT.i + 1} of ${TUT_STEPS.length}</small><b>${s.t}</b><span>${(tuPad() ? s.p : s.k)()}${s.full ? s.full() : ''}</span><em>${TUT_STEPS.map((x, i) => `<i class="${i < TUT.i ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</em><u>${tuPad() ? 'Skip from the pause menu' : 'Press ' + tuK('T') + ' to skip'}</u>`;
+  const h = `<small>Tutorial · ${TUT.i + 1} of ${TUT_STEPS.length}</small><b>${s.t}</b><span>${(tuPad() ? s.p : MOBILE && s.m ? s.m : s.k)()}${s.full ? s.full() : ''}</span><em>${TUT_STEPS.map((x, i) => `<i class="${i < TUT.i ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</em><u>${tuPad() || MOBILE ? 'Skip from the pause menu' : 'Press ' + tuK('T') + ' to skip'}</u>`;
   if (force || el._h !== h) { el.innerHTML = h; el._h = h; } el.classList.add('on');
 }
 function tutTick(dt) {
@@ -17661,9 +17661,9 @@ GEAR.t0 = performance.now();
 const WXH = { g: 0, gT: 6, gEnv: 0, gHold: 0, gPeak: 0, gApplied: 0, fog: 0, mistOn: false, day: -1, rf: [], sheets: [], snow: null, au: null, halo: null, dripT: 0, patT: 0, last: 0 };
 const WXQ = [{ snow: 900, sheets: 0 }, { snow: 1800, sheets: 1 }, { snow: 3200, sheets: 2 }, { snow: 5200, sheets: 2 }];
 const wxQ = () => clamp(Math.round(settings.wxQ ?? 2), 0, 3);
-if (PCQ) {
-  BETA_SET.push(['wxQ', 'Weather effects', '<select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra (strong PC)</option></select>']);
-  const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.wxQ == null) settings.wxQ = 2; return bsu(...a); };
+{ // both editions; phones get lighter budgets and defaults
+  BETA_SET.push(['wxQ', 'Weather effects', '<select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option>' + (PCQ ? '<option value="3">Ultra (strong PC)</option>' : '') + '</select>']);
+  const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.wxQ == null) settings.wxQ = PCQ ? 2 : 1; return bsu(...a); };
 
   // ----- glow texture for flakes, the bolt's halo -----
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -18115,7 +18115,7 @@ function pcwRingFace() {
   RING.sort((a, b) => a[3] - b[3]);
 }
 // --- new chunk meshes go on screen within a triangle budget per frame (the first one always does) ---
-const PCW_TRIS = 90000;
+const PCW_TRIS = MOBILE ? 30000 : 90000;
 function pcwReveal() {
   PCW.tris = 0;
   while (PCW.q.length) { const [key, m] = PCW.q[0]; if (meshes.get(key) !== m) { PCW.q.shift(); continue; }
@@ -18154,9 +18154,9 @@ function pcwClouds() {
   if (vs === m.vertexShader || fs === m.fragmentShader) return; // the cloud shader changed; leave it as it is
   m.vertexShader = vs; m.fragmentShader = fs; m.needsUpdate = true;
 }
-if (PCQ) {
+{ // both editions; phones get lighter budgets and defaults
   BETA_SET.push(['sunQ', 'Sunbeams', '<select><option value="0">Off</option><option value="1">Low</option><option value="2">High</option></select>']);
-  { const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.sunQ == null) settings.sunQ = 2;
+  { const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.sunQ == null) settings.sunQ = PCQ ? 2 : 1;
     for (const id of ['wDist', 'sDist']) { const l = document.querySelector(`label[for="${id}"]`); if (l) l.textContent = 'Render distance'; } return bsu(...a); }; }
   // leaf tiles that ripple in the wind (every face of leaf blocks and the darker leaf layer inside them)
   { const s = new Set(); for (const b of BLOCKS) if (b.leafy && b.faces) for (const f of b.faces) s.add(f);
@@ -18174,7 +18174,7 @@ if (PCQ) {
     const all = GW.done; if (!all.length) return 0; const dd = m => Math.max(Math.abs(m.cx - pcx), Math.abs(m.cz - pcz));
     if (all.length > 1) all.sort((a, b) => dd(a) - dd(b));
     const t0 = performance.now(); let n = 0;
-    try { while (all.length) { GW.done = [all.shift()]; n += _gc(w, pcx, pcz, R); if (performance.now() - t0 > 3) break; } } finally { GW.done = all; }
+    try { while (all.length) { GW.done = [all.shift()]; n += _gc(w, pcx, pcz, R); if (performance.now() - t0 > (MOBILE ? 2 : 3)) break; } } finally { GW.done = all; }
     return n;
   };
   const _sv = skyVox; skyVox = function (...a) { if (SV.ok && !PCW.cl) { PCW.cl = 1; pcwClouds(); } return _sv(...a); };
@@ -18245,7 +18245,7 @@ function lightEdit(w, x, y, z, old, id) {
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const n = w.chunks.get(ck(cx + a, cz + b)); if (!n) continue;
     const dx = Math.max(n.cx * CS - x, 0, x - (n.cx * CS + CS - 1)), dz = Math.max(n.cz * CS - z, 0, z - (n.cz * CS + CS - 1)); if (dx + dz < m) n.dirty = true; }
 }
-if (PCQ) {
+{ // both editions; phones get lighter budgets and defaults
   LIGHT_HOOK = { vol: lightVolume, edit: lightEdit };
   BETA_SET.push(['smoothL', 'Smooth lighting', '<select><option value="1">On</option><option value="0">Off</option></select>']);
   const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.smoothL == null) settings.smoothL = 1; const r = bsu(...a);
@@ -18792,7 +18792,7 @@ function autoRes(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (EDITION === 'pc' && settings.fpsCap > 0) { const iv = 1000 / settings.fpsCap; if (now - capT < iv - 1.5) return; capT = now - capT > 2 * iv ? now : capT + iv; }
+  if (settings.fpsCap > 0) { const iv = 1000 / settings.fpsCap; if (now - capT < iv - 1.5) return; capT = now - capT > 2 * iv ? now : capT + iv; }
   const dt = Math.min(.05, (now - last) / 1000); last = now; UNI.uTime.value = now / 1000;
   FT.ema += (dt * 1000 - FT.ema) * .08; FT.heavy = FT.ema > (MOBILE ? 24 : 19); FT.alt ^= 1; SHQ.every = (MOBILE ? 2 : 1) + (FT.heavy ? 1 : 0);
   fpsN++; fpsT += dt; if (fpsT >= 1) { fps = fpsN; fpsN = 0; fpsT = 0; }

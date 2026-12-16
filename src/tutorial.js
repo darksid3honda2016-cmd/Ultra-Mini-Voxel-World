@@ -6,24 +6,24 @@
 const TUT = { on: false, i: 0, t: 0, a: 0, b: 0, yaw: 0, pitch: 0, x: 0, z: 0, hunger: 0, jump: false, done: 0 };
 const tuK = s => `<kbd>${s}</kbd>`, tuP = i => `<kbd class="pad">${padLabel(i)}</kbd>`, tuPad = () => typeof PAD !== 'undefined' && PAD.on;
 const TUT_STEPS = [
-  { t: 'Look around', k: () => 'Move the ' + tuK('mouse') + ' to look around.', p: () => 'Use the ' + tuK('right stick') + ' to look around.',
+  { t: 'Look around', m: () => 'Drag on the right side of the screen to look around.', k: () => 'Move the ' + tuK('mouse') + ' to look around.', p: () => 'Use the ' + tuK('right stick') + ' to look around.',
     go: () => { TUT.yaw = P.yaw; TUT.pitch = P.pitch; TUT.a = 0; }, ok: () => { TUT.a += Math.abs(P.yaw - TUT.yaw) + Math.abs(P.pitch - TUT.pitch); TUT.yaw = P.yaw; TUT.pitch = P.pitch; return TUT.a > 2; } },
-  { t: 'Walk', k: () => 'Walk with ' + tuK('W') + tuK('A') + tuK('S') + tuK('D') + '.', p: () => 'Walk with the ' + tuK('left stick') + '. Click it in (' + tuP(10) + ') to sprint.',
+  { t: 'Walk', m: () => 'Walk with the ' + tuK('joystick') + '. Push it all the way forward to sprint.', k: () => 'Walk with ' + tuK('W') + tuK('A') + tuK('S') + tuK('D') + '.', p: () => 'Walk with the ' + tuK('left stick') + '. Click it in (' + tuP(10) + ') to sprint.',
     go: () => { TUT.x = P.pos.x; TUT.z = P.pos.z; TUT.a = 0; }, ok: () => { TUT.a += Math.hypot(P.pos.x - TUT.x, P.pos.z - TUT.z); TUT.x = P.pos.x; TUT.z = P.pos.z; return TUT.a > 6; } },
-  { t: 'Jump', k: () => 'Press ' + tuK('Space') + ' to jump up a block.', p: () => 'Press ' + tuP(0) + ' to jump up a block.',
-    go: () => { TUT.jump = false; }, ok: () => TUT.jump || (typeof PAD !== 'undefined' && PAD.jump) },
-  { t: 'Mine a block', k: () => 'Look at a block and hold ' + tuK('left click') + ' to break it. Trees give logs.', p: () => 'Look at a block and hold ' + tuP(7) + ' to break it. Trees give logs.',
+  { t: 'Jump', m: () => 'Tap ' + tuK('JUMP') + ' to jump up a block.', k: () => 'Press ' + tuK('Space') + ' to jump up a block.', p: () => 'Press ' + tuP(0) + ' to jump up a block.',
+    go: () => { TUT.jump = false; }, ok: () => TUT.jump || touch.jump || (typeof PAD !== 'undefined' && PAD.jump) },
+  { t: 'Mine a block', m: () => 'Look at a block, then touch and hold the screen to break it. Trees give logs.', k: () => 'Look at a block and hold ' + tuK('left click') + ' to break it. Trees give logs.', p: () => 'Look at a block and hold ' + tuP(7) + ' to break it. Trees give logs.',
     go: () => { TUT.a = achN('break'); TUT.b = 0; }, ok: () => TUT.b > 0 },
-  { t: 'Open your bag', k: () => 'Press ' + tuK('E') + ' or ' + tuK('Tab') + ' to open your bag.', p: () => 'Press ' + tuP(3) + ' to open your bag.',
+  { t: 'Open your bag', m: () => 'Tap ' + tuK('BAG') + ' at the end of the hotbar to open your bag.', k: () => 'Press ' + tuK('E') + ' or ' + tuK('Tab') + ' to open your bag.', p: () => 'Press ' + tuP(3) + ' to open your bag.',
     ok: () => game.state === 'ui' && $('inv') && !$('inv').classList.contains('hide') },
-  { t: 'Craft something', k: () => 'In the bag, click a recipe you can make, like planks from a log. Your workbench and forge unlock more.', p: () => 'In the bag, steer the pointer with the ' + tuK('left stick') + ' and press ' + tuP(0) + ' on a recipe, like planks from a log.',
+  { t: 'Craft something', m: () => 'In the bag, tap a recipe you can make, like planks from a log. Your workbench and forge unlock more.', k: () => 'In the bag, click a recipe you can make, like planks from a log. Your workbench and forge unlock more.', p: () => 'In the bag, steer the pointer with the ' + tuK('left stick') + ' and press ' + tuP(0) + ' on a recipe, like planks from a log.',
     go: () => { TUT.b = 0; }, ok: () => TUT.b > 0 },
-  { t: 'Place a block', k: () => 'Close the bag, pick a block with ' + tuK('1') + '-' + tuK('9') + ' or the ' + tuK('mouse wheel') + ', then ' + tuK('right click') + ' to place it.', p: () => 'Close the bag, pick a block with ' + tuP(4) + ' ' + tuP(5) + ', then press ' + tuP(6) + ' to place it.',
+  { t: 'Place a block', m: () => 'Close the bag, tap a block on the hotbar (or swipe the hotbar), then tap the screen to place it.', k: () => 'Close the bag, pick a block with ' + tuK('1') + '-' + tuK('9') + ' or the ' + tuK('mouse wheel') + ', then ' + tuK('right click') + ' to place it.', p: () => 'Close the bag, pick a block with ' + tuP(4) + ' ' + tuP(5) + ', then press ' + tuP(6) + ' to place it.',
     go: () => { TUT.b = 0; }, ok: () => TUT.b > 0 },
-  { t: 'Eat', k: () => 'Hold food on the hotbar and ' + tuK('right click') + ' to eat. Keep your hunger bar up.', p: () => 'Hold food on the hotbar and press ' + tuP(6) + ' to eat. Keep your hunger bar up.',
+  { t: 'Eat', m: () => 'Pick food on the hotbar and tap the screen to eat. Keep your hunger bar up.', k: () => 'Hold food on the hotbar and ' + tuK('right click') + ' to eat. Keep your hunger bar up.', p: () => 'Hold food on the hotbar and press ' + tuP(6) + ' to eat. Keep your hunger bar up.',
     go: () => { TUT.hunger = P.hunger; TUT.t = 0; if (I.berries !== undefined && !P.inv.some(s => s && ITEMS[s.id] && ITEMS[s.id].food)) give(I.berries, 3, true); },
     ok: () => { const up = P.hunger > TUT.hunger + .1; TUT.hunger = Math.min(TUT.hunger, P.hunger); return up || (P.hunger >= 19.5 && TUT.t > 14); }, full: () => P.hunger >= 19.5 ? ' You are full now, so this step clears by itself.' : '' },
-  { t: 'You are ready', k: () => 'Press ' + tuK('J') + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuK('Esc') + ').', p: () => 'Press ' + tuP(8) + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuP(9) + ').',
+  { t: 'You are ready', m: () => 'Your goals are in the journal, and the Beginner guide and Achievements are in the pause menu (' + tuK('II') + ').', k: () => 'Press ' + tuK('J') + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuK('Esc') + ').', p: () => 'Press ' + tuP(8) + ' for the journal, which tracks your goals. The Beginner guide and Achievements are in the pause menu (' + tuP(9) + ').',
     ok: () => TUT.t > 9 }
 ];
 function tutStart() {
@@ -36,7 +36,7 @@ function tutEnd(skipped) {
 }
 function tutDraw(force) {
   const el = $('tut'), s = TUT_STEPS[TUT.i]; if (!el || !s) return;
-  const h = `<small>Tutorial · ${TUT.i + 1} of ${TUT_STEPS.length}</small><b>${s.t}</b><span>${(tuPad() ? s.p : s.k)()}${s.full ? s.full() : ''}</span><em>${TUT_STEPS.map((x, i) => `<i class="${i < TUT.i ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</em><u>${tuPad() ? 'Skip from the pause menu' : 'Press ' + tuK('T') + ' to skip'}</u>`;
+  const h = `<small>Tutorial · ${TUT.i + 1} of ${TUT_STEPS.length}</small><b>${s.t}</b><span>${(tuPad() ? s.p : MOBILE && s.m ? s.m : s.k)()}${s.full ? s.full() : ''}</span><em>${TUT_STEPS.map((x, i) => `<i class="${i < TUT.i ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</em><u>${tuPad() || MOBILE ? 'Skip from the pause menu' : 'Press ' + tuK('T') + ' to skip'}</u>`;
   if (force || el._h !== h) { el.innerHTML = h; el._h = h; } el.classList.add('on');
 }
 function tutTick(dt) {

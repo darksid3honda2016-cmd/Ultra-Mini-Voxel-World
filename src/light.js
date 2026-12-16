@@ -64,7 +64,7 @@ function lightEdit(w, x, y, z, old, id) {
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const n = w.chunks.get(ck(cx + a, cz + b)); if (!n) continue;
     const dx = Math.max(n.cx * CS - x, 0, x - (n.cx * CS + CS - 1)), dz = Math.max(n.cz * CS - z, 0, z - (n.cz * CS + CS - 1)); if (dx + dz < m) n.dirty = true; }
 }
-if (PCQ) {
+{ // both editions; phones get lighter budgets and defaults
   LIGHT_HOOK = { vol: lightVolume, edit: lightEdit };
   BETA_SET.push(['smoothL', 'Smooth lighting', '<select><option value="1">On</option><option value="0">Off</option></select>']);
   const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.smoothL == null) settings.smoothL = 1; const r = bsu(...a);

@@ -8,9 +8,9 @@
 const WXH = { g: 0, gT: 6, gEnv: 0, gHold: 0, gPeak: 0, gApplied: 0, fog: 0, mistOn: false, day: -1, rf: [], sheets: [], snow: null, au: null, halo: null, dripT: 0, patT: 0, last: 0 };
 const WXQ = [{ snow: 900, sheets: 0 }, { snow: 1800, sheets: 1 }, { snow: 3200, sheets: 2 }, { snow: 5200, sheets: 2 }];
 const wxQ = () => clamp(Math.round(settings.wxQ ?? 2), 0, 3);
-if (PCQ) {
-  BETA_SET.push(['wxQ', 'Weather effects', '<select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra (strong PC)</option></select>']);
-  const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.wxQ == null) settings.wxQ = 2; return bsu(...a); };
+{ // both editions; phones get lighter budgets and defaults
+  BETA_SET.push(['wxQ', 'Weather effects', '<select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option>' + (PCQ ? '<option value="3">Ultra (strong PC)</option>' : '') + '</select>']);
+  const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.wxQ == null) settings.wxQ = PCQ ? 2 : 1; return bsu(...a); };
 
   // ----- glow texture for flakes, the bolt's halo -----
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();

@@ -19,7 +19,7 @@ function pcwRingFace() {
   RING.sort((a, b) => a[3] - b[3]);
 }
 // --- new chunk meshes go on screen within a triangle budget per frame (the first one always does) ---
-const PCW_TRIS = 90000;
+const PCW_TRIS = MOBILE ? 30000 : 90000;
 function pcwReveal() {
   PCW.tris = 0;
   while (PCW.q.length) { const [key, m] = PCW.q[0]; if (meshes.get(key) !== m) { PCW.q.shift(); continue; }
@@ -58,9 +58,9 @@ function pcwClouds() {
   if (vs === m.vertexShader || fs === m.fragmentShader) return; // the cloud shader changed; leave it as it is
   m.vertexShader = vs; m.fragmentShader = fs; m.needsUpdate = true;
 }
-if (PCQ) {
+{ // both editions; phones get lighter budgets and defaults
   BETA_SET.push(['sunQ', 'Sunbeams', '<select><option value="0">Off</option><option value="1">Low</option><option value="2">High</option></select>']);
-  { const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.sunQ == null) settings.sunQ = 2;
+  { const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.sunQ == null) settings.sunQ = PCQ ? 2 : 1;
     for (const id of ['wDist', 'sDist']) { const l = document.querySelector(`label[for="${id}"]`); if (l) l.textContent = 'Render distance'; } return bsu(...a); }; }
   // leaf tiles that ripple in the wind (every face of leaf blocks and the darker leaf layer inside them)
   { const s = new Set(); for (const b of BLOCKS) if (b.leafy && b.faces) for (const f of b.faces) s.add(f);
@@ -78,7 +78,7 @@ if (PCQ) {
     const all = GW.done; if (!all.length) return 0; const dd = m => Math.max(Math.abs(m.cx - pcx), Math.abs(m.cz - pcz));
     if (all.length > 1) all.sort((a, b) => dd(a) - dd(b));
     const t0 = performance.now(); let n = 0;
-    try { while (all.length) { GW.done = [all.shift()]; n += _gc(w, pcx, pcz, R); if (performance.now() - t0 > 3) break; } } finally { GW.done = all; }
+    try { while (all.length) { GW.done = [all.shift()]; n += _gc(w, pcx, pcz, R); if (performance.now() - t0 > (MOBILE ? 2 : 3)) break; } } finally { GW.done = all; }
     return n;
   };
   const _sv = skyVox; skyVox = function (...a) { if (SV.ok && !PCW.cl) { PCW.cl = 1; pcwClouds(); } return _sv(...a); };
