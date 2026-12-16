@@ -14,9 +14,9 @@ const KACT = [
 // standard gamepad layout: DualSense name / Xbox name
 const PBTN = ['Cross / A', 'Circle / B', 'Square / X', 'Triangle / Y', 'L1 / LB', 'R1 / RB', 'L2 / LT', 'R2 / RT', 'Create / View', 'Options / Menu', 'L3 (left stick)', 'R3 (right stick)', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'PS / Xbox button', 'Touchpad'];
 const PACT = [
-  ['jump', 'Jump / swim up', 0], ['crouch', 'Sneak / fly down', 1], ['drop', 'Drop held item', 2], ['inv', 'Bag and crafting', 3],
+  ['jump', 'Jump / swim up', 0], ['crouch', 'Sneak / fly down / close menus', 1], ['drop', 'Drop held item', 2], ['inv', 'Bag and crafting', 3],
   ['prev', 'Previous slot', 4], ['next', 'Next slot', 5], ['use', 'Use / place', 6], ['mine', 'Mine / attack', 7],
-  ['sprint', 'Sprint', 10], ['pick', 'Pick block', 11], ['swap', 'Swap hands', 12], ['fly', 'Fly (creative)', 13],
+  ['sprint', 'Sprint', 10], ['pick', 'Dodge roll (creative: pick block)', 11], ['swap', 'Swap hands', 12], ['fly', 'Fly (creative)', 13],
   ['rotate', 'Rotate log', 14], ['shape', 'Build shape', 15], ['view', 'Journal (tap) / camera view (hold)', 8], ['map', 'World map', 17], ['pause', 'Pause', 9],
 ];
 const KB = { bind: {}, pad: {}, map: null, pmap: null, capture: null };

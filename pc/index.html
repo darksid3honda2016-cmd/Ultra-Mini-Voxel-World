@@ -5620,9 +5620,9 @@ const KACT = [
 // standard gamepad layout: DualSense name / Xbox name
 const PBTN = ['Cross / A', 'Circle / B', 'Square / X', 'Triangle / Y', 'L1 / LB', 'R1 / RB', 'L2 / LT', 'R2 / RT', 'Create / View', 'Options / Menu', 'L3 (left stick)', 'R3 (right stick)', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'PS / Xbox button', 'Touchpad'];
 const PACT = [
-  ['jump', 'Jump / swim up', 0], ['crouch', 'Sneak / fly down', 1], ['drop', 'Drop held item', 2], ['inv', 'Bag and crafting', 3],
+  ['jump', 'Jump / swim up', 0], ['crouch', 'Sneak / fly down / close menus', 1], ['drop', 'Drop held item', 2], ['inv', 'Bag and crafting', 3],
   ['prev', 'Previous slot', 4], ['next', 'Next slot', 5], ['use', 'Use / place', 6], ['mine', 'Mine / attack', 7],
-  ['sprint', 'Sprint', 10], ['pick', 'Pick block', 11], ['swap', 'Swap hands', 12], ['fly', 'Fly (creative)', 13],
+  ['sprint', 'Sprint', 10], ['pick', 'Dodge roll (creative: pick block)', 11], ['swap', 'Swap hands', 12], ['fly', 'Fly (creative)', 13],
   ['rotate', 'Rotate log', 14], ['shape', 'Build shape', 15], ['view', 'Journal (tap) / camera view (hold)', 8], ['map', 'World map', 17], ['pause', 'Pause', 9],
 ];
 const KB = { bind: {}, pad: {}, map: null, pmap: null, capture: null };
@@ -8717,10 +8717,11 @@ function toast(t) { const d = document.createElement('div'); d.className = 'toas
 
 // ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
 // Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
-// Cross jumps, Circle sneaks (flies down; a quick tap dodges), L3 sprints, R3 picks the block you look at, L1/R1 change hotbar slot,
+// Cross jumps, Circle sneaks (flies down), L3 sprints, R3 dodges (picks the block you look at in creative), L1/R1 change hotbar slot,
 // Triangle opens the bag, Square drops one item, D-pad up swaps hands, left rotates logs, right changes build shape,
 // down toggles flying in creative, Options pauses. In menus and the bag the left stick or D-pad moves a pointer,
-// Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes.
+// Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes. A button still held when a menu closes does nothing until you let it go,
+// so the Circle press that closes a chest never sneaks or dodges.
 const PAD = { mx: 0, mz: 0, jump: false, down: false, sprint: false, mine: false, on: false, idx: -1, ps: false, prev: [], cx: 0, cy: 0, cur: null, useT: 0, name: '', last: 0, el: null };
 const DEAD = .16;
 const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k]; };
@@ -8760,7 +8761,7 @@ setInterval(() => { const s = document.getElementById('settings'); if (s && !s.c
 function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
 function padHelp() {
   const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
-  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Tap to dodge, hold to sneak or fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'D-pad jumps between buttons, sliders, lists and slots, left and right change a slider or list. Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' goes back'], ['In the bag', 'Hold ' + L(0) + ' to send to the hotbar, press ' + L(0) + ' twice for an empty slot, ' + L(3) + ' moves across, ' + L(5) + ' moves all of a kind']];
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak or fly down, and closes menus'], [L(10), 'Sprint'], [L(11), 'Dodge (creative: pick the block you look at)'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'D-pad jumps between buttons, sliders, lists and slots, left and right change a slider or list. Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' goes back'], ['In the bag', 'Hold ' + L(0) + ' to send to the hotbar, press ' + L(0) + ' twice for an empty slot, ' + L(3) + ' moves across, ' + L(5) + ' moves all of a kind']];
   el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
 }
 function padRumble(strong, weak, ms) {
@@ -8797,11 +8798,13 @@ function pollPad(dt) {
   if (!navigator.getGamepads) return;
   const pads = navigator.getGamepads(); let g = PAD.idx >= 0 ? pads[PAD.idx] : null;
   if (!g) { for (const p of pads) if (p && p.connected) { padConnect(p); g = p; break; } if (!g) { if (PAD.on) padDrop(); return; } }
-  const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), hit = i => b(i) && !PAD.prev[i];
+  const st = game.state, playing = (st === 'play' || st === 'spectate') && !P.dead;
+  const down = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5));
+  if (!playing) PAD.hush = g.buttons.map((x, i) => down(i)); else if (PAD.hush) PAD.hush = PAD.hush.some(Boolean) ? PAD.hush.map((h, i) => h && down(i)) : null;
+  const b = i => down(i) && !(playing && PAD.hush && PAD.hush[i]), hit = i => b(i) && !PAD.prev[i];
   const [lx, ly] = stick(g.axes[0] || 0, g.axes[1] || 0), [rx, ry] = stick(g.axes[2] || 0, g.axes[3] || 0);
-  const st = game.state, any = g.buttons.some(x => x && x.pressed) || lx || ly || rx || ry;
+  const any = g.buttons.some(x => x && x.pressed) || lx || ly || rx || ry;
   if (any) { PAD.last = performance.now(); if (!document.body.classList.contains('pad')) document.body.classList.add('pad'); audioInit(); }
-  const playing = (st === 'play' || st === 'spectate') && !P.dead;
   PAD.mx = PAD.mz = 0; PAD.jump = PAD.down = PAD.mine = PAD.sprint = false;
   if (playing) {
     padCursor(false);
@@ -8810,7 +8813,7 @@ function pollPad(dt) {
     const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6), sp = 3.2 * (settings.padSens || 1);
     P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - (settings.inv ? -1 : 1) * curve(ry) * sp * .75 * dt, -1.55, 1.55);
     if (b(6)) { PAD.useT -= dt; if (hit(6) || PAD.useT <= 0) { mouse.rPress = true; PAD.useT = .28; } } else PAD.useT = 0;
-    if (hit(11)) mouse.mPress = true;
+    if (hit(11)) { if (R().damage) cbDodge(); else mouse.mPress = true; }
     const hb = heldItem() && heldItem().brush;
     if (hb) { if (hit(15)) nextBrush(1); if (hit(12)) brushSize(1); if (hit(13)) brushSize(-1); if (hit(4)) brushDetail(-1); if (hit(5)) brushDetail(1); }
     else { if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); } }
@@ -10223,7 +10226,7 @@ const _wlDelete = deleteWorld;
 deleteWorld = function (id) { LS.del('umv_x_' + id); return _wlDelete(id); };
 // ===== Combat and people: blocking and parrying, dodging, bows, thrown spears; traders, raider camps, base raids =====
 // Block: hold use with a sword, club or shield (a shield also works from the off hand). Block just as a hit lands to parry:
-// no damage, and the attacker staggers back. Dodge (V, the DODGE button, or a quick tap of the controller's Circle / B):
+// no damage, and the attacker staggers back. Dodge (V, the DODGE button, or the controller's R3 / right stick click):
 // a quick dash that nothing can hit. Bow: hold use to draw, let go to shoot (a tap draws fully and shoots by itself).
 // Spear: use to throw it; pick it back up where it lands. Wandering traders swap goods by day. Raider camps hold loot
 // behind a palisade; killing every raider puts out the camp's war fire for good. Every fourth night from day 4 is a
@@ -10698,8 +10701,7 @@ updateMobs = function (dt) {
 function cbInput(dt) {
   CB.dodgeT -= dt; CB.dodgeCd -= dt;
   const play = game.state === 'play' && !P.dead && !P.spectator, it = heldItem();
-  // controller: a quick tap of Circle / B dodges (holding it still sneaks); Create / View is left to the journal
-  const pd = cbPad(1); if (pd && !CB.padPrev) CB.padT = 0; if (pd) CB.padT += dt; if (!pd && CB.padPrev && CB.padT < .25 && play && R().damage) cbDodge(); CB.padPrev = pd;
+  // controller dodge is R3, read with the other buttons in pollPad (Circle only sneaks and closes menus)
   const hold = mouse.r || cbPad(6) || CB.touchBlock;
   if (CB.draw >= 0) {
     if (!play || !it || !it.tool || it.tool.type !== 'bow') CB.draw = -1;
@@ -10736,7 +10738,7 @@ interact = function (dt) {
   else if (!e && !ix.target && heldItem() && heldItem().tool && heldItem().tool.type === 'bow') h.textContent = 'Use: draw · ' + (R().unlimited ? 'unlimited' : countItem(I.arrow)) + ' arrows';
 };
 const _cbPadHelp = padHelp;
-padHelp = function () { _cbPadHelp(); const el = document.getElementById('padHelp'); if (el && PAD.on) el.innerHTML += '<kbd>' + padLabel(8) + '</kbd><span>Dodge</span><kbd>' + padLabel(6) + ' held</kbd><span>Block with a sword or shield, draw a bow</span>'; };
+padHelp = function () { _cbPadHelp(); const el = document.getElementById('padHelp'); if (el && PAD.on) el.innerHTML += '<kbd>' + padLabel(6) + ' held</kbd><span>Block with a sword or shield, draw a bow</span>'; };
 function cbSaveData() { return { raidDay: CB.lastRaid }; }
 function cbLoadData(x) {
   CB.lastRaid = x.raidDay || 0; CB.raid = null; CB.draw = -1; CB.blocking = false; cbCloseTrade(); CAMP.told.clear();
@@ -15877,7 +15879,7 @@ const GD_TEXT = {
     ['Third person (PC)', 'Press F5 (or the eye button, or the controller View button) to switch between first person and two third-person views.']]
 };
 function gdControls() {
-  const P2 = PAD_LBL.ps, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [P2[7], 'Mine and attack'], [P2[6], 'Use and place'], [P2[0], 'Jump, twice to fly in creative'], [P2[1], 'Tap to dodge, hold to sneak'], [P2[10], 'Sprint'], [P2[11], 'Pick the block you look at'], [P2[4] + ' ' + P2[5], 'Change hotbar slot'], [P2[3], 'Bag and crafting'], [P2[8], 'Journal'], [P2[2], 'Drop one item'], ['Touchpad', 'Map'], [P2[9], 'Pause'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['In the bag', P2[4] + ' shows or hides the recipe book; D-pad jumps between slots; hold ' + P2[0] + ' to send to the hotbar']];
+  const P2 = PAD_LBL.ps, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [P2[7], 'Mine and attack'], [P2[6], 'Use and place'], [P2[0], 'Jump, twice to fly in creative'], [P2[1], 'Sneak, and close any menu or bag'], [P2[10], 'Sprint'], [P2[11], 'Dodge (creative: pick the block you look at)'], [P2[4] + ' ' + P2[5], 'Change hotbar slot'], [P2[3], 'Bag and crafting'], [P2[8], 'Journal'], [P2[2], 'Drop one item'], ['Touchpad', 'Map'], [P2[9], 'Pause'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['In the bag', P2[4] + ' shows or hides the recipe book; D-pad jumps between slots; hold ' + P2[0] + ' to send to the hotbar']];
   const help = document.querySelector('#help .keys');
   let keys = ''; if (help) { const k = help.querySelectorAll('kbd'); k.forEach(e => { const s = e.nextElementSibling; keys += gdEnt('', e.textContent, s ? s.textContent : ''); }); }
   return `<h4>Keyboard and mouse</h4>${keys}${gdEnt('', 'L and U', 'Import a structure file, undo the last placed structure')}${gdEnt('', 'F5', 'Third-person view')}<h4>PlayStation DualSense</h4>` + rows.map(r => gdEnt('', r[0], r[1])).join('');

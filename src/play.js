@@ -975,10 +975,11 @@ function toast(t) { const d = document.createElement('div'); d.className = 'toas
 
 // ---------- controllers (PS5 DualSense first, any standard gamepad, Bluetooth or USB) ----------
 // Standard Gamepad API layout. In play: left stick moves, right stick looks, R2 mines and attacks, L2 uses and places,
-// Cross jumps, Circle sneaks (flies down; a quick tap dodges), L3 sprints, R3 picks the block you look at, L1/R1 change hotbar slot,
+// Cross jumps, Circle sneaks (flies down), L3 sprints, R3 dodges (picks the block you look at in creative), L1/R1 change hotbar slot,
 // Triangle opens the bag, Square drops one item, D-pad up swaps hands, left rotates logs, right changes build shape,
 // down toggles flying in creative, Options pauses. In menus and the bag the left stick or D-pad moves a pointer,
-// Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes.
+// Cross clicks, Square right-clicks (split a stack), the right stick scrolls, Circle or Triangle closes. A button still held when a menu closes does nothing until you let it go,
+// so the Circle press that closes a chest never sneaks or dodges.
 const PAD = { mx: 0, mz: 0, jump: false, down: false, sprint: false, mine: false, on: false, idx: -1, ps: false, prev: [], cx: 0, cy: 0, cur: null, useT: 0, name: '', last: 0, el: null };
 const DEAD = .16;
 const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k]; };
@@ -1018,7 +1019,7 @@ setInterval(() => { const s = document.getElementById('settings'); if (s && !s.c
 function padIsPS(id) { return /dualsense|dualshock|playstation|wireless controller|054c/i.test(id || ''); }
 function padHelp() {
   const el = document.getElementById('padHelp'); if (!el) return; if (!PAD.on) { el.innerHTML = ''; return; }
-  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Tap to dodge, hold to sneak or fly down'], [L(10), 'Sprint'], [L(11), 'Pick the block you look at'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'D-pad jumps between buttons, sliders, lists and slots, left and right change a slider or list. Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' goes back'], ['In the bag', 'Hold ' + L(0) + ' to send to the hotbar, press ' + L(0) + ' twice for an empty slot, ' + L(3) + ' moves across, ' + L(5) + ' moves all of a kind']];
+  const L = padLabel, rows = [['Left stick', 'Move'], ['Right stick', 'Look'], [L(7), 'Mine and attack'], [L(6), 'Use and place'], [L(0), 'Jump (twice to fly in creative)'], [L(1), 'Sneak or fly down, and closes menus'], [L(10), 'Sprint'], [L(11), 'Dodge (creative: pick the block you look at)'], [L(4) + ' ' + L(5), 'Hotbar slot'], [L(3), 'Bag and crafting'], [L(8), 'Journal'], [L(2), 'Drop one item'], ['D-pad', 'Up swap hands, left rotate logs, right build shape, down fly'], ['Holding a brush', 'D-pad right next brush, up and down size, ' + L(4) + ' ' + L(5) + ' detail'], [L(9), 'Pause'], ['In menus', 'D-pad jumps between buttons, sliders, lists and slots, left and right change a slider or list. Stick moves the pointer, ' + L(0) + ' clicks, ' + L(2) + ' right-clicks, ' + L(1) + ' goes back'], ['In the bag', 'Hold ' + L(0) + ' to send to the hotbar, press ' + L(0) + ' twice for an empty slot, ' + L(3) + ' moves across, ' + L(5) + ' moves all of a kind']];
   el.innerHTML = '<p class="note">' + PAD.name + ' connected</p>' + rows.map(r => '<kbd>' + r[0] + '</kbd><span>' + r[1] + '</span>').join('');
 }
 function padRumble(strong, weak, ms) {
@@ -1055,11 +1056,13 @@ function pollPad(dt) {
   if (!navigator.getGamepads) return;
   const pads = navigator.getGamepads(); let g = PAD.idx >= 0 ? pads[PAD.idx] : null;
   if (!g) { for (const p of pads) if (p && p.connected) { padConnect(p); g = p; break; } if (!g) { if (PAD.on) padDrop(); return; } }
-  const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), hit = i => b(i) && !PAD.prev[i];
+  const st = game.state, playing = (st === 'play' || st === 'spectate') && !P.dead;
+  const down = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5));
+  if (!playing) PAD.hush = g.buttons.map((x, i) => down(i)); else if (PAD.hush) PAD.hush = PAD.hush.some(Boolean) ? PAD.hush.map((h, i) => h && down(i)) : null;
+  const b = i => down(i) && !(playing && PAD.hush && PAD.hush[i]), hit = i => b(i) && !PAD.prev[i];
   const [lx, ly] = stick(g.axes[0] || 0, g.axes[1] || 0), [rx, ry] = stick(g.axes[2] || 0, g.axes[3] || 0);
-  const st = game.state, any = g.buttons.some(x => x && x.pressed) || lx || ly || rx || ry;
+  const any = g.buttons.some(x => x && x.pressed) || lx || ly || rx || ry;
   if (any) { PAD.last = performance.now(); if (!document.body.classList.contains('pad')) document.body.classList.add('pad'); audioInit(); }
-  const playing = (st === 'play' || st === 'spectate') && !P.dead;
   PAD.mx = PAD.mz = 0; PAD.jump = PAD.down = PAD.mine = PAD.sprint = false;
   if (playing) {
     padCursor(false);
@@ -1068,7 +1071,7 @@ function pollPad(dt) {
     const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6), sp = 3.2 * (settings.padSens || 1);
     P.yaw -= curve(rx) * sp * dt; P.pitch = clamp(P.pitch - (settings.inv ? -1 : 1) * curve(ry) * sp * .75 * dt, -1.55, 1.55);
     if (b(6)) { PAD.useT -= dt; if (hit(6) || PAD.useT <= 0) { mouse.rPress = true; PAD.useT = .28; } } else PAD.useT = 0;
-    if (hit(11)) mouse.mPress = true;
+    if (hit(11)) { if (R().damage) cbDodge(); else mouse.mPress = true; }
     const hb = heldItem() && heldItem().brush;
     if (hb) { if (hit(15)) nextBrush(1); if (hit(12)) brushSize(1); if (hit(13)) brushSize(-1); if (hit(4)) brushDetail(-1); if (hit(5)) brushDetail(1); }
     else { if (hit(4)) { P.sel = (P.sel + 8) % 9; invDirty(); } if (hit(5)) { P.sel = (P.sel + 1) % 9; invDirty(); } }

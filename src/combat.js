@@ -1,6 +1,6 @@
 // ===== Combat and people: blocking and parrying, dodging, bows, thrown spears; traders, raider camps, base raids =====
 // Block: hold use with a sword, club or shield (a shield also works from the off hand). Block just as a hit lands to parry:
-// no damage, and the attacker staggers back. Dodge (V, the DODGE button, or a quick tap of the controller's Circle / B):
+// no damage, and the attacker staggers back. Dodge (V, the DODGE button, or the controller's R3 / right stick click):
 // a quick dash that nothing can hit. Bow: hold use to draw, let go to shoot (a tap draws fully and shoots by itself).
 // Spear: use to throw it; pick it back up where it lands. Wandering traders swap goods by day. Raider camps hold loot
 // behind a palisade; killing every raider puts out the camp's war fire for good. Every fourth night from day 4 is a
@@ -475,8 +475,7 @@ updateMobs = function (dt) {
 function cbInput(dt) {
   CB.dodgeT -= dt; CB.dodgeCd -= dt;
   const play = game.state === 'play' && !P.dead && !P.spectator, it = heldItem();
-  // controller: a quick tap of Circle / B dodges (holding it still sneaks); Create / View is left to the journal
-  const pd = cbPad(1); if (pd && !CB.padPrev) CB.padT = 0; if (pd) CB.padT += dt; if (!pd && CB.padPrev && CB.padT < .25 && play && R().damage) cbDodge(); CB.padPrev = pd;
+  // controller dodge is R3, read with the other buttons in pollPad (Circle only sneaks and closes menus)
   const hold = mouse.r || cbPad(6) || CB.touchBlock;
   if (CB.draw >= 0) {
     if (!play || !it || !it.tool || it.tool.type !== 'bow') CB.draw = -1;
@@ -513,7 +512,7 @@ interact = function (dt) {
   else if (!e && !ix.target && heldItem() && heldItem().tool && heldItem().tool.type === 'bow') h.textContent = 'Use: draw · ' + (R().unlimited ? 'unlimited' : countItem(I.arrow)) + ' arrows';
 };
 const _cbPadHelp = padHelp;
-padHelp = function () { _cbPadHelp(); const el = document.getElementById('padHelp'); if (el && PAD.on) el.innerHTML += '<kbd>' + padLabel(8) + '</kbd><span>Dodge</span><kbd>' + padLabel(6) + ' held</kbd><span>Block with a sword or shield, draw a bow</span>'; };
+padHelp = function () { _cbPadHelp(); const el = document.getElementById('padHelp'); if (el && PAD.on) el.innerHTML += '<kbd>' + padLabel(6) + ' held</kbd><span>Block with a sword or shield, draw a bow</span>'; };
 function cbSaveData() { return { raidDay: CB.lastRaid }; }
 function cbLoadData(x) {
   CB.lastRaid = x.raidDay || 0; CB.raid = null; CB.draw = -1; CB.blocking = false; cbCloseTrade(); CAMP.told.clear();
