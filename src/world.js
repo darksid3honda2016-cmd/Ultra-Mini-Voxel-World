@@ -27,6 +27,7 @@ const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
 const pk = (x, y, z) => x + ',' + y + ',' + z;
+let LIGHT_HOOK = null; // set by light.js on PC: flood-filled sky and block light
 const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
 class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return super.set(k, v); } delete(k) { this.ver = (this.ver || 0) + 1; return super.delete(k); } clear() { this.ver = (this.ver || 0) + 1; super.clear(); } }
@@ -141,6 +142,7 @@ class World {
     if (blocks(id) && y > c.hm[hi]) c.hm[hi] = y;
     else if (!blocks(id) && y === c.hm[hi]) { let t = y - 1; while (t >= 0 && !blocks(c.d[cidx(lx, t, lz)])) t--; c.hm[hi] = t; }
     this.markDirty(cx, cz, lx, lz, BLOCKS[old].light || BLOCKS[id].light || BLOCKS[old].oreLight || oreLit);
+    if (LIGHT_HOOK) LIGHT_HOOK.edit(this, x, y, z, old, id);
     for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = this.get(x + dx, y + dy, z + dz); if (isLiquid(n)) this.fluidQ.add(pk(x + dx, y + dy, z + dz)); }
     return true;
   }
@@ -730,6 +732,8 @@ function* meshGen(w, c, lod, S) {
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
   const LW = CS + 2, LH = WH + 2, lc = (S.LC || (S.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
+  const SM = !LIGHT_HOOK || settings.smoothL == null || !!+settings.smoothL; // smooth lighting (corner blend and shadow); off gives flat faces
+  if (LIGHT_HOOK) LIGHT_HOOK.vol(w, c, lc, LW); // flood-filled light for every cell the mesher will ask about
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
@@ -832,9 +836,9 @@ function* meshGen(w, c, lod, S) {
           const cc = F.c[ci];
           const s = [0, 0, 0]; s[ax[0]] = cc[ax[0]] ? 1 : -1; const s2 = [0, 0, 0]; s2[ax[1]] = cc[ax[1]] ? 1 : -1;
           const o1 = isOpq(g(nx + s[0], ny + s[1], nz + s[2])), o2 = isOpq(g(nx + s2[0], ny + s2[1], nz + s2[2])), o3 = isOpq(g(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2]));
-          const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
+          const a = !SM ? 3 : (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
           let sk = 0, bl = 0, cnt = 0, bm = -1, hu = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz), h0 = Math.floor(l[1]), b0 = l[1] - h0; sk += l[0]; bl += b0; if (b0 > bm) { bm = b0; hu = h0; } cnt++; };
-          add(nx, ny, nz, false); add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); if (!(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
+          add(nx, ny, nz, false); if (SM) { add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); } if (SM && !(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
           GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = Math.min(gq(bl / cnt), .9375) + hu; GF_L[lo + ci * 3 + 2] = AOV[a];
         }
         GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;

@@ -5762,6 +5762,7 @@ const litCell = (id, x, z, up) => !BLOCKS[id].lightSparse || ((x & 3) === 0 && (
 function tileUV(t, u, v) { const u0 = (t % ATW) * TW, v1 = 1 - Math.floor(t / ATW) * TW; return [u0 + EPS + u * (TW - 2 * EPS), v1 - TW + EPS + v * (TW - 2 * EPS)]; }
 const ck = (cx, cz) => cx + ',' + cz;
 const pk = (x, y, z) => x + ',' + y + ',' + z;
+let LIGHT_HOOK = null; // set by light.js on PC: flood-filled sky and block light
 const cidx = (x, y, z) => x + z * CS + y * CS * CS;
 
 class LightMap extends Map { set(k, v) { this.ver = (this.ver || 0) + 1; return super.set(k, v); } delete(k) { this.ver = (this.ver || 0) + 1; return super.delete(k); } clear() { this.ver = (this.ver || 0) + 1; super.clear(); } }
@@ -5876,6 +5877,7 @@ class World {
     if (blocks(id) && y > c.hm[hi]) c.hm[hi] = y;
     else if (!blocks(id) && y === c.hm[hi]) { let t = y - 1; while (t >= 0 && !blocks(c.d[cidx(lx, t, lz)])) t--; c.hm[hi] = t; }
     this.markDirty(cx, cz, lx, lz, BLOCKS[old].light || BLOCKS[id].light || BLOCKS[old].oreLight || oreLit);
+    if (LIGHT_HOOK) LIGHT_HOOK.edit(this, x, y, z, old, id);
     for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = this.get(x + dx, y + dy, z + dz); if (isLiquid(n)) this.fluidQ.add(pk(x + dx, y + dy, z + dz)); }
     return true;
   }
@@ -6465,6 +6467,8 @@ function* meshGen(w, c, lod, S) {
   const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < WH) ? d[cidx(x, y, z)] : w.get(ox + x, y, oz + z);
   const ems = []; for (const e of w.lights.values()) if (e.x > ox - 16 && e.x < ox + CS + 16 && e.z > oz - 16 && e.z < oz + CS + 16) ems.push(e);
   const LW = CS + 2, LH = WH + 2, lc = (S.LC || (S.LC = new Float32Array(LW * LW * LH * 2))).fill(-1); // one light cache reused, so building a chunk makes no big garbage
+  const SM = !LIGHT_HOOK || settings.smoothL == null || !!+settings.smoothL; // smooth lighting (corner blend and shadow); off gives flat faces
+  if (LIGHT_HOOK) LIGHT_HOOK.vol(w, c, lc, LW); // flood-filled light for every cell the mesher will ask about
   const light = (x, y, z) => {
     const i = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
     if (i >= 0 && i < lc.length && lc[i] >= 0) return [lc[i], lc[i + 1]];
@@ -6567,9 +6571,9 @@ function* meshGen(w, c, lod, S) {
           const cc = F.c[ci];
           const s = [0, 0, 0]; s[ax[0]] = cc[ax[0]] ? 1 : -1; const s2 = [0, 0, 0]; s2[ax[1]] = cc[ax[1]] ? 1 : -1;
           const o1 = isOpq(g(nx + s[0], ny + s[1], nz + s[2])), o2 = isOpq(g(nx + s2[0], ny + s2[1], nz + s2[2])), o3 = isOpq(g(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2]));
-          const a = (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
+          const a = !SM ? 3 : (o1 && o2) ? 0 : 3 - (o1 + o2 + o3); if (ci === 0) ao0 = a; else if (ci === 1) ao1 = a; else if (ci === 2) ao2 = a; else ao3 = a;
           let sk = 0, bl = 0, cnt = 0, bm = -1, hu = 0; const add = (px, py, pz, op) => { if (op) return; const l = light(px, py, pz), h0 = Math.floor(l[1]), b0 = l[1] - h0; sk += l[0]; bl += b0; if (b0 > bm) { bm = b0; hu = h0; } cnt++; };
-          add(nx, ny, nz, false); add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); if (!(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
+          add(nx, ny, nz, false); if (SM) { add(nx + s[0], ny + s[1], nz + s[2], o1); add(nx + s2[0], ny + s2[1], nz + s2[2], o2); } if (SM && !(o1 && o2)) add(nx + s[0] + s2[0], ny + s[1] + s2[1], nz + s[2] + s2[2], o3);
           GF_L[lo + ci * 3] = gq(sk / cnt); GF_L[lo + ci * 3 + 1] = Math.min(gq(bl / cnt), .9375) + hu; GF_L[lo + ci * 3 + 2] = AOV[a];
         }
         GF_T[k] = b.faces[f]; GF_F[k] = ao0 + ao2 < ao1 + ao3 ? 1 : 0;
@@ -18172,6 +18176,79 @@ if (PCQ) {
     return n;
   };
   const _sv = skyVox; skyVox = function (...a) { if (SV.ok && !PCW.cl) { PCW.cl = 1; pcwClouds(); } return _sv(...a); };
+}
+// ----- PC smooth lighting: flood-filled sky light and block light (Settings > Smooth lighting) -----
+// Each chunk build floods light through a box round the chunk (15 blocks of margin, so every light that can reach
+// it is inside). Sky light pours straight down from open sky (leaves and water dim it), then spreads sideways and
+// down one level per block, so it fades into cave mouths and under trees. Torches, lava, lamps, crystals and glowing
+// ore flood the same way, block by block, stopped by solid blocks and tinted by stained glass. The mesher blends the
+// four cells round each corner (smooth light) with corner shadow (AO); Off gives flat Minecraft-style faces.
+// The levels for the chunk itself are kept (c.lt) so a placed or broken block relights only the chunks it can reach.
+const LM = 15, LR = CS + LM * 2, LRR = LR * LR, LN = LRR * WH;
+const LT = (() => { // per block id: att 255 = blocks light, else extra loss; emit level; hue; glass tint
+  const n = BLOCKS.length, att = new Uint8Array(n), emit = new Uint8Array(n), hue = new Uint8Array(n), tint = new Uint8Array(n), skyAtt = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const b = BLOCKS[i]; if (!b) continue;
+    att[i] = isOpq(i) ? 255 : i === B.micro ? 1 : b.leafy ? 1 : 0; skyAtt[i] = isOpq(i) ? 255 : b.leafy ? 2 : b.liquid ? 1 : 0;
+    emit[i] = Math.min(15, b.light || 0); hue[i] = b.lightHue || 0; tint[i] = b.glassTint || 0; }
+  return { att, emit, hue, tint, skyAtt };
+})();
+const LSCR = { id: new Uint8Array(LN), sk: new Uint8Array(LN), bl: new Uint8Array(LN), hu: new Uint8Array(LN), q: new Int32Array(LN * 2) }, LQ = LN * 2;
+// brightness for each level: sky falls off faster (caves go properly dark), block light keeps the old torch reach
+const SKYB = Array.from({ length: 16 }, (_, l) => Math.pow(l / 15, 1.6)), BLB = Array.from({ length: 16 }, (_, l) => Math.min(.99, Math.pow(l / 14, .9)));
+function lightVolume(w, c, lc, LW) {
+  const { id, sk, bl, hu, q } = LSCR, { att, emit, hue, tint, skyAtt } = LT, x0 = c.cx * CS - LM, z0 = c.cz * CS - LM;
+  // copy the block ids (unloaded ground counts as solid stone)
+  for (let z = 0; z < LR; z++) for (let x = 0; x < LR; x++) { const wx = x0 + x, wz = z0 + z, ch = w.chunks.get(ck(Math.floor(wx / CS), Math.floor(wz / CS)));
+    const o = x + z * LR; if (!ch) { for (let y = 0; y < WH; y++) id[o + y * LRR] = B.stone; continue; }
+    const d = ch.d, lo = (wx - ch.cx * CS) + (wz - ch.cz * CS) * CS; for (let y = 0; y < WH; y++) id[o + y * LRR] = d[lo + y * CS * CS]; }
+  sk.fill(0); bl.fill(0); hu.fill(0);
+  // sky: straight down each column (a roof world has none)
+  if (!w.layer) for (let o = 0; o < LRR; o++) { let l = 15, wd = 0; for (let y = WH - 1; y >= 0; y--) { const i = o + y * LRR, a = skyAtt[id[i]]; if (a === 255) break;
+    if (a === 1) { if (++wd & 1) l--; } else if (a) l -= a; if (l <= 0) break; sk[i] = l; } }
+  // then sideways: seed every lit cell with a darker open neighbour
+  let h = 0, t = 0;
+  for (let y = 0; y < WH; y++) for (let z = 0; z < LR; z++) for (let x = 0; x < LR; x++) { const i = x + z * LR + y * LRR, l = sk[i]; if (l < 2) continue;
+    if ((x > 0 && sk[i - 1] < l - 1 && att[id[i - 1]] !== 255) || (x < LR - 1 && sk[i + 1] < l - 1 && att[id[i + 1]] !== 255) || (z > 0 && sk[i - LR] < l - 1 && att[id[i - LR]] !== 255) ||
+      (z < LR - 1 && sk[i + LR] < l - 1 && att[id[i + LR]] !== 255) || (y > 0 && sk[i - LRR] < l - 1 && att[id[i - LRR]] !== 255)) q[t++ % LQ] = i; }
+  const spread = (L, tinted) => { while (h < t) { const i = q[h++ % LQ], l = L[i]; if (l < 2) continue; const x = i % LR, z = (i / LR | 0) % LR, y = i / LRR | 0;
+    for (let k = 0; k < 6; k++) { let j;
+      if (k === 0) { if (x === 0) continue; j = i - 1; } else if (k === 1) { if (x === LR - 1) continue; j = i + 1; } else if (k === 2) { if (z === 0) continue; j = i - LR; }
+      else if (k === 3) { if (z === LR - 1) continue; j = i + LR; } else if (k === 4) { if (y === 0) continue; j = i - LRR; } else { if (y === WH - 1) continue; j = i + LRR; }
+      const a = att[id[j]]; if (a === 255) continue; const nl = l - 1 - a; if (nl <= L[j]) continue; L[j] = nl;
+      if (tinted) hu[j] = tint[id[j]] || hu[i];
+      if (nl > 1) q[t++ % LQ] = j; } } };
+  spread(sk, false);
+  // block light: every glowing block in the box (all lava cells, not one in nine), plus glowing ore open to the air
+  h = t = 0;
+  for (let i = 0; i < LN; i++) { const e = emit[id[i]]; if (e > bl[i]) { bl[i] = e; hu[i] = hue[id[i]]; q[t++ % LQ] = i; } }
+  for (const e of w.lights.values()) { if (!BLOCKS[w.get(Math.floor(e.x), Math.floor(e.y), Math.floor(e.z))].oreLight) continue;
+    const x = Math.floor(e.x) - x0, y = Math.floor(e.y), z = Math.floor(e.z) - z0; if (x < 0 || z < 0 || x >= LR || z >= LR || y < 0 || y >= WH) continue;
+    const i = x + z * LR + y * LRR, l = Math.min(15, Math.round(e.s)); if (l > bl[i]) { bl[i] = l; hu[i] = e.h || 0; q[t++ % LQ] = i; } }
+  spread(bl, true);
+  // keep the chunk's own levels for relighting after edits
+  const lt = c.lt || (c.lt = new Uint8Array(CS * CS * WH));
+  for (let y = 0; y < WH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) { const i = x + LM + (z + LM) * LR + y * LRR; lt[cidx(x, y, z)] = sk[i] << 4 | bl[i]; }
+  // fill the mesher's light cache for the chunk and a one-block rim: [sky, block + hue slot] per cell
+  for (let y = -1; y <= WH; y++) for (let z = -1; z <= CS; z++) for (let x = -1; x <= CS; x++) { const o = ((x + 1) + (z + 1) * LW + (y + 1) * LW * LW) * 2;
+    if (y < 0) { lc[o] = 0; lc[o + 1] = 0; continue; } if (y >= WH) { lc[o] = w.layer ? 0 : 1; lc[o + 1] = 0; continue; }
+    const i = x + LM + (z + LM) * LR + y * LRR; lc[o] = SKYB[sk[i]]; lc[o + 1] = BLB[bl[i]] + hu[i]; }
+}
+// a placed or broken block: relight the neighbouring chunks its light change can reach
+function lightEdit(w, x, y, z, old, id) {
+  if (LT.att[old] === LT.att[id] && !LT.emit[old] && !LT.emit[id]) return;
+  let m = 0; for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz, c = w.chunkAt(X, Z); if (!c || !c.lt || Y < 0 || Y >= WH) continue;
+    const v = c.lt[cidx(X - c.cx * CS, Y, Z - c.cz * CS)]; m = Math.max(m, v >> 4 === 15 ? 0 : v >> 4, v & 15); }
+  m = Math.max(m, LT.emit[old]); if (m < 2) return;
+  const cx = Math.floor(x / CS), cz = Math.floor(z / CS);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const n = w.chunks.get(ck(cx + a, cz + b)); if (!n) continue;
+    const dx = Math.max(n.cx * CS - x, 0, x - (n.cx * CS + CS - 1)), dz = Math.max(n.cz * CS - z, 0, z - (n.cz * CS + CS - 1)); if (dx + dz < m) n.dirty = true; }
+}
+if (PCQ) {
+  LIGHT_HOOK = { vol: lightVolume, edit: lightEdit };
+  BETA_SET.push(['smoothL', 'Smooth lighting', '<select><option value="1">On</option><option value="0">Off</option></select>']);
+  const bsu = betaSettingsUI; betaSettingsUI = function (...a) { if (settings.smoothL == null) settings.smoothL = 1; const r = bsu(...a);
+    for (const pre of ['t', 's']) { const el = $(pre + 'smoothL'); if (el && !el._lh) { el._lh = 1; el.addEventListener('change', () => { if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }); } }
+    return r; };
 }
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
