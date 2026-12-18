@@ -12,15 +12,21 @@ const PH_LAY = {
   tPause: ['rt', 32, 30, 44], tView: ['rt', 84, 30, 44], tInv: ['rt', 136, 30, 44], tFly: ['rt', 188, 30, 44], tShape: ['rt', 240, 30, 44],
   tBrush: ['rt', 32, 82, 44], tBSize: ['rt', 84, 82, 44], tBDet: ['rt', 136, 82, 44]
 };
+// portrait (phone held upright): the same buttons packed so none sit on the joystick or each other
+const PH_LAY_P = {
+  joy: ['lb', 84, 150, 120], tJump: ['rb', 60, 128, 72], tDown: ['rb', 140, 104, 50], tDodge: ['rb', 204, 112, 46], tBlock: ['rb', 214, 180, 46],
+  tUse: ['rb', 60, 214, 60], tMine: ['rb', 146, 200, 72], tSprint: ['lb', 40, 248, 44]
+};
+const phPort = () => innerHeight > innerWidth, phKey = () => phPort() ? 'tLayP' : 'tLay';
 const PH_Q = { low: { dist: 2, grass: 0, smoothL: 0, sunQ: 0, wxQ: 0, res: 1 }, med: { dist: 3, grass: 1, smoothL: 1, sunQ: 1, wxQ: 1, res: 1.25 }, high: { dist: 4, grass: 2, smoothL: 1, sunQ: 1, wxQ: 2, res: 1.5 } };
-const phLay = id => (settings.tLay && settings.tLay[id]) || PH_LAY[id];
+const phLay = id => (settings[phKey()] && settings[phKey()][id]) || (phPort() && PH_LAY_P[id]) || PH_LAY[id];
 function phPlace(el, id) {
   const L = phLay(id); if (!L || !el) return; const s = Math.round(L[3] * (settings.tScale || 1)), [a, x, y] = L, h = a[0] === 'l' ? 'left' : 'right', v = a[1] === 't' ? 'top' : 'bottom';
   const st = el.style; st.left = st.right = st.top = st.bottom = '';
   st[h] = `calc(${x - s / 2}px + env(safe-area-inset-${h}))`; st[v] = `calc(${y - s / 2}px + env(safe-area-inset-${v}))`;
   st.width = st.height = s + 'px'; if (id !== 'joy') st.fontSize = Math.max(9, Math.round(s * .19)) + 'px'; el.dataset.pl = id;
 }
-function phLayout() { for (const id in PH_LAY) { const el = $(id); if (el) phPlace(el, id); } }
+function phLayout() { PHN.port = phPort(); for (const id in PH_LAY) { const el = $(id); if (el) phPlace(el, id); } }
 // ----- tap / hold on the world -----
 const PH_USE = new Set(); // blocks a tap opens or works (chests, doors, stations)
 function phUseSet() { if (PH_USE.size) return; for (const [k, id] of Object.entries(B)) if (/chest|barrel|crate|door|bench|kiln|pot|furnace|forge|anvil|bed|rack|campfire|lever|gate|trapdoor|loom|table|altar|station|smoker|cauldron|hive|press|mill|quern|lantern_post|sign/.test(k)) PH_USE.add(id); }
@@ -71,7 +77,7 @@ if (MOBILE) {
 // buttons that only show when they can do something
 function phTick() {
   if (!document.body.classList.contains('touch') || document.body.classList.contains('tedit')) return;
-  for (const id in PH_LAY) { const el = $(id); if (el && el.dataset.pl !== id) phPlace(el, id); }
+  if (PHN.port !== phPort()) phLayout(); else for (const id in PH_LAY) { const el = $(id); if (el && el.dataset.pl !== id) phPlace(el, id); }
   const side = $('sideR'); if (side && !side._ph) { side._ph = 1; side.addEventListener('touchstart', e => { e.preventDefault(); if (game.state === 'play') openInv({}); }, { passive: false }); }
   const it = heldItem(), show = (id, on) => { const el = $(id); if (el) el.style.display = on ? '' : 'none'; };
   show('tFly', game.rules && R().fly); show('tShape', !!(it && it.block !== undefined)); show('tMine', settings.mineBtn !== false); show('tUse', settings.mineBtn !== false); show('tSprint', settings.autoSprint === 0);
@@ -80,7 +86,7 @@ function phTick() {
 function phEditOpen() {
   if (!$('tEdit')) {
     document.body.insertAdjacentHTML('beforeend', `<div id="tEdit"><b>Drag a button to move it. Tap one to resize it.</b><span id="teSel">No button picked</span><input id="teSize" type="range" min="36" max="170" step="2"><button class="btn sm" id="teReset">Reset layout</button><button class="btn sm pri" id="teDone">Done</button></div>`);
-    $('teDone').onclick = phEditClose; $('teReset').onclick = () => { settings.tLay = {}; saveSettings(); phLayout(); toast('Layout reset'); };
+    $('teDone').onclick = phEditClose; $('teReset').onclick = () => { settings[phKey()] = {}; saveSettings(); phLayout(); toast('Layout reset'); };
     $('teSize').oninput = () => { const id = PHN.edit; if (!id) return; const L = phLay(id).slice(); L[3] = +$('teSize').value / (settings.tScale || 1); phSet(id, L); };
     const pick = e => { if (!document.body.classList.contains('tedit')) return; if (e.target.closest && e.target.closest('#tEdit')) return; e.stopPropagation(); e.preventDefault(); return true; };
     addEventListener('touchstart', e => { if (!pick(e)) return; const el = e.target.closest && e.target.closest('[data-pl]'); if (!el) return; const t = e.changedTouches[0], r = el.getBoundingClientRect();
@@ -94,7 +100,7 @@ function phEditOpen() {
   if (settings.autoSprint !== 0 && $('tSprint')) $('tSprint').style.display = 'none';
   PHN.back = $('pcset') && !$('pcset').classList.contains('hide') ? 'pcset' : 'pause'; $('pause').classList.add('hide'); if ($('pcset')) $('pcset').classList.add('hide'); document.body.classList.add('tedit'); PHN.edit = null; $('teSel').textContent = 'No button picked'; $('teSize').disabled = true;
 }
-function phSet(id, L) { settings.tLay = Object.assign({}, settings.tLay, { [id]: L }); saveSettings(); phPlace($(id), id); }
+function phSet(id, L) { const k = phKey(); settings[k] = Object.assign({}, settings[k], { [id]: L }); saveSettings(); phPlace($(id), id); }
 function phEditPick(id) { PHN.edit = id; const el = $(id); $('teSel').textContent = 'Size: ' + (id === 'joy' ? 'JOYSTICK' : (el.textContent || el.title || id).trim().toUpperCase()); $('teSize').disabled = false; $('teSize').value = Math.round(phLay(id)[3] * (settings.tScale || 1)); }
 function phEditClose() {
   document.body.classList.remove('tedit'); PHN.drag = null;
@@ -168,7 +174,7 @@ body.touch #hotbar #sideL{display:none}body.touch #hotbar #sideR{cursor:pointer}
 body,#touch{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 #tEdit{display:none;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:70;background:rgba(20,18,15,.9);border:2px solid var(--edge);border-radius:12px;padding:8px 12px;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:94vw;font-size:13px}
 #tEdit input{width:140px}#tEdit span{font-weight:800;color:var(--ember2)}
-body.touch #tut{pointer-events:none}#gl{touch-action:none}body.tedit #tut{display:none}
+body.touch #tut{pointer-events:none}@media(orientation:portrait){body.touch #hotbar{transform:translateX(-50%) scale(.86);transform-origin:50% 100%}}#gl{touch-action:none}body.tedit #tut{display:none}
 body.tedit #tEdit{display:flex}body.tedit #touch{display:block!important;z-index:65}body.tedit #touch .b,body.tedit #joy{outline:2px dashed rgba(255,214,107,.85);outline-offset:3px}
 </style>`);
     return r;
