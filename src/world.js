@@ -895,6 +895,7 @@ function* meshGen(w, c, lod, S) {
           quad([B1[i], B1[j], tip, tip], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .999], [(u0 + u1) / 2, .999]], ls, false, false, t, fOf(nz([mid[0] + ax[0] * R * 2, mid[1] + ax[1] * R * 2, mid[2] + ax[2] * R * 2]))); }
       }
     } else if (b.shape === 'cross') {
+      if (!lod && LUSH_REP[id] && lushLvl() && g(x, y - 1, z) === B.grass) continue; // Lush grass: the carpet below stands in for short grass plants
       if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .65 : .45)) continue; // extra ground plants: fewer on phone and far away
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .45) continue; // far chunks keep 55% of small plants
       cross(x, y, z, id === B.berry_bush && game.state === 'play' && !berrySeason() ? BLOCKS[B.bush_empty].faces[0] : b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
@@ -970,12 +971,29 @@ function* meshGen(w, c, lod, S) {
   }
   // Living turf (near chunks only): wind-blown grass tufts on open grass.
   if (!lod) {
-    const tufts = GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
+    const LU = lushLvl(), TLA = tile('lush_a'), TLB = tile('lush_b'), TLL = tile('lush_leaf'), DIRTY = LUSH_DIRT;
+    const tufts = LU ? 0 : GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
     const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal'), [B.tin_ore]: tile('crys_frost') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
     const BRN = PCQ ? 4 : MOBILE ? 0 : 3, RTN = PCQ ? 3 : 2, ICN = PCQ ? 3 : MOBILE ? 0 : 2;
     const COMMON = { [B.copper_ore]: 1, [B.coal_ore]: 1 }, gemRare = PCQ ? 3 : MOBILE ? 1 : 2, gemCom = PCQ ? 2 : MOBILE ? 0 : 1, gemL = PCQ ? .52 : .38; let gemN = 1;
+    const UV4 = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]], UV4B = [UV4[1], UV4[0], UV4[3], UV4[2]];
+    const card = (pos, ls, t) => { quad(pos, UV4, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], UV4B, ls, false, false, t, 6); };
+    // a low rosette of broad leaves spreading over the ground
+    const rosette = (wx, y, wz, lt, big) => { const ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), n = LU === 2 ? 5 : 3, a0 = hash3(wx, y, wz, 151) * 6.283, cx = wx + .3 + hash3(wx, y, wz, 152) * .4, cz = wz + .3 + hash3(wx, y, wz, 153) * .4, Y0 = y + 1.01;
+      for (let k = 0; k < n; k++) { const a = a0 + k * 6.283 / n + (hash3(wx, k, wz, 154) - .5) * .6, L = (.34 + hash3(wx, k, wz, 155) * .2) * big, e = .3 + hash3(wx, k, wz, 156) * .35, Wd = .17 * big, ca = Math.cos(a), sa = Math.sin(a), px = -sa * Wd, pz = ca * Wd;
+        const bx = cx + ca * .04, bz = cz + sa * .04, tx = cx + ca * L * Math.cos(e), tz = cz + sa * L * Math.cos(e), ty = Y0 + L * Math.sin(e);
+        card([[bx - px, Y0, bz - pz], [bx + px, Y0, bz + pz], [tx + px, ty, tz + pz], [tx - px, ty, tz - pz]], ls, TLL); } };
+    // the lush carpet on one grass top: dense blade cards, a few spilling over open edges
+    const lushTop = (x, y, z, wx, wz, lt, tall) => { const ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), n = LU === 2 ? 5 : 3, Y0 = y + 1 - .02;
+      for (let k = 0; k < n; k++) { const hx = hash3(wx, y, wz, 140 + k), hz = hash3(wx, y, wz, 145 + k), a = (k + hash3(wx, y, wz, 160 + k) * .8) * Math.PI / n, hh = hash3(wx, y, wz, 165 + k);
+        const cx = wx + .1 + hx * .8, cz = wz + .1 + hz * .8, H = .32 + hh * .3 + (tall ? .18 : 0), R = .52 + hh * .1, dx = Math.cos(a) * R, dz = Math.sin(a) * R, t = hash3(wx, y, wz, 170 + k) < .05 ? TF : hh < .5 ? TLA : TLB;
+        card([[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]], ls, t); }
+      for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (g(x + sx, y, z + sz) !== B.air || hash3(wx + sx, y, wz + sz, 175) < (LU === 2 ? .1 : .5)) continue; const sl = light(x + sx, y, z + sz), ls2 = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
+        const ex = wx + .5 + sx * .47, ez = wz + .5 + sz * .47, px = sz * .55, pz = sx * .55, ox2 = sx * .3, oz2 = sz * .3, H = .3 + hash3(wx, y, wz, 176) * .15;
+        card([[ex - px, Y0, ez - pz], [ex + px, Y0, ez + pz], [ex + px + ox2, Y0 + H, ez + pz + oz2], [ex - px + ox2, Y0 + H, ez - pz + oz2]], ls2, hash3(wx, y, wz, 177) < .5 ? TLA : TLB); }
+      if (hash3(wx, y, wz, 178) < (LU === 2 ? .07 : .04)) rosette(wx, y, wz, lt, .85); };
     const nz = p => { const l = Math.hypot(p[0], p[1], p[2]) || 1; return [p[0] / l, p[1] / l, p[2] / l]; }, cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const fOf = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
     const spike = (o, ax, L, R, rot, ls, t) => { const hq = Math.abs(ax[1]) < .9 ? [0, 1, 0] : [1, 0, 0], u = nz(cr(hq, ax)), v = cr(ax, u), body = L * .7;
@@ -1005,14 +1023,17 @@ function* meshGen(w, c, lod, S) {
       if (id === B.snow_leaves && ICN && g(x, y - 1, z) === B.air) { const lt = light(x, y - 1, z), wx = ox + x, wz = oz + z, it = tile('crys_frost');
         for (let k = 0; k < ICN; k++) { const hx = hash3(wx, y, wz, 241 + k); if (hx < .35) continue; const cx = .2 + hash3(wx, y, wz, 251 + k) * .6, cz = .2 + hash3(wx, y, wz, 261 + k) * .6, L = .2 + hx * .35;
           for (const [w2, y0, y1] of [[.06, -L * .5, 0], [.035, -L, -L * .5]]) for (let ff = 0; ff < 6; ff++) if (ff !== 2) face(x, y, z, [cx - w2, y0, cz - w2], [cx + w2, y1, cz + w2], it, ff, lt, .9); } }
+      if (LU && DIRTY[id] && g(x, y + 1, z) === B.air) { const wx = ox + x, wz = oz + z; let nb = 0; for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g(x + sx, y, z + sz) === B.grass) nb++;
+        if (hash3(wx, y, wz, 150) < (nb ? .22 + nb * .12 : .05) * (LU === 2 ? 1 : .7)) rosette(wx, y, wz, light(x, y + 1, z), 1); }
       const gt = GT[id]; if (gt !== undefined) { gemN = COMMON[id] ? gemCom : gemRare; if (gemN) gemSpikes(x, y, z, id); continue; }
-      if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
+      const up1 = g(x, y + 1, z); if (id === B.grass && (up1 === B.air || LU && LUSH_REP[up1])) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
+        if (LU) lushTop(x, y, z, wx, wz, lt, up1 !== B.air);
         for (let k = 0; k < tufts; k++) { const hx = hash3(wx, y, wz, 40 + k), hz = hash3(wx, y, wz, 50 + k), ha = hash3(wx, y, wz, 60 + k) * Math.PI, hh = hash3(wx, y, wz, 70 + k);
           const cx = wx + .15 + hx * .7, cz = wz + .15 + hz * .7, H = .5 + hh * .45, R = .42 + hh * .2, Y0 = y + 1 - .02, t = hash3(wx, y, wz, 80 + k) < .1 ? TF : hh < .5 ? TA : TB, ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
             quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } }
         // turf hangs over open sides: a drooping fringe of blades whose tips sway
-        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!tufts || g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
+        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if ((!tufts && !LU) || g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
           const ex = wx + .5 + sx * .53, ez = wz + .5 + sz * .53, bx = sx * .07, bz = sz * .07, px = sz * .5, pz = sx * .5, top = y + 1.04, bot = y + 1 - (PCQ ? .5 : .38);
           const pos = [[ex - px, top, ez - pz], [ex + px, top, ez + pz], [ex + px + bx, bot, ez + pz + bz], [ex - px + bx, bot, ez - pz + bz]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           quad(pos, uv, ls, false, false, TR, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, TR, 6); } }

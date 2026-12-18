@@ -19,7 +19,7 @@ build() {
   echo '</body></html>'
 }
 code() {
-  cat core.js keymap.js octree.js world.js wetgl.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js rig.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js sculpt.js beta.js rainfx.js stalker.js pumpkin.js fx.js minimap.js xmas.js crystals.js bees.js $([ "$1" = pc ] && echo structs.js) guide.js music.js goals.js tutorial.js cookpot.js sfxhd.js invui.js mobvoice.js explorer.js gear.js wxhd.js pcplus.js pcworld.js light.js $([ "$1" = phone ] && echo phone.js) main.js
+  cat core.js keymap.js octree.js world.js wetgl.js engine.js genworker.js weather.js play.js creatures3d.js mobs.js rig.js creatures-extra.js dungeons.js wildlife.js combat.js goatking.js drops.js progress.js discover.js events.js homestead.js towns.js seeds.js texpacks.js sculpt.js beta.js rainfx.js stalker.js pumpkin.js fx.js minimap.js xmas.js crystals.js bees.js $([ "$1" = pc ] && echo structs.js) guide.js music.js goals.js tutorial.js cookpot.js sfxhd.js invui.js mobvoice.js explorer.js gear.js wxhd.js pcplus.js pcworld.js light.js lush.js $([ "$1" = phone ] && echo phone.js) main.js
 }
 # minify with esbuild (npm) if it can be had; keeps every top-level name, so nothing that looks a name up breaks
 mini() {

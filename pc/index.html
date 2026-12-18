@@ -5482,6 +5482,17 @@ function buildArt() {
         if (flowers && i % 6 === 0) { const fx = Math.round(x0 + lean), fy = Math.round(31 - h); if (fx > 1 && fx < 30 && fy > 1) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) buf[(fy + dy) * W + fx + dx] = H('#f6f4ea'); buf[fy * W + fx] = H('#f0c832'); } } }
       drawTile(nm, (x, y) => buf[y * W + x] ? [...buf[y * W + x], 255] : [0, 0, 0, 0], true); };
     tuft('grass_tuft_a', 51, 22); tuft('grass_tuft_b', 52, 18); tuft('grass_tuft_f', 53, 18, true); tuft('grass_fringe', 54, 30);
+    // Lush grass: a dense carpet of thin blades (dark roots, sunlit yellow-green tips) and a broad ground leaf
+    const carpet = (nm, sd, nb) => { const rr = mulberry32(sd), buf = new Array(W * W).fill(null), DK = H('#12320b'), MD = H('#2c6215'), LT = H('#68982a'), WM = H('#8e9632');
+      for (let i = 0; i < nb; i++) { const x0 = rr() * 32, h = 9 + rr() * 22, lean = (rr() - .5) * 16, w0 = .55 + rr() * .7, tone = .8 + rr() * .4, warm = rr() < .3;
+        for (let yy = 0; yy < h; yy++) { const t = yy / h, cx = x0 + lean * t * t, hw = w0 * (1 - t * .85); for (let xx = Math.floor(cx - hw); xx <= Math.ceil(cx + hw); xx++) { const px = ((xx % 32) + 32) % 32; if (Math.abs(xx + .5 - cx) > hw + .15) continue;
+          const c = t < .45 ? mix(DK, MD, t / .45) : mix(MD, warm ? WM : LT, (t - .45) / .55); buf[(31 - yy) * W + px] = sh(c, tone * (xx + .5 < cx ? 1.1 : .88)); } } }
+      drawTile(nm, (x, y) => buf[y * W + x] ? [...buf[y * W + x], 255] : [0, 0, 0, 0], true); };
+    carpet('lush_a', 61, 70); carpet('lush_b', 62, 58);
+    { const DK = H('#22501a'), LT = H('#5c9a2c'), VN = H('#86b84a');
+      drawTile('lush_leaf', (x, y) => { const v = (31 - y) / 31, u = (x - 15.5) / 15.5, w = Math.sin(Math.min(1, v * 1.08) * Math.PI) * (v < .5 ? .62 + v * .7 : 1) * .95; if (v < .08) return Math.abs(u) < .08 ? [...H('#3e7a22'), 255] : [0, 0, 0, 0];
+        if (Math.abs(u) > w) return [0, 0, 0, 0]; const vein = Math.abs(u) < .07 || Math.abs(Math.abs(u) - (v - .15) * .9) < .06 && Math.abs(u) < w * .8; const k = .35 + .65 * (1 - Math.abs(u) / Math.max(w, .01)) * (.6 + v * .4);
+        return [...(vein ? VN : sh(mix(DK, LT, k), u < 0 ? 1.08 : .9)), 255]; }, true); }
   }
   for (let s = 0; s < 4; s++) drawTile('crack' + s, (x, y) => crackAt(200 + s, x, y, 2 + s * 3) ? [20, 15, 10, 220] : [0, 0, 0, 0]);
   artTiles();
@@ -6630,6 +6641,7 @@ function* meshGen(w, c, lod, S) {
           quad([B1[i], B1[j], tip, tip], [[u0, .72], [u1, .72], [(u0 + u1) / 2, .999], [(u0 + u1) / 2, .999]], ls, false, false, t, fOf(nz([mid[0] + ax[0] * R * 2, mid[1] + ax[1] * R * 2, mid[2] + ax[2] * R * 2]))); }
       }
     } else if (b.shape === 'cross') {
+      if (!lod && LUSH_REP[id] && lushLvl() && g(x, y - 1, z) === B.grass) continue; // Lush grass: the carpet below stands in for short grass plants
       if (b.decor && (lod || MOBILE) && hash3(ox + x, y, oz + z, 19) < (lod ? .65 : .45)) continue; // extra ground plants: fewer on phone and far away
       if (lod && id !== B.torch && id !== B.berry_bush && hash3(ox + x, y, oz + z, 9) < .45) continue; // far chunks keep 55% of small plants
       cross(x, y, z, id === B.berry_bush && game.state === 'play' && !berrySeason() ? BLOCKS[B.bush_empty].faces[0] : b.faces[0], id !== B.torch, id === B.torch ? .8 : 1);
@@ -6705,12 +6717,29 @@ function* meshGen(w, c, lod, S) {
   }
   // Living turf (near chunks only): wind-blown grass tufts on open grass.
   if (!lod) {
-    const tufts = GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
+    const LU = lushLvl(), TLA = tile('lush_a'), TLB = tile('lush_b'), TLL = tile('lush_leaf'), DIRTY = LUSH_DIRT;
+    const tufts = LU ? 0 : GRASS_N[grassLvl()], TA = tile('grass_tuft_a'), TB = tile('grass_tuft_b'), TF = tile('grass_tuft_f'), TR = tile('grass_fringe');
     // gem ores grow faceted crystal spikes out of every open face (more and bigger on PC)
     const GT = { [B.glow_ore]: tile('crys_emerald'), [B.amethyst_ore]: tile('crys_amethyst'), [B.gold_ore]: tile('crys_gold'), [B.silver_ore]: tile('crys_silver'), [B.stardust_ore]: tile('crys_stardust'), [B.voidheart_ore]: tile('crys_voidheart'), [B.copper_ore]: tile('crys_bronze'), [B.coal_ore]: tile('crys_coal'), [B.tin_ore]: tile('crys_frost') };
     // common ores (coal, copper) only sprout crystals on PC and desktop; the phone keeps them flat
     const BRN = PCQ ? 4 : MOBILE ? 0 : 3, RTN = PCQ ? 3 : 2, ICN = PCQ ? 3 : MOBILE ? 0 : 2;
     const COMMON = { [B.copper_ore]: 1, [B.coal_ore]: 1 }, gemRare = PCQ ? 3 : MOBILE ? 1 : 2, gemCom = PCQ ? 2 : MOBILE ? 0 : 1, gemL = PCQ ? .52 : .38; let gemN = 1;
+    const UV4 = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]], UV4B = [UV4[1], UV4[0], UV4[3], UV4[2]];
+    const card = (pos, ls, t) => { quad(pos, UV4, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], UV4B, ls, false, false, t, 6); };
+    // a low rosette of broad leaves spreading over the ground
+    const rosette = (wx, y, wz, lt, big) => { const ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), n = LU === 2 ? 5 : 3, a0 = hash3(wx, y, wz, 151) * 6.283, cx = wx + .3 + hash3(wx, y, wz, 152) * .4, cz = wz + .3 + hash3(wx, y, wz, 153) * .4, Y0 = y + 1.01;
+      for (let k = 0; k < n; k++) { const a = a0 + k * 6.283 / n + (hash3(wx, k, wz, 154) - .5) * .6, L = (.34 + hash3(wx, k, wz, 155) * .2) * big, e = .3 + hash3(wx, k, wz, 156) * .35, Wd = .17 * big, ca = Math.cos(a), sa = Math.sin(a), px = -sa * Wd, pz = ca * Wd;
+        const bx = cx + ca * .04, bz = cz + sa * .04, tx = cx + ca * L * Math.cos(e), tz = cz + sa * L * Math.cos(e), ty = Y0 + L * Math.sin(e);
+        card([[bx - px, Y0, bz - pz], [bx + px, Y0, bz + pz], [tx + px, ty, tz + pz], [tx - px, ty, tz - pz]], ls, TLL); } };
+    // the lush carpet on one grass top: dense blade cards, a few spilling over open edges
+    const lushTop = (x, y, z, wx, wz, lt, tall) => { const ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), n = LU === 2 ? 5 : 3, Y0 = y + 1 - .02;
+      for (let k = 0; k < n; k++) { const hx = hash3(wx, y, wz, 140 + k), hz = hash3(wx, y, wz, 145 + k), a = (k + hash3(wx, y, wz, 160 + k) * .8) * Math.PI / n, hh = hash3(wx, y, wz, 165 + k);
+        const cx = wx + .1 + hx * .8, cz = wz + .1 + hz * .8, H = .32 + hh * .3 + (tall ? .18 : 0), R = .52 + hh * .1, dx = Math.cos(a) * R, dz = Math.sin(a) * R, t = hash3(wx, y, wz, 170 + k) < .05 ? TF : hh < .5 ? TLA : TLB;
+        card([[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]], ls, t); }
+      for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (g(x + sx, y, z + sz) !== B.air || hash3(wx + sx, y, wz + sz, 175) < (LU === 2 ? .1 : .5)) continue; const sl = light(x + sx, y, z + sz), ls2 = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
+        const ex = wx + .5 + sx * .47, ez = wz + .5 + sz * .47, px = sz * .55, pz = sx * .55, ox2 = sx * .3, oz2 = sz * .3, H = .3 + hash3(wx, y, wz, 176) * .15;
+        card([[ex - px, Y0, ez - pz], [ex + px, Y0, ez + pz], [ex + px + ox2, Y0 + H, ez + pz + oz2], [ex - px + ox2, Y0 + H, ez - pz + oz2]], ls2, hash3(wx, y, wz, 177) < .5 ? TLA : TLB); }
+      if (hash3(wx, y, wz, 178) < (LU === 2 ? .07 : .04)) rosette(wx, y, wz, lt, .85); };
     const nz = p => { const l = Math.hypot(p[0], p[1], p[2]) || 1; return [p[0] / l, p[1] / l, p[2] / l]; }, cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const fOf = n => { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); return ay >= ax && ay >= az ? (n[1] > 0 ? 2 : 3) : ax >= az ? (n[0] > 0 ? 0 : 1) : (n[2] > 0 ? 4 : 5); };
     const spike = (o, ax, L, R, rot, ls, t) => { const hq = Math.abs(ax[1]) < .9 ? [0, 1, 0] : [1, 0, 0], u = nz(cr(hq, ax)), v = cr(ax, u), body = L * .7;
@@ -6740,14 +6769,17 @@ function* meshGen(w, c, lod, S) {
       if (id === B.snow_leaves && ICN && g(x, y - 1, z) === B.air) { const lt = light(x, y - 1, z), wx = ox + x, wz = oz + z, it = tile('crys_frost');
         for (let k = 0; k < ICN; k++) { const hx = hash3(wx, y, wz, 241 + k); if (hx < .35) continue; const cx = .2 + hash3(wx, y, wz, 251 + k) * .6, cz = .2 + hash3(wx, y, wz, 261 + k) * .6, L = .2 + hx * .35;
           for (const [w2, y0, y1] of [[.06, -L * .5, 0], [.035, -L, -L * .5]]) for (let ff = 0; ff < 6; ff++) if (ff !== 2) face(x, y, z, [cx - w2, y0, cz - w2], [cx + w2, y1, cz + w2], it, ff, lt, .9); } }
+      if (LU && DIRTY[id] && g(x, y + 1, z) === B.air) { const wx = ox + x, wz = oz + z; let nb = 0; for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g(x + sx, y, z + sz) === B.grass) nb++;
+        if (hash3(wx, y, wz, 150) < (nb ? .22 + nb * .12 : .05) * (LU === 2 ? 1 : .7)) rosette(wx, y, wz, light(x, y + 1, z), 1); }
       const gt = GT[id]; if (gt !== undefined) { gemN = COMMON[id] ? gemCom : gemRare; if (gemN) gemSpikes(x, y, z, id); continue; }
-      if (id === B.grass && g(x, y + 1, z) === B.air) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
+      const up1 = g(x, y + 1, z); if (id === B.grass && (up1 === B.air || LU && LUSH_REP[up1])) { const lt = light(x, y + 1, z), wx = ox + x, wz = oz + z;
+        if (LU) lushTop(x, y, z, wx, wz, lt, up1 !== B.air);
         for (let k = 0; k < tufts; k++) { const hx = hash3(wx, y, wz, 40 + k), hz = hash3(wx, y, wz, 50 + k), ha = hash3(wx, y, wz, 60 + k) * Math.PI, hh = hash3(wx, y, wz, 70 + k);
           const cx = wx + .15 + hx * .7, cz = wz + .15 + hz * .7, H = .5 + hh * .45, R = .42 + hh * .2, Y0 = y + 1 - .02, t = hash3(wx, y, wz, 80 + k) < .1 ? TF : hh < .5 ? TA : TB, ls = [0, 1, 2, 3].map(() => [lt[0], lt[1], 1]), uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           for (const a of [ha, ha + Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R, pos = [[cx - dx, Y0, cz - dz], [cx + dx, Y0, cz + dz], [cx + dx, Y0 + H, cz + dz], [cx - dx, Y0 + H, cz - dz]];
             quad(pos, uv, ls, false, false, t, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, t, 6); } }
         // turf hangs over open sides: a drooping fringe of blades whose tips sway
-        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!tufts || g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
+        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if ((!tufts && !LU) || g(x + sx, y, z + sz) !== B.air) continue; const sl = light(x + sx, y, z + sz), ls = [0, 1, 2, 3].map(() => [sl[0], sl[1], 1]);
           const ex = wx + .5 + sx * .53, ez = wz + .5 + sz * .53, bx = sx * .07, bz = sz * .07, px = sz * .5, pz = sx * .5, top = y + 1.04, bot = y + 1 - (PCQ ? .5 : .38);
           const pos = [[ex - px, top, ez - pz], [ex + px, top, ez + pz], [ex + px + bx, bot, ez + pz + bz], [ex - px + bx, bot, ez - pz + bz]], uv = [[.001, .001], [.999, .001], [.999, .999], [.001, .999]];
           quad(pos, uv, ls, false, false, TR, 6); quad([pos[1], pos[0], pos[3], pos[2]], [uv[1], uv[0], uv[3], uv[2]], ls, false, false, TR, 6); } }
@@ -6820,24 +6852,24 @@ const OREN = ORE_GLOW.length + CRYS.length + GEMS.length + GIANT.length;
 const UNI = { uEdge: { value: 200 }, uTexRes: { value: 32 }, uOreT: { value: ORE_GLOW.map(o => BLOCKS[B[o[0]]].faces[0]).concat(CRYS.map(c => tile('crys_' + c[0]))).concat(GEMS.map(c => tile('crys_' + c[0]))).concat(GIANT.map(g => tile('giant_' + g[0]))) }, uOreR: { value: ORE_GLOW.map(o => oreV(o[1])) }, uOreC: { value: ORE_GLOW.map(o => oreV(o[2])) }, uSky: { value: new THREE.Color(1, 1, 1) }, uMin: { value: .03 }, uHeldPos: { value: new THREE.Vector3() }, uHeld: { value: 0 }, uFog: { value: new THREE.Color() }, uFogNear: { value: 40 }, uFogFar: { value: 80 }, uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyTop: { value: new THREE.Color() }, uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowSize: { value: SHQ.size }, uShadowBias: { value: .0006 }, uReal: { value: 0 },
   uWind: { value: .4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uWindDir: { value: new THREE.Vector2(.8, .6) }, uWet: { value: 0 }, uRainNow: { value: 0 }, uSeaCol: { value: new THREE.Color(1, 1, 1) }, uSeaAmt: { value: 0 }, uSnow: { value: 0 }, uDry: { value: 0 }, uIce: { value: 0 }, uGrT: { value: new THREE.Vector3(tile('grass_top'), tile('grass_side'), tile('tallgrass')) }, uSwayOn: { value: 1 },
-  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLeafT: { value: new Array(12).fill(-9) }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066', '#ff5a4a', '#ffa03a', '#ffe25a', '#6cf07a', '#5a8cff', '#b46cff'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
+  uLeafA: { value: tile('leaves') }, uLeafB: { value: tile('pine_leaves') }, uTorchT: { value: tile('torch') }, uFireT: { value: tile('fire') }, uSeaT: { value: tile('seagrass') }, uLeafT: { value: new Array(12).fill(-9) }, uLushT: { value: new THREE.Vector3(-9, -9, -9) }, uTrail: { value: null }, uTrailO: { value: new THREE.Vector3(0, 0, 64) }, uLushFar: { value: 40 }, uLushWet: { value: 0 }, uLushCam: { value: new THREE.Vector3() }, uLavaT: { value: tile('lava') }, uLC: { value: ['#ffbd6b', '#ff8f3a', '#ff8a3a', '#bfe8ff', '#ffb98a', '#4ffff0', '#b46cff', '#ff6a1a', '#6dff8a', '#ffe066', '#ff5a4a', '#ffa03a', '#ffe25a', '#6cf07a', '#5a8cff', '#b46cff'].map(c => new THREE.Color(c)) }, uGlowMap: { value: null } };
 // up to four moving coloured lights (pumpkin.js fills them): xyz + reach in uDP, colour times strength in uDC; a reach of 0 is off
 UNI.uDP = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 0, .001)) }; UNI.uDC = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) };
 // Living world: plants bend with the wind (harder in storms, slower under water) and leaves rustle. The offset depends
 // only on world position, so merged faces stay joined. Shared by the colour pass and the shadow pass.
-const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;uniform float uLeafT[12];';
-const SWAY = `vec3 sway(vec3 p,float fi,float t,float v){vec3 o=vec3(0.0);if(uSwayOn<.5)return o;
+const SWAYU = 'uniform float uWind;uniform vec2 uWindDir;uniform float uSwayOn;uniform float uLeafA;uniform float uLeafB;uniform float uTorchT;uniform float uFireT;uniform float uSeaT;uniform vec3 uPlayer;uniform float uLeafT[12];uniform vec3 uLushT;uniform sampler2D uTrail;uniform vec3 uTrailO;uniform float uLushFar;uniform float uLushWet;uniform vec3 uLushCam;';
+const SWAY = `float swG=0.0;float swL=0.0;vec3 sway(vec3 p,float fi,float t,float v){vec3 o=vec3(0.0);if(uSwayOn<.5)return o;
 if(fi>5.5&&fi<6.5){if(abs(t-uTorchT)<.5||abs(t-uFireT)<.5)return o;float h=clamp(v,0.0,1.0);h*=h;float ph=p.x*.37+p.z*.29;
 if(abs(t-uSeaT)<.5){o.xz=vec2(sin(uTime*.9+ph)*.7+sin(uTime*1.7+ph*1.9)*.3,cos(uTime*.8+ph*1.3)*.6)*.16*h;return o;}
 float g=.55+.45*sin(uTime*.37+p.x*.021+p.z*.017);float rw=sin(dot(p.xz,uWindDir)*.32-uTime*(1.1+uWind*2.6))*.5+.5;float w=uWind*(.45+.35*g+.55*rw*rw);float s=sin(uTime*(1.6+uWind)+ph)*.6+sin(uTime*(2.9+uWind*2.0)+ph*1.7)*.3;
-o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;vec3 dp=p-uPlayer;float pd=length(dp.xz);if(pd<1.5&&dp.y>-.6&&dp.y<1.8){float pf=(1.5-pd)/1.5;o.xz+=dp.xz/max(pd,.05)*pf*.5*h;o.y-=pf*.22*h;}o.y-=length(o.xz)*.3;return o;}
+o.xz=uWindDir*(w*.11+w*.09*s)*h+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.7+ph*2.3)*.03*w*h;float lu=abs(t-uLushT.x)<.5||abs(t-uLushT.y)<.5?1.0:abs(t-uLushT.z)<.5?.45:0.0;if(lu>0.0){swL=lu;float gw=sin(dot(p.xz,uWindDir)*.085-uTime*(.65+uWind*1.5)+sin(dot(p.xz,vec2(-uWindDir.y,uWindDir.x))*.05)*1.4)*.5+.5;gw=gw*gw*gw;swG=gw*(.35+uWind*1.3);o.xz+=uWindDir*gw*(.05+uWind*.22)*h*lu;vec2 tc=(p.xz-uTrailO.xy)/uTrailO.z+.5;float tr=0.0;if(tc.x>.01&&tc.x<.99&&tc.y>.01&&tc.y<.99)tr=texture2D(uTrail,tc).r;vec2 ld=vec2(sin(ph*3.1+1.3),cos(ph*2.7));o.xz+=ld*(tr*.3+uLushWet*.06)*h;o.y-=(tr*.4+uLushWet*.1)*h*lu;float cd=distance(p.xz,uLushCam.xz);o.y-=smoothstep(uLushFar*.55,uLushFar,cd)*v*.6*lu;}vec3 dp=p-uPlayer;float pd=length(dp.xz);if(pd<1.5&&dp.y>-.6&&dp.y<1.8){float pf=(1.5-pd)/1.5;o.xz+=dp.xz/max(pd,.05)*pf*.5*h;o.y-=pf*.22*h;}o.y-=length(o.xz)*.3;return o;}
 if(fi<5.5&&uLeafT[0]>-.5){bool lf=false;for(int i=0;i<12;i++){if(abs(t-uLeafT[i])<.5)lf=true;}if(lf){float ph=p.x*.53+p.z*.41+p.y*.37;float w=(.3+uWind)*(.6+.4*sin(uTime*.37+p.x*.021+p.z*.017));
 o.xz=uWindDir*(sin(uTime*(1.7+uWind)+ph)*.6+sin(uTime*2.9+ph*1.7)*.4)*.035*w+vec2(-uWindDir.y,uWindDir.x)*sin(uTime*3.3+ph*2.1)*.015*w;o.y=sin(uTime*2.3+ph*1.3)*.012*w;}}
 return o;}`;
 const VS = `attribute vec3 aL;attribute float aT;uniform vec3 uLC[16];uniform float uWet;uniform float uSnow;${SWAYU}uniform vec3 uSky;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uHeldPos;uniform float uHeld;uniform vec4 uDP[4];uniform vec3 uDC[4];uniform float uWater;uniform float uOreT[${OREN}];uniform float uTime;uniform mat4 uShadowMat;uniform float uShadowSize;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;varying vec3 vLu;
 ${SWAY}
-void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);
+void main(){vec4 wp=modelMatrix*vec4(position,1.0);vUv=uv;float fi=floor(aT/256.0+.001);vT=aT-fi*256.0;if(uWater<.5)wp.xyz+=sway(wp.xyz,fi,vT,uv.y);vLu=vec3(swG*uv.y*uv.y,swL,swL*uLushWet);
 vec3 n=fi<.5?vec3(1,0,0):fi<1.5?vec3(-1,0,0):fi<2.5?vec3(0,1,0):fi<3.5?vec3(0,-1,0):fi<4.5?vec3(0,0,1):fi<5.5?vec3(0,0,-1):vec3(0,1,0);
 float plant=step(5.5,fi)*step(fi,6.5);if(uWater>.5){vUv+=fi>1.5&&fi<3.5?vec2(uTime*.03,uTime*.017):vec2(0.0,uTime*.42);}
 float held=uHeld*clamp(1.0-distance(wp.xyz,uHeldPos)/9.0,0.0,1.0);float lhu=floor(aL.y+.0005);float bl=max(aL.y-lhu,held);vec3 ltc=lhu<.5||held>aL.y-lhu?vec3(1.0,.74,.42):uLC[int(lhu)];float ao=uWater>.5?1.0:aL.z;float og=0.0;if(uWater<.5){float ot=floor(vT+.5);for(int i=0;i<${OREN};i++){if(abs(ot-uOreT[i])<.5)og=1.0;}}vShore=uWater>.5?1.0-aL.z:og;
@@ -6870,7 +6902,7 @@ uniform sampler2D nrmMap;uniform sampler2D pbrMap;uniform float uPar;
 uniform vec3 uFog;uniform float uFogNear;uniform float uFogFar;uniform float uEdge;uniform float uWater;uniform float uMin;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform vec3 uSkyTop;uniform float uTime;
 uniform float uLavaT;uniform sampler2D uGlowMap;uniform vec3 uOreR[${ORE_GLOW.length}];uniform vec3 uOreC[${ORE_GLOW.length}];
 uniform float uRainNow;uniform vec3 uSeaCol;uniform float uSeaAmt;uniform float uDry;uniform float uIce;uniform vec3 uGrT;uniform float uLeafB;uniform sampler2D uShadowMap;uniform float uShadowOn;uniform float uShadowSize;uniform float uShadowBias;uniform float uReal;
-varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;${PCQ ? '\n' + WET_U : ''}
+varying vec2 vUv;varying vec3 vAmb;varying vec3 vSun;varying vec3 vTorch;varying float vFog;varying float vT;varying vec4 vSP;varying vec3 vWp;varying float vScat;varying float vShore;varying vec3 vWt;varying vec3 vNb;varying vec3 vLu;${PCQ ? '\n' + WET_U : ''}
 float sTap(vec2 c,float z){return step(z-uShadowBias,unpackRGBAToDepth(texture2D(uShadowMap,c)));}
 float shadow(){if(uShadowOn<.5)return 1.0;vec3 p=vSP.xyz;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>=1.0)return 1.0;
 vec2 st=p.xy*uShadowSize-.5;vec2 b=floor(st);vec2 f=st-b;vec2 c=(b+.5)/uShadowSize;float px=1.0/uShadowSize;
@@ -6912,7 +6944,7 @@ vec2 dx=dFdx(vUv),dy=dFdy(vUv);float fp=max(length(dx),length(dy))*32.0;
 float k=smoothstep(1.3,3.4,fp);guv=(o+fu)/16.0;gk=k;if(k>0.0){vec4 av=avT;c.rgb=mix(c.rgb,av.rgb,k);c.a=mix(c.a,av.a>.42?1.0:0.0,k*k*GLA);}
 
 #ifndef SOLID
-if(c.a<(GLA>.5?.5:.02))discard;
+if(c.a<(GLA>.5?.5:.02))discard;if(vLu.y>.01){c.rgb*=1.0-.3*vLu.z;c.rgb=mix(c.rgb,c.rgb*vec3(1.2,1.2,.96)+vec3(.03,.035,0.0),clamp(vLu.x*vLu.y,0.0,.85));}
 #endif
 
 if(vry>.5){float mv=sin(vWp.x*.13+sin(vWp.z*.09)*2.0)*sin(vWp.z*.11+sin(vWp.x*.07)*2.0)+.5*sin(vWp.y*.21+vWp.x*.05);c.rgb*=1.0+.045*mv+(rh-.5)*.05;}
@@ -6994,7 +7026,7 @@ function initRenderer() {
   matW = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UNI, { map: { value: wt }, avgMap: { value: avgTex }, uWater: { value: 1 } }), vertexShader: VS, fragmentShader: FS, extensions: { derivatives: true }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   shadowRT = new THREE.WebGLRenderTarget(SHQ.size, SHQ.size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, generateMipmaps: false });
   shadowCam = new THREE.OrthographicCamera(-SHQ.half, SHQ.half, SHQ.half, -SHQ.half, 1, 420);
-  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT, uPlayer: UNI.uPlayer, uLeafT: UNI.uLeafT }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
+  matShT = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 1 }, uTime: UNI.uTime, uWind: UNI.uWind, uWindDir: UNI.uWindDir, uSwayOn: UNI.uSwayOn, uLeafA: UNI.uLeafA, uLeafB: UNI.uLeafB, uTorchT: UNI.uTorchT, uFireT: UNI.uFireT, uSeaT: UNI.uSeaT, uPlayer: UNI.uPlayer, uLeafT: UNI.uLeafT, uLushT: UNI.uLushT, uTrail: UNI.uTrail, uTrailO: UNI.uTrailO, uLushFar: UNI.uLushFar, uLushWet: UNI.uLushWet, uLushCam: UNI.uLushCam }, vertexShader: SVST, fragmentShader: SFS, side: THREE.DoubleSide });
   matShM = new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex }, uCut: { value: 0 } }, vertexShader: SVS, fragmentShader: SFS, side: THREE.DoubleSide });
   UNI.uShadowMap.value = shadowRT.texture;
   hemi = new THREE.AmbientLight(0xffffff, .62); dirL = new THREE.DirectionalLight(0xffffff, .55); dirL.position.set(.4, 1, .3); scene.add(hemi, dirL);
@@ -18252,6 +18284,65 @@ function lightEdit(w, x, y, z, old, id) {
     for (const pre of ['t', 's']) { const el = $(pre + 'smoothL'); if (el && !el._lh) { el._lh = 1; el.addEventListener('change', () => { if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }); } }
     return r; };
 }
+// ===== Lush grass: thick grass carpet, ground foliage, step trails, rolling wind gusts, rain-soaked grass =====
+// Setting "Lush grass": 0 Off (classic look), 1 Light (phones), 2 Full (PC). Battery saver turns it off.
+// The carpet is built by the chunk mesher (world.js lushTop/rosette); the shader (engine.js sway) bends it with
+// gusts, flattens it where the trail map says feet passed, droops it in rain and sinks it into the turf with distance.
+const LUSH_REP = {}, LUSH_DIRT = {};
+for (const k of ['tallgrass', 'grass_short', 'grass_wild']) if (B[k] !== undefined) LUSH_REP[B[k]] = 1;
+for (const k of ['dirt', 'coarse_dirt', 'podzol', 'path', 'mud']) if (B[k] !== undefined) LUSH_DIRT[B[k]] = 1;
+function lushLvl() { if (typeof settings === 'undefined' || settings.batt) return 0; const v = settings.lush; return v === 0 || v === 1 || v === 2 ? v : MOBILE ? (settings.gfx === 'low' ? 0 : 1) : 2; }
+function setLush(v) { settings.lush = +v; saveSettings(); for (const id of ['tLush', 'sLush']) if ($(id)) $(id).value = lushLvl(); if (game.w) for (const c of game.w.chunks.values()) c.dirty = true; }
+
+// ----- step trail map: 128 x 128 cells over 64 x 64 blocks around the player -----
+const TRL = { N: 128, S: 64, ox: 0, oz: 0, f: new Float32Array(128 * 128), d: new Uint8Array(128 * 128), tex: null, live: 0, up: 0, last: 0 };
+function trlInit() {
+  TRL.tex = new THREE.DataTexture(TRL.d, TRL.N, TRL.N, THREE.LuminanceFormat, THREE.UnsignedByteType);
+  TRL.tex.magFilter = TRL.tex.minFilter = THREE.LinearFilter; TRL.tex.generateMipmaps = false; TRL.tex.needsUpdate = true;
+  UNI.uTrail.value = TRL.tex;
+}
+function trlCenter(x, z) { // keep the map centred on the player, sliding what is already trodden
+  const nx = Math.round(x / 16) * 16, nz = Math.round(z / 16) * 16; if (nx === TRL.ox && nz === TRL.oz) return;
+  const N = TRL.N, k = N / TRL.S, sx = Math.round((nx - TRL.ox) * k), sz = Math.round((nz - TRL.oz) * k), o = new Float32Array(N * N);
+  if (Math.abs(sx) < N && Math.abs(sz) < N) for (let j = 0; j < N; j++) { const j2 = j + sz; if (j2 < 0 || j2 >= N) continue; for (let i = 0; i < N; i++) { const i2 = i + sx; if (i2 >= 0 && i2 < N) o[j * N + i] = TRL.f[j2 * N + i2]; } }
+  TRL.f = o; TRL.ox = nx; TRL.oz = nz; TRL.live = 1; UNI.uTrailO.value.set(nx, nz, TRL.S);
+}
+function trlStamp(x, z, r) {
+  const N = TRL.N, k = N / TRL.S, cx = (x - TRL.ox) * k + N / 2, cz = (z - TRL.oz) * k + N / 2, rr = r * k;
+  for (let j = Math.max(0, Math.floor(cz - rr)); j <= Math.min(N - 1, Math.ceil(cz + rr)); j++) for (let i = Math.max(0, Math.floor(cx - rr)); i <= Math.min(N - 1, Math.ceil(cx + rr)); i++) {
+    const d = Math.hypot(i + .5 - cx, j + .5 - cz) / rr; if (d >= 1) continue; const v = Math.min(1, (1 - d) * 1.7), q = j * N + i; if (v > TRL.f[q]) { TRL.f[q] = v; TRL.live = 1; } }
+}
+function lushTick() {
+  const L = lushLvl(); if (!TRL.tex && typeof THREE !== 'undefined' && UNI.uTrail) trlInit();
+  if (!L || !game.w || game.state === 'title') { UNI.uLushT.value.set(-9, -9, -9); return; }
+  UNI.uLushT.value.set(tile('lush_a'), tile('lush_b'), tile('lush_leaf'));
+  UNI.uLushFar.value = L === 2 ? Math.min(52, 26 + settings.dist * 4) : 24;
+  UNI.uLushWet.value = Math.min(1, UNI.uWet.value * 1.2);
+  if (typeof camPos !== 'undefined') UNI.uLushCam.value.copy(camPos);
+  const now = performance.now(), dt = Math.min(.25, (now - (TRL.last || now)) / 1000); TRL.last = now;
+  trlCenter(P.pos.x, P.pos.z);
+  // feet: the player (not while flying or spectating) and every creature nearby
+  if (!P.fly && !P.spectator && !P.dead) trlStamp(P.pos.x, P.pos.z, .55);
+  for (const e of mobs) { if (!e || !e.pos || e.dead) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z; if (dx * dx + dz * dz < 900) trlStamp(e.pos.x, e.pos.z, e.big ? .9 : .6); }
+  // grass stands back up over about 9 seconds
+  TRL.up += dt; if (TRL.up < .066 || !TRL.live) return;
+  const dec = TRL.hold ? 0 : TRL.up / 9, f = TRL.f, d = TRL.d; let any = 0; TRL.up = 0;
+  for (let i = 0; i < f.length; i++) { let v = f[i]; if (v > 0) { v -= dec; if (v < 0) v = 0; f[i] = v; any = 1; } d[i] = v * 255; }
+  TRL.live = any && !TRL.hold; TRL.tex.needsUpdate = true;
+}
+
+// ----- settings: a Lush grass picker next to Grass density (pause and title settings) -----
+function lushUI() {
+  for (const [pre] of [['t'], ['s']]) { const g = $(pre + 'Grass'); if (!g || $(pre + 'Lush')) continue;
+    const lb = document.createElement('label'); lb.className = 'f'; lb.htmlFor = pre + 'Lush'; lb.textContent = 'Lush grass';
+    const se = document.createElement('select'); se.id = pre + 'Lush'; se.innerHTML = '<option value="0">Off (classic look)</option><option value="1">Light (phones)</option><option value="2">Full (PC)</option>';
+    se.value = lushLvl(); se.onchange = () => setLush(se.value); g.after(lb, se); }
+}
+// phone quality presets pick a lush level too (Low turns it off)
+if (typeof phQuality === 'function') { const _phq = phQuality; phQuality = function (q) { _phq(q); if (PH_Q[q]) setLush(q === 'low' ? 0 : 1); }; }
+{ const _rf = renderFrame; renderFrame = function () { try { lushTick(); } catch (e) { } return _rf.apply(this, arguments); }; }
+setTimeout(() => { try { lushUI(); } catch (e) { } }, 0);
+if (typeof phBattery === 'function') { const _phb = phBattery; phBattery = function (on) { _phb(on); setLush(settings.lush === undefined ? lushLvl() : settings.lush); }; }
 // ===== Modes, adventure maps, saving, streaming, HUD, main loop =====
 const MODES = {
   survival: { name: 'Survival', desc: 'Start with nothing. Gather, craft, eat and live through the nights.', rules: { damage: true, hunger: true, fly: false, unlimited: false, instantBreak: false, hostiles: true, keepInventory: false, canBuild: true, canBreak: 'all' } },

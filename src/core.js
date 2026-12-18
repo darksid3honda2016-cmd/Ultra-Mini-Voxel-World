@@ -833,6 +833,17 @@ function buildArt() {
         if (flowers && i % 6 === 0) { const fx = Math.round(x0 + lean), fy = Math.round(31 - h); if (fx > 1 && fx < 30 && fy > 1) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) buf[(fy + dy) * W + fx + dx] = H('#f6f4ea'); buf[fy * W + fx] = H('#f0c832'); } } }
       drawTile(nm, (x, y) => buf[y * W + x] ? [...buf[y * W + x], 255] : [0, 0, 0, 0], true); };
     tuft('grass_tuft_a', 51, 22); tuft('grass_tuft_b', 52, 18); tuft('grass_tuft_f', 53, 18, true); tuft('grass_fringe', 54, 30);
+    // Lush grass: a dense carpet of thin blades (dark roots, sunlit yellow-green tips) and a broad ground leaf
+    const carpet = (nm, sd, nb) => { const rr = mulberry32(sd), buf = new Array(W * W).fill(null), DK = H('#12320b'), MD = H('#2c6215'), LT = H('#68982a'), WM = H('#8e9632');
+      for (let i = 0; i < nb; i++) { const x0 = rr() * 32, h = 9 + rr() * 22, lean = (rr() - .5) * 16, w0 = .55 + rr() * .7, tone = .8 + rr() * .4, warm = rr() < .3;
+        for (let yy = 0; yy < h; yy++) { const t = yy / h, cx = x0 + lean * t * t, hw = w0 * (1 - t * .85); for (let xx = Math.floor(cx - hw); xx <= Math.ceil(cx + hw); xx++) { const px = ((xx % 32) + 32) % 32; if (Math.abs(xx + .5 - cx) > hw + .15) continue;
+          const c = t < .45 ? mix(DK, MD, t / .45) : mix(MD, warm ? WM : LT, (t - .45) / .55); buf[(31 - yy) * W + px] = sh(c, tone * (xx + .5 < cx ? 1.1 : .88)); } } }
+      drawTile(nm, (x, y) => buf[y * W + x] ? [...buf[y * W + x], 255] : [0, 0, 0, 0], true); };
+    carpet('lush_a', 61, 70); carpet('lush_b', 62, 58);
+    { const DK = H('#22501a'), LT = H('#5c9a2c'), VN = H('#86b84a');
+      drawTile('lush_leaf', (x, y) => { const v = (31 - y) / 31, u = (x - 15.5) / 15.5, w = Math.sin(Math.min(1, v * 1.08) * Math.PI) * (v < .5 ? .62 + v * .7 : 1) * .95; if (v < .08) return Math.abs(u) < .08 ? [...H('#3e7a22'), 255] : [0, 0, 0, 0];
+        if (Math.abs(u) > w) return [0, 0, 0, 0]; const vein = Math.abs(u) < .07 || Math.abs(Math.abs(u) - (v - .15) * .9) < .06 && Math.abs(u) < w * .8; const k = .35 + .65 * (1 - Math.abs(u) / Math.max(w, .01)) * (.6 + v * .4);
+        return [...(vein ? VN : sh(mix(DK, LT, k), u < 0 ? 1.08 : .9)), 255]; }, true); }
   }
   for (let s = 0; s < 4; s++) drawTile('crack' + s, (x, y) => crackAt(200 + s, x, y, 2 + s * 3) ? [20, 15, 10, 220] : [0, 0, 0, 0]);
   artTiles();
